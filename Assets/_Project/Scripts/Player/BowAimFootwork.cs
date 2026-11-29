@@ -50,7 +50,7 @@ public sealed class BowAimFootwork : MonoBehaviour
     // 骨盆往下沉的量（平滑過）、上半身穩住用的高度
     float dropSmoothed, dropVel, steadyY, steadyVel;
     bool steadyInit;
-    readonly Leg[] legs = { new Leg(), new Leg() };
+    Leg[] legs = { new Leg(), new Leg() };
     readonly Vector3[] targets = new Vector3[2];
     float weight;
     bool ready;
@@ -67,7 +67,11 @@ public sealed class BowAimFootwork : MonoBehaviour
 
     bool Setup()
     {
-        if (ready) return true;
+        // 遊戲進行中重新編譯（Play 模式下改了程式）之後，暫存的骨頭會變成空的：重新抓一次
+        if (ready && hips != null && legs != null && legs.Length == 2 && legs[0] != null && legs[1] != null
+            && legs[0].foot != null && legs[1].foot != null && legs[0].up != null && legs[1].up != null) return true;
+        ready = false;
+        if (legs == null || legs.Length != 2 || legs[0] == null || legs[1] == null) legs = new[] { new Leg(), new Leg() };
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (animator == null || !animator.isHuman) return false;
         hips = animator.GetBoneTransform(HumanBodyBones.Hips);

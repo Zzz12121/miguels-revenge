@@ -309,8 +309,9 @@ public class VillageReturn : MonoBehaviour
     /// <summary>MerchantNPC 開始對話時問：這個人有沒有要先講的鼓勵（沒有 = null，照平常的對話）</summary>
     static string[] ComfortFor(MerchantNPC npc)
     {
-        if (!comfortPending || npc == null || SceneManager.GetActiveScene().name != VillageScene) return null;
-        if (comforted.Contains(npc.speakerName) || !Comfort.TryGetValue(npc.speakerName, out var set)) return null;
+        // 沒有要安慰的：看 Boss 打倒了幾個（還有事要做 / 一切好像結束了卻不安）
+        if (!comfortPending || npc == null || SceneManager.GetActiveScene().name != VillageScene) return BossRematch.VillageLines(npc);
+        if (comforted.Contains(npc.speakerName) || !Comfort.TryGetValue(npc.speakerName, out var set)) return BossRematch.VillageLines(npc);
         comforted.Add(npc.speakerName);
         var src = Defeats <= 1 ? set.first : set.again;
         var lines = new string[src.Length];
