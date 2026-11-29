@@ -31,6 +31,8 @@ public class StoryProgress
     public bool openingSeen;
     /// <summary>打倒霧海孤島的百足（看過工作人員名單）</summary>
     public bool centipedeDefeated;
+    /// <summary>打倒遊墨行者（玄清道人，河鎮）、百足駭骨（霧海孤島）幾次；在村裡修行過幾次（BossRematch）</summary>
+    public int elderWins, centipedeWins, lessonsLearned;
     /// <summary>武器（PlayerLoadout）：手上的、切到弓之前的近戰武器、有沒有弓、剩幾支箭</summary>
     public int weapon;
     public int lastMelee;
@@ -65,6 +67,7 @@ public class StoryProgress
             gateUnlocked = VillageProgress.GateUnlocked,
             openingSeen = Current.openingSeen,
             centipedeDefeated = Current.centipedeDefeated,
+            elderWins = Current.elderWins, centipedeWins = Current.centipedeWins, lessonsLearned = Current.lessonsLearned,
             weapon = (int)PlayerLoadout.Current,
             lastMelee = (int)PlayerLoadout.LastMelee,
             bowUnlocked = PlayerLoadout.BowUnlocked,
@@ -82,6 +85,7 @@ public class StoryProgress
         Current = new StoryProgress
         {
             openingSeen = s.openingSeen, centipedeDefeated = s.centipedeDefeated, defeats = s.defeats,
+            elderWins = s.elderWins, centipedeWins = s.centipedeWins, lessonsLearned = s.lessonsLearned,
             flags = s.flags != null ? new List<string>(s.flags) : new List<string>(),
         };
         VillageProgress.GateUnlocked = s.gateUnlocked;

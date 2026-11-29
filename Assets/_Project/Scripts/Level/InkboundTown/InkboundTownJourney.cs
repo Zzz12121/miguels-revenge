@@ -1,7 +1,6 @@
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.InputSystem;
 
 /// <summary>Opt-in continuation after the existing escape performance. Does not replace phase one.</summary>
 public static class InkboundTownJourney
@@ -40,8 +39,11 @@ public sealed class InkboundTownEntranceBridge:MonoBehaviour
         if(portal)portal.localScale=new Vector3(1,Mathf.Lerp(.015f,1,Mathf.SmoothStep(0,1,(Time.time-unfurledAt)/1.4f)),1);
         if(!escape.Completed||!portal)return;
         var player=PlayerHealth.Find();
-        if(!player||player.IsDead||Vector3.Distance(player.transform.position,portal.position)>3.4f)return;
-        if(Keyboard.current!=null&&Keyboard.current.eKey.wasPressedThisFrame)
+        float distance=player?Vector3.Distance(player.transform.position,portal.position):float.MaxValue;
+        if(!player||player.IsDead||distance>3.4f)return;
+        // 跟其他互動（對話、撿東西）同一個提示框：E / 手把 Y
+        InteractPrompt.Offer(this,distance,"走入畫中的河鎮");
+        if(InteractPrompt.Pressed(this))
         {
             loading=true;InkboundTownJourney.Carry(GetComponent<BossHealth>());
             if(GameManager.Instance)GameManager.Instance.LoadLevel(InkboundTownJourney.Scene);
@@ -66,11 +68,6 @@ public sealed class InkboundTownEntranceBridge:MonoBehaviour
         }
         var sheet=GameObject.CreatePrimitive(PrimitiveType.Quad);sheet.name="Suspended ink painting";sheet.transform.SetParent(portal,false);sheet.transform.localPosition=Vector3.up*2;sheet.transform.localScale=new Vector3(2.8f,3.6f,1);Object.Destroy(sheet.GetComponent<Collider>());
         if(material)sheet.GetComponent<Renderer>().sharedMaterial=material;
-    }
-    void OnGUI()
-    {
-        if(!escape||!escape.Completed||!portal||loading||!PlayerHealth.Find()||Vector3.Distance(PlayerHealth.Find().transform.position,portal.position)>3.4f)return;
-        GUI.Label(new Rect(Screen.width*.5f-110,Screen.height*.75f,260,32),"E　走入畫中的河鎮");
     }
     void OnDestroy(){if(portal)Object.Destroy(portal.gameObject);}
 }

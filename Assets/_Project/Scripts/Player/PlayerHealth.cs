@@ -120,6 +120,9 @@ public class PlayerHealth : MonoBehaviour
     /// <summary>上一次「一般受擊」（會播受擊動畫、會僵直）的時間；持續傷害、被打飛、毒氣、架擋不算</summary>
     public float StandardHitTime { get; private set; } = -99f;
 
+    /// <summary>玩家受到的傷害再乘上這個（BossRematch：Boss 再戰時變強；換場景時回到 1）</summary>
+    public static float IncomingDamageScale = 1f;
+
     public bool TakeDamage(float amount, Vector3 knockback = default, bool ignoreInvincibility = false,
                            string deathReason = "被打倒了", bool applyHitStun = true,
                            PlayerHitReaction reaction = PlayerHitReaction.Auto)
@@ -150,6 +153,7 @@ public class PlayerHealth : MonoBehaviour
         if (perks == null) perks = GetComponent<PlayerPerks>();
         if (perks != null && perks.TryNegateHit()) return false;
         if (perks != null) amount *= perks.IncomingDamageScale;
+        amount *= IncomingDamageScale;   // Boss 再戰越來越強（BossRematch 在 Boss 的場景設定，其他場景是 1）
         // 茶屋甜點的護盾：先吃掉傷害，整下吃完就不扣血（SweetShield）
         if (amount > 0f && SweetShield.Amount > 0f)
         {
