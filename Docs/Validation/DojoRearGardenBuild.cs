@@ -169,7 +169,9 @@ public static class DojoRearGardenBuild
         for(int i=0;i<=rows;i++)
         {
             float x=Mathf.Lerp(-46.7f,46.7f,i/(float)rows),z=RiverZ(x),width=RiverWidth(x);var dir=new Vector3(1,0,(RiverZ(x+.1f)-RiverZ(x-.1f))/.2f).normalized;
-            for(int j=0;j<=cross;j++){float q=j/(float)cross;v.Add(new Vector3(x,DojoRiverWater.WaterY,z+(q-.5f)*width));uv.Add(new Vector2(x,q));tangents.Add(new Vector4(dir.x,0,dir.z,1));}
+            // The exterior waterfall feeds the courtyard from +X. Reverse only this mesh's
+            // longitudinal UV; the exterior stream shares the water material and must keep its flow.
+            for(int j=0;j<=cross;j++){float q=j/(float)cross;v.Add(new Vector3(x,DojoRiverWater.WaterY,z+(q-.5f)*width));uv.Add(new Vector2(-x,q));tangents.Add(new Vector4(dir.x,0,dir.z,1));}
         }
         for(int i=0;i<rows;i++)for(int j=0;j<cross;j++){int n=i*(cross+1)+j;t.AddRange(new[]{n,n+cross+2,n+1,n,n+cross+1,n+cross+2});}
         Visual("WindingStream",Mesh("SM_RearWindingStream",v,t,uv,null,tangents),water,root);
@@ -179,6 +181,18 @@ public static class DojoRearGardenBuild
         contact.splashSound=AssetDatabase.LoadAssetAtPath<AudioClip>(fx+"SOUNDS/water_splash01.wav");contact.riverSound=AssetDatabase.LoadAssetAtPath<AudioClip>(fx+"_DEMO/SOUNDS/sfx_river.wav");
         foreach(bool ring in new[]{false,true}){var m=new Material(Shader.Find("Project/Environment/Dojo Water Contact"));m.SetTexture("_BaseMap",AssetDatabase.LoadAssetAtPath<Texture>(fx+"EFFECTS/"+(ring?"tex_splash_ringfoam.psd":"tex_splash_drops.psd")));m=Save(m,ring?"River_Ripple_URP.mat":"River_Splash_URP.mat",MatDir);if(ring)contact.rippleMaterial=m;else contact.splashMaterial=m;}
         if(!contact.splashPrefab||!contact.ripplePrefab||!contact.riverSound)throw new Exception("Missing SUIMONO dependencies");
+    }
+    public static string ReverseRearStreamFlow()
+    {
+        if(EditorApplication.isPlaying)throw new Exception("Use Edit mode to save rear river flow");
+        var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(MeshDir+"SM_RearWindingStream.asset");
+        if(!mesh)throw new Exception("Rear stream mesh missing");
+        var vertices=mesh.vertices;var uv=mesh.uv;
+        if(uv.Length!=vertices.Length)throw new Exception("Rear stream UV count mismatch");
+        for(int i=0;i<uv.Length;i++)uv[i].x=-vertices[i].x;
+        mesh.uv=uv;mesh.UploadMeshData(false);EditorUtility.SetDirty(mesh);AssetDatabase.SaveAssetIfDirty(mesh);
+        SceneView.RepaintAll();EditorApplication.QueuePlayerLoopUpdate();
+        return "Rear river now flows toward -X, from the exterior waterfall into the courtyard; geometry and shared water material unchanged.";
     }
     static GameObject CloneArt(Transform source,string name,Vector3 at,float height,float yaw=0)
     {

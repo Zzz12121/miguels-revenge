@@ -19,6 +19,7 @@ SUIMONO 原始資產：`Assets/SUIMONO - WATER SYSTEM 2`。其舊版 Built-in �
 - 自動抽樣場景 ParticleSystem 接水，使用最多 12 組循環重用的水花、漣漪，附冷卻時間。
 - 網格／Trail／Line 型攻擊，以及生命短於掃描間隔的特效，應在實際接水點呼叫 `water.EmitImpact(worldPosition, strength)`。位置必須位於河道水面附近；不會在乾地產生水花。此為未來 Boss 攻擊整合入口，不會改寫隊友傷害系統。
 - 流速／波紋在 `Rear_StreamWater.mat`；水聲為有距離衰減的環境音。沒有加入游泳、浮力、流水推人或水下相機效果。
+- 2026-11-15：只反轉後院 `SM_RearWindingStream` 的縱向流動座標（U = -X），讓水從東側瀑布／外溪流入院內；河道頂點、岸石、碰撞、水速及涉水減速保持原樣。外溪與後院共用水材質，因此不修改共用材質或 shader。`DojoRearGardenBuild.Stream` 已同步此設定；現有資產可單獨執行 `DojoRearGardenBuild.ReverseRearStreamFlow` 更新，無須重建庭院。
 
 ## 重建與驗證
 
@@ -31,6 +32,8 @@ Edit 模式執行 `unity command run_script --file Docs/Validation/DojoRearGarde
 Play 模式執行 `DojoRearGardenChecks.Run` 與 `DojoRiverChecks.Run`（對應 Docs/Validation 同名 .cs）。驗證包含：49 點外圍碰撞、玩家 W 行走及後牆外支撐、固定鏡頭水面流動、玩家沉到河床、橋面支撐、角色及粒子接水、乾地拒絕水花。報告在 `output/dojo-building/*checks.json`，截圖由 `DojoGardenCapture.Run` 產生。
 
 涉水減速驗證：Play 模式執行 `Docs/Validation/DojoWadingChecks.cs` 的 `DojoWadingChecks.Run`，使用虛擬鍵盤比較 W、Shift+W 在岸上／水中的速度及實際位移，另檢查跳出／落水、上橋、離水、重設移動、停用／重啟與其他減速共存。輸出 `wading-checks.json` 與 `30-player-wading.png`。
+
+流向修正已比對河道幾何雜湊一致，72 個場景／prefab／共用水材質／外側溪流與瀑布資產的檔案雜湊皆不變；後院與外溪的 U/X 斜率皆為負，水面定鏡頭連續渲染仍有動畫。結果在 `rear-flow-direction.json`，截圖 31–33。
 
 可重用 prefab：`PF_DojoRearLandscape`、`PF_DojoLivingGarden`、`PF_FinalDojoArena_Living`。材質／網格在 `_Project/Materials/FinalDojoArena/Garden`、`_Project/Models/Environment/FinalDojoArena/Garden`。
 

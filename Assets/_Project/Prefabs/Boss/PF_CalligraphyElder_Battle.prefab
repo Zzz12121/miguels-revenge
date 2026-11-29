@@ -1986,12 +1986,12 @@ MonoBehaviour:
     singleCount: 1
     comboCount: 4
     strokeSeconds: 1.15
-    maximumDistance: 28
+    maximumDistance: 35
     homingEndPercentage: 0.9
     homingStrength: 0.9
     turnRate: 65
-    collisionRadius: 0.32
-    vfxScale: 0.65
+    collisionRadius: 0.5
+    vfxScale: 1
   inkMelee:
     cloneCount: 2
     comboCount: 5
@@ -2130,6 +2130,8 @@ MonoBehaviour:
   slamDamage: 24
   beamDamage: 10
   runeDamage: 18
+  externallySequenced: 0
+  encounterHealth: {fileID: 0}
 --- !u!114 &2839318064285303986
 MonoBehaviour:
   m_ObjectHideFlags: 0
