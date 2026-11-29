@@ -86,8 +86,8 @@ public static class CalligraphyAudio
         }
         else if (prefab == lib.pulse)
         {
-            // 畫中世界：腳下的墨圈脈動
-            Play("pulse", Ink + "ink_rune", at, .45f, .8f, .3f, .03f, .5f);
+            // 畫中世界：玩家每走一步腳下泛起墨圈 → 很小聲的踩水聲（原本的低沉音效每一步都響，很怪）
+            Play("pulse", Ink + "ink_splash_s", at, .15f, 1.7f, .2f, .1f);
         }
     }
 
@@ -125,8 +125,15 @@ public static class CalligraphyAudio
     /// <summary>墨龍開始俯衝（giant = 天降巨龍）</summary>
     public static void DragonDive(Vector3 at, bool giant)
     {
-        Play("dragonRoar", "SFX/dragon_roar", at, giant ? .8f : .5f, giant ? .75f : 1f, .4f, .05f, giant ? .6f : 1f, 90f);
-        Play("dragonWind", "SFX/Magic/dash_burst", at, giant ? .7f : .45f, .7f, .2f);
+        if (giant)
+        {
+            Play("dragonRoar", "SFX/dragon_roar", at, .8f, .75f, .4f, .05f, .6f, 90f);
+            Play("dragonWind", "SFX/Magic/dash_burst", at, .7f, .7f, .2f);
+            return;
+        }
+        // 領域（畫中世界）裡的小墨龍：不吼，只有一筆劃過去的低沉風聲（十幾隻輪流衝，每隻都吼會很吵很怪）
+        Play("paintDragon", "SFX/Gen/swing_whoosh_" + Random.Range(1, 4), at, .55f, .55f, .3f, .08f, 1f, 70f);
+        Play("paintDragonWind", "SFX/Magic/wind_short", at, .35f, .65f, .3f, .08f, 1f, 70f);
     }
 
     /// <summary>閃避時留下墨分身、本體往後滑開</summary>
@@ -176,10 +183,11 @@ public static class CalligraphyAudio
     public static void FlaskLand(Vector3 at) => Play("flaskLand", Ink + "ink_splash_s", at, .5f, 1.3f, .3f);
     public static void BrushReveal(Vector3 at, float seconds)
     {
-        // 墨從胸口流到手上、組成巨筆（ink_gather 長 2.8 秒，配合組成的時間調音高）
-        Play("brushGather", Ink + "ink_gather", at, .75f, Mathf.Clamp(2.8f / Mathf.Max(.5f, seconds), .7f, 1.5f), 1f, 0f);
+        // 墨組成巨筆：火焰往內吸的聲音慢慢變大（brush_swell 長 0.8 秒，配合組成的時間調音高，剛好在完成時最大聲）
+        Play("brushGather", Ink + "brush_swell", at, .55f, Mathf.Clamp(.8f / Mathf.Max(.3f, seconds), .6f, 1.6f), 1f, 0f);
     }
-    public static void BrushComplete(Vector3 at) => Play("brushDone", Ink + "ink_shimmer", at, .65f, 1f, 1f, 0f);
+    // 巨筆完成：像卡牌燒掉的「呼—嘶」一聲（火焰爆開 + 很小聲的亮晶晶尾巴）
+    public static void BrushComplete(Vector3 at) => Play("brushDone", Ink + "brush_exhaust", at, .8f, 1f, 1f, .03f);
 
     // ---------------- 半血逃走 ----------------
 

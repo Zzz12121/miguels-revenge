@@ -14,3 +14,6 @@ tether_zap          ← 17_Thunder_01（0～0.8 秒）    能量牽引鎖定、�
 tether_crackle_loop ← 42_Paralysis_02（循環 2 秒）  牽引電光線持續的電流聲
 tether_slow         ← 50_Speed_down_02（0～1.2 秒） 進入牽引瞄準（時間變慢）
 tether_throw        ← 19_Thunder_03（0～1 秒）      牽引甩出
+
+brush_swell         ← 03_Fire_explosion_03_medium（反轉，0.8 秒）  巨筆成形時火焰往內吸
+brush_exhaust       ← 07_Fireball_01 + 01_Fire_explosion_01_small + 26_Cleanser_02（混音，1.05 秒） 巨筆完成時燒掉般的「呼—嘶」

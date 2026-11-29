@@ -207,10 +207,48 @@ public class PlayerHealth : MonoBehaviour
             if (Health > 0f) OnHitReaction?.Invoke(resolved, flatKnock.sqrMagnitude > 0.0001f ? flatKnock.normalized : -transform.forward);
         }
         ThirdPersonCamera.ShakeMain(0.15f, 0.2f);
-        GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, 0.8f, 0.85f, 0.08f, 0.3f);
+        GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, hurtThumpVolume, 0.85f, 0.08f, 0.3f);
+        if (Health > 0f) PlayHurtVoice(); // 這一下打死：不叫一般的受擊聲，由 Die 播倒下的聲音
         if (Health <= 0f) Die(deathReason);
         else OnDamaged?.Invoke(amount);
         return true;
+    }
+
+    // 受擊的女聲（Resources/Audio/Voice/player_hurt_1，freesound 577969 by birdofthenorth，不變音高拉長成 0.75 秒）
+    [Tooltip("受擊叫聲的音量")]
+    [Range(0f, 1f)] public float hurtVoiceVolume = 0.85f;
+    [Tooltip("受擊時打到身體的悶響音量（原本 0.8，會蓋掉叫聲）")]
+    [Range(0f, 1f)] public float hurtThumpVolume = 0.4f;
+    float nextHurtVoiceAt;
+    void PlayHurtVoice()
+    {
+        // 持續傷害 / 連續被打時不要每一下都叫：至少隔 0.5 秒；每次音高差一點點，聽起來不會像同一聲重播
+        if (Time.time < nextHurtVoiceAt) return;
+        nextHurtVoiceAt = Time.time + 0.5f;
+        GameAudio.Play("Voice/player_hurt_1", transform.position + Vector3.up * 1.5f, hurtVoiceVolume, Random.Range(0.96f, 1.06f), 0f, 0.3f);
+    }
+
+    /// <summary>
+    /// 倒下的聲音：無力的「啊……」（同一位配音的叫聲放慢、壓低），身體倒地的悶響（配合倒下動畫晚一點），
+    /// 再一個低沉、慢慢淡掉的長音（失去意識）。掉下懸崖不叫、不播倒地聲，只有長音。
+    /// </summary>
+    void PlayDeathSounds(string reason)
+    {
+        bool fell = reason == "掉下去了";
+        Vector3 at = transform.position;
+        if (!fell)
+        {
+            GameAudio.Play("Voice/player_death", at + Vector3.up * 1.5f, hurtVoiceVolume, 1f, 0f, 0.3f);
+            StartCoroutine(DeathThud());
+        }
+        GameAudio.Play("SFX/death_fade", at, 0.45f, 1f, 0f, 0f);
+    }
+
+    IEnumerator DeathThud()
+    {
+        yield return new WaitForSeconds(0.7f); // 倒下動畫碰到地的時間
+        GameAudio.Play("SFX/Gen/jump_land_heavy", transform.position, 0.6f, 0.75f, 0.03f, 0.3f, 30f);
+        GameAudio.Play("SFX/RPG/cloth" + Random.Range(1, 5), transform.position, 0.5f, 0.85f, 0.05f, 0.3f, 30f);
     }
 
     /// <summary>
@@ -300,6 +338,7 @@ public class PlayerHealth : MonoBehaviour
         IsKnockedDown = false;
         SetSkillInvulnerability(this, false);
         controller.inputEnabled = false;
+        PlayDeathSounds(reason);
         OnDied?.Invoke();
 
         // 扣一條命；命用完就不重生，GameManager 會在 respawnDelay 秒後顯示 Game Over

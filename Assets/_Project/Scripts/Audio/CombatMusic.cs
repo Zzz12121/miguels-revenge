@@ -66,20 +66,29 @@ public sealed class CombatMusic : MonoBehaviour
 }
 
 /// <summary>
-/// 血量低於 20% 時聽得到自己的心跳（不用在場景裡放東西）：「咚、咚」一下一下，血越少跳得越快、越大聲；
-/// 補血到 20% 以上或倒下就停。心跳聲是程式合成的（兩下很低的悶響）
+/// 血量低於一半時聽得到自己的心跳（不用在場景裡放東西）：血越少越大聲、跳得稍微快一點；補血到一半以上或倒下就淡出停掉。
+/// 心跳聲用錄音（Resources/Audio/SFX/heartbeat_fast_loop，freesound 254366 by poyekhali，剪成可以無縫循環），
+/// 最大聲也比受擊聲小（約小 5 dB），不干擾操作。找不到錄音時退回原本程式合成的「咚、咚」（低於 20% 才跳）。
 /// </summary>
 public sealed class LowHealthHeartbeat : MonoBehaviour
 {
     public const float Threshold = 0.2f;
+    /// <summary>錄音版從血量低於這個比例開始</summary>
+    public const float LoopThreshold = 0.5f;
+    const string LoopClip = "SFX/heartbeat_fast_loop";
+    const float LoopMinVolume = 0.15f, LoopMaxVolume = 0.72f;
     static AudioClip beat;
     float nextBeat;
     PlayerHealth player;
+    AudioSource loop;
+    bool loopChecked;
+    float loopLevel;
 
     void Update()
     {
         if (player == null && Time.frameCount % 30 == 0) player = PlayerHealth.Find(); // 換場景後重新找（不要每幀找）
         var hp = player;
+        if (UpdateLoop(hp)) return;
         if (hp == null || hp.IsDead || hp.maxHealth <= 0f || GameUI.OverlayOpen) return;
         float ratio = hp.Health / hp.maxHealth;
         if (ratio >= Threshold || ratio <= 0f) { nextBeat = 0f; return; }
@@ -88,6 +97,43 @@ public sealed class LowHealthHeartbeat : MonoBehaviour
         beat ??= MakeBeat();
         GameAudio.PlayAt(beat, hp.transform.position, Mathf.Lerp(0.55f, 0.9f, danger), 1f, 0f, 50f);
         nextBeat = Time.unscaledTime + Mathf.Lerp(0.95f, 0.55f, danger);
+    }
+
+    /// <summary>錄音版心跳。回傳 true = 有錄音、由這裡處理（就不播合成的）</summary>
+    bool UpdateLoop(PlayerHealth hp)
+    {
+        if (!loopChecked)
+        {
+            loopChecked = true;
+            var clip = GameAudio.Clip(LoopClip);
+            if (clip != null)
+            {
+                loop = gameObject.AddComponent<AudioSource>();
+                loop.clip = clip; loop.loop = true; loop.playOnAwake = false;
+                loop.spatialBlend = 0f; // 自己的心跳：不分方向
+                loop.ignoreListenerPause = false;
+            }
+        }
+        if (loop == null) return false;
+
+        float target = 0f, pitch = 1f;
+        if (hp != null && !hp.IsDead && hp.maxHealth > 0f && !GameUI.OverlayOpen)
+        {
+            float ratio = hp.Health / hp.maxHealth;
+            if (ratio > 0f && ratio < LoopThreshold)
+            {
+                float danger = 1f - ratio / LoopThreshold; // 0 = 剛好一半、1 = 快沒血了
+                target = Mathf.Lerp(LoopMinVolume, LoopMaxVolume, Mathf.Pow(danger, 1.3f));
+                pitch = Mathf.Lerp(1f, 1.12f, danger);
+            }
+        }
+        // 慢慢跟上目標音量（補血 / 被打時不會突然跳），停的時候淡出
+        loopLevel = Mathf.MoveTowards(loopLevel, target, Time.unscaledDeltaTime * 0.6f);
+        if (loopLevel <= 0.001f) { if (loop.isPlaying) loop.Stop(); return true; }
+        if (!loop.isPlaying) loop.Play();
+        loop.volume = loopLevel * GameAudio.SfxVolume;
+        loop.pitch = Mathf.MoveTowards(loop.pitch, pitch, Time.unscaledDeltaTime * 0.2f);
+        return true;
     }
 
     /// <summary>心跳：「咚」（55 Hz）、0.16 秒後一下比較輕的「咚」（48 Hz），都很快衰減，加一點點悶悶的雜音</summary>

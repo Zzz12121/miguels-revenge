@@ -102,6 +102,7 @@ public sealed class DojoMasterBoss : MonoBehaviour
     void Awake()
     {
         health = GetComponent<BossHealth>();
+        health.hurtSound = ""; // 老頭是人：不要百足駭骨那種碎石受傷聲（砍中的刺肉聲由玩家的打擊回饋播）
         health.bossName = bossName;
         health.maxHealth = maxHealth;
         health.ResetHealth();
