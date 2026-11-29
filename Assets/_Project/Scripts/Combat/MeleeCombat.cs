@@ -12,6 +12,7 @@ using UnityEngine;
 ///   - TryDamage      ：打到什麼東西才算數（玩家打敵人，小怪只打玩家）
 /// 沒有指定武器模型時，會自動用一個長方體當劍。
 /// </summary>
+[DefaultExecutionOrder(200)]
 [RequireComponent(typeof(ThirdPersonController))]
 public abstract class MeleeCombat : MonoBehaviour
 {
@@ -40,10 +41,19 @@ public abstract class MeleeCombat : MonoBehaviour
 
     float StepValue(float[] arr, int index, float fallback) =>
         arr != null && index >= 0 && index < arr.Length && arr[index] > 0f ? arr[index] : fallback;
-    /// <summary>第 index 段的抬手時間</summary>
-    public float WindupFor(int index) => StepValue(stepWindup, index, windupTime);
-    /// <summary>第 index 段有傷害判定的時間</summary>
-    public float SwingFor(int index) => StepValue(stepSwing, index, swingTime);
+    /// <summary>
+    /// 攻擊速度倍率（1 = 原本，1.3 = 快 30%）：抬手、揮劍、硬直、空中刀全部一起縮短。
+    /// 敵人都是 1；玩家由 PlayerCombat.attackSpeed 決定。揮刀的動畫（PlayerVisualAnimator）也照這個倍率播，判定和畫面才會對上
+    /// </summary>
+    public virtual float AttackSpeed => 1f;
+    public virtual float NormalAttackIntervalMultiplier => 1f;
+    float Fast(float seconds) => seconds / Mathf.Max(0.1f, AttackSpeed);
+    /// <summary>第 index 段的抬手時間（已套用攻擊速度）</summary>
+    public float WindupFor(int index) => Fast(StepValue(stepWindup, index, windupTime));
+    /// <summary>第 index 段有傷害判定的時間（已套用攻擊速度）</summary>
+    public float SwingFor(int index) => Fast(StepValue(stepSwing, index, swingTime));
+    /// <summary>第 index 段揮完之後的硬直（已套用攻擊速度）</summary>
+    public float RecoveryFor(int index,bool normalAttack=true) => Fast(StepValue(stepRecovery, index, index >= comboDamage.Length - 1 ? finisherRecoveryTime : recoveryTime))*(normalAttack?NormalAttackIntervalMultiplier:1);
 
     [Header("判定")]
     [Tooltip("判定球離角色中心往前多遠")]
@@ -54,6 +64,9 @@ public abstract class MeleeCombat : MonoBehaviour
     [Header("手感")]
     [Tooltip("攻擊時的移動速度倍率")]
     [Range(0f, 1f)] public float attackMoveMultiplier = 0.15f;
+    [Tooltip("揮刀時腳踩穩、不移動（忽略 attackMoveMultiplier）：避免揮刀時腳在地上滑")]
+    public bool plantFeetWhenAttacking = true;
+    float AttackMove => plantFeetWhenAttacking ? 0f : attackMoveMultiplier;
     [Tooltip("每一段往前踏步的力道")]
     public float lungeForce = 5f;
 
@@ -78,6 +91,19 @@ public abstract class MeleeCombat : MonoBehaviour
     [Tooltip("突進斬（幻影分身突進 / 剪刀斬）的判定半徑倍率（× hitRadius）；人在衝刺，判定球放在身體前面一點、大一點")]
     public float dashSlashRadiusScale = 1.15f;
 
+    public enum AttackPhase { Idle, Anticipation, Active, Recovery }
+    public AttackPhase Phase { get; private set; }
+    public float RecoveryProgress { get; private set; }
+    [Header("動作銜接")]
+    [Range(0f, 1f)] public float dodgeCancelRecovery = .55f;
+    public bool CanDodgeCancel => !IsAttacking || Phase == AttackPhase.Recovery && RecoveryProgress >= dodgeCancelRecovery;
+    protected virtual bool CanContinueAttack => true;
+    protected virtual void FaceAttack(Vector3 direction) => controller.FaceDirection(direction);
+    protected virtual void TrackAnticipation(float deltaTime) { }
+    protected virtual void BeginHitWindow(float damage) { }
+    protected virtual void EndHitWindow() { }
+    protected virtual bool UsesWeaponSweep => false;
+
     public bool IsAttacking { get; private set; }
     /// <summary>這一刀是空中單手輕砍（OnSwing 之前就設好，動畫用）</summary>
     public bool IsAirSlash { get; private set; }
@@ -93,7 +119,7 @@ public abstract class MeleeCombat : MonoBehaviour
     protected virtual bool AllowAirAttacks => true;
 
     protected ThirdPersonController controller;
-    readonly HashSet<object> hitThisSwing = new HashSet<object>();
+    protected readonly HashSet<object> hitThisSwing = new HashSet<object>();
     readonly Collider[] overlap = new Collider[32];
     Coroutine chain;
 
@@ -149,20 +175,26 @@ public abstract class MeleeCombat : MonoBehaviour
     Vector3 HitCenter(float forward = -1f) => transform.position + transform.forward * (forward >= 0f ? forward : hitForwardOffset);
     /// <summary>每一刀開始時通知外面（模型動畫用）</summary>
     public event System.Action<int> OnSwing;
+    public event System.Action<int> OnSwingActive;
+    public event System.Action OnAttackCanceled;
 
     // ---------------- 對外 ----------------
 
     /// <summary>開始一輪連擊；已經在攻擊中就回傳 false</summary>
     protected bool BeginAttack()
     {
-        if (IsAttacking || !isActiveAndEnabled) return false;
+        if (IsAttacking || !isActiveAndEnabled || comboDamage == null || comboDamage.Length == 0) return false;
         chain = StartCoroutine(AttackChain());
         return true;
     }
 
     /// <summary>中斷攻擊（被打到硬直、死亡時使用）</summary>
-    public void CancelAttack()
+    public virtual void CancelAttack()
     {
+        bool wasAttacking = IsAttacking;
+        EndHitWindow();
+        Phase = AttackPhase.Idle;
+        RecoveryProgress = 0f;
         if (chain != null) StopCoroutine(chain);
         chain = null;
         if (weaponPivot != null) weaponPivot.localRotation = Quaternion.Euler(RestPose);
@@ -175,6 +207,7 @@ public abstract class MeleeCombat : MonoBehaviour
         IsAirSlash = false;
         IsDashSlash = false;
         IsPlunging = false;
+        if (wasAttacking) OnAttackCanceled?.Invoke();
     }
 
     /// <summary>
@@ -226,6 +259,7 @@ public abstract class MeleeCombat : MonoBehaviour
         Vector3 from = new Vector3(10f, 120f, 0f), to = new Vector3(10f, -120f, 0f);
         float prep = Mathf.Min(.06f, duration * .2f), cut = Mathf.Max(.08f, duration * .7f);
         yield return RotateWeapon(weaponPivot.localEulerAngles, from, prep);
+        OnSwingActive?.Invoke(0);
         GameAudio.PlayAt(GameAudio.Pick(swingSounds, DefaultSwingSounds),
                          transform.position + Vector3.up, soundVolume * 0.8f,
                          soundPitch * PitchScale * Random.Range(1.1f, 1.25f), 1f, 30f);
@@ -242,12 +276,13 @@ public abstract class MeleeCombat : MonoBehaviour
             yield return null;
         }
         float r = 0f;
-        while (r < airSlashRecovery) { r += Time.deltaTime; yield return null; }
+        while (r < Fast(airSlashRecovery)) { r += Time.deltaTime; yield return null; }
         yield return RotateWeapon(weaponPivot.localEulerAngles, RestPose, 0.1f);
         IsDashSlash = false;
         controller.speedMultiplier = 1f;
         controller.lockRotation = false;
         IsAttacking = false;
+        Phase = AttackPhase.Idle;
         chain = null;
     }
 
@@ -264,7 +299,7 @@ public abstract class MeleeCombat : MonoBehaviour
             controller.speedMultiplier = airAttackMoveMultiplier;
             yield return AirSlash();
             float r = 0f;
-            while (r < airSlashRecovery) { r += Time.deltaTime; yield return null; }
+            while (r < Fast(airSlashRecovery)) { r += Time.deltaTime; yield return null; }
             yield return RotateWeapon(weaponPivot.localEulerAngles, RestPose, 0.1f);
             IsAirSlash = false;
             controller.speedMultiplier = 1f;
@@ -274,7 +309,9 @@ public abstract class MeleeCombat : MonoBehaviour
             yield break;
         }
 
-        controller.speedMultiplier = attackMoveMultiplier;
+        // 出刀時腳踩住：把跑過來的慣性清掉、揮刀中不移動（不然腳踩著地面往前滑）
+        controller.StopHorizontalMotion();
+        controller.speedMultiplier = AttackMove;
 
         int index = 0;
         while (true)
@@ -282,15 +319,20 @@ public abstract class MeleeCombat : MonoBehaviour
             yield return Swing(index);
 
             bool last = index >= comboDamage.Length - 1;
-            float recovery = StepValue(stepRecovery, index, last ? finisherRecoveryTime : recoveryTime);
+            float recovery = RecoveryFor(index);
+            Phase = AttackPhase.Recovery;
             float t = 0f;
             while (t < recovery)
             {
                 // 硬直過了 chainAfter（預設 40%）之後，如果要接下一段就提早接
-                if (!last && WantsNextHit() && t >= recovery * chainAfter) break;
+                RecoveryProgress = recovery > 0f ? Mathf.Clamp01(t / recovery) : 1f;
+                if (!CanContinueAttack) { CancelAttack(); yield break; }
+                if (!last && t >= recovery * chainAfter && WantsNextHit()) break;
                 t += Time.deltaTime;
                 yield return null;
             }
+
+            RecoveryProgress = 1f;
 
             // 接招容錯：硬直結束了還沒按，再多等一下；這段時間先把移動還給玩家
             if (!last && !WantsNextHit() && comboGraceTime > 0f)
@@ -303,24 +345,28 @@ public abstract class MeleeCombat : MonoBehaviour
                     g += Time.deltaTime;
                     yield return null;
                 }
-                controller.speedMultiplier = attackMoveMultiplier;
+                controller.StopHorizontalMotion();
+                controller.speedMultiplier = AttackMove;
                 controller.lockRotation = true;
             }
             if (!last && WantsNextHit()) { index++; continue; }
             break;
         }
 
-        // 收刀
-        yield return RotateWeapon(weaponPivot.localEulerAngles, RestPose, 0.12f);
+        // Visual settling continues without an extra invisible control lock.
+        controller.speedMultiplier = 1f;
+        controller.lockRotation = false;
+        yield return RotateWeapon(weaponPivot.localEulerAngles, RestPose, 0.06f);
         controller.speedMultiplier = 1f;
         controller.lockRotation = false;
         IsAttacking = false;
+        Phase = AttackPhase.Idle;
         chain = null;
     }
 
     IEnumerator Swing(int index)
     {
-        controller.FaceDirection(GetAimDirection());
+        FaceAttack(GetAimDirection());
         OnSwingStart(index);
         OnSwing?.Invoke(index);
 
@@ -333,6 +379,8 @@ public abstract class MeleeCombat : MonoBehaviour
             default: from = new Vector3(-80f, 0f, 0f); to = new Vector3(80f, 0f, 0f); break;
         }
 
+        Phase = AttackPhase.Anticipation;
+        RecoveryProgress = 0f;
         // 抬手（最後一刀蓄力時如果跳起來，就變成跳劈）
         bool last = index >= comboDamage.Length - 1;
         Vector3 startPose = weaponPivot.localEulerAngles;
@@ -340,6 +388,8 @@ public abstract class MeleeCombat : MonoBehaviour
         float w = 0f;
         while (w < windup)
         {
+            if (!CanContinueAttack) { CancelAttack(); yield break; }
+            TrackAnticipation(Time.deltaTime);
             w += Time.deltaTime;
             weaponPivot.localRotation = Quaternion.Euler(LerpAngles(startPose, from, Mathf.SmoothStep(0f, 1f, w / windup)));
             if (last && AllowAirAttacks && !IsPlunging && controller.VerticalVelocity > 0.5f && !controller.IsGrounded)
@@ -349,6 +399,7 @@ public abstract class MeleeCombat : MonoBehaviour
         weaponPivot.localRotation = Quaternion.Euler(from);
 
         // 揮下去 + 往前踏步 + 判定
+        OnSwingActive?.Invoke(index);
         GameAudio.PlayAt(GameAudio.Pick(swingSounds, DefaultSwingSounds),
                          transform.position + Vector3.up, soundVolume * 0.8f,
                          soundPitch * PitchScale * Random.Range(0.92f, 1.08f) * (index % 3 == 2 ? 0.85f : 1f), 1f, 30f);
@@ -359,6 +410,8 @@ public abstract class MeleeCombat : MonoBehaviour
         float t = 0f;
         float swing = SwingFor(index);
         bool plungeHeld = false, struck = false;
+        Phase = AttackPhase.Active;
+        BeginHitWindow(damage);
         while (t < swing)
         {
             t += Time.deltaTime;
@@ -398,13 +451,14 @@ public abstract class MeleeCombat : MonoBehaviour
     IEnumerator AirSlash()
     {
         IsAirSlash = true;
-        controller.FaceDirection(GetAimDirection());
+        FaceAttack(GetAimDirection());
         OnSwingStart(0);
         OnSwing?.Invoke(0);
 
         Vector3 from = new Vector3(-70f, 10f, 0f), to = new Vector3(70f, -10f, 0f);
-        yield return RotateWeapon(weaponPivot.localEulerAngles, from, airSlashWindup);
+        yield return RotateWeapon(weaponPivot.localEulerAngles, from, Fast(airSlashWindup));
 
+        OnSwingActive?.Invoke(0);
         GameAudio.PlayAt(GameAudio.Pick(swingSounds, DefaultSwingSounds),
                          transform.position + Vector3.up, soundVolume * 0.6f,
                          soundPitch * PitchScale * Random.Range(1.05f, 1.2f), 1f, 30f);
@@ -412,18 +466,20 @@ public abstract class MeleeCombat : MonoBehaviour
         float damage = (comboDamage.Length > 0 ? comboDamage[0] : 0f) * airSlashDamageScale;
         float t = 0f;
         bool struck = false;
-        while (t < airSlashSwing)
+        float airSwing = Fast(airSlashSwing);
+        while (t < airSwing)
         {
             t += Time.deltaTime;
-            weaponPivot.localRotation = Quaternion.Euler(Vector3.Lerp(from, to, Mathf.Clamp01(t / airSlashSwing)));
+            weaponPivot.localRotation = Quaternion.Euler(Vector3.Lerp(from, to, Mathf.Clamp01(t / airSwing)));
             DoHitCheck(damage);
-            if (!struck && t >= airSlashSwing * .5f) { struck = true; OnStrikeMoment(HitCenter(), hitRadius, 0, false); }
+            if (!struck && t >= airSwing * .5f) { struck = true; OnStrikeMoment(HitCenter(), hitRadius, 0, false); }
             yield return null;
         }
     }
 
     void DoHitCheck(float damage, float radius = -1f, float forward = -1f)
     {
+        if (UsesWeaponSweep && radius < 0f && forward < 0f && !IsAirSlash && !IsDashSlash && !IsPlunging) return;
         Vector3 center = transform.position + transform.forward * (forward >= 0f ? forward : hitForwardOffset);
         int count = Physics.OverlapSphereNonAlloc(center, radius > 0f ? radius : hitRadius, overlap, ~0, QueryTriggerInteraction.Collide);
         for (int i = 0; i < count; i++)

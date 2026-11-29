@@ -19,6 +19,7 @@ public enum WeaponLoadout
 /// 玩家目前帶的武器（鐵匠鋪換）。自動掛在每個場景的玩家身上，選的武器和剩下的箭跨場景保留（只存在記憶體，不寫存檔）。
 /// 不改戰鬥的程式，只調 PlayerCombat 現成的欄位：
 ///   - 判定的距離 / 範圍（hitForwardOffset、hitRadius）、每段的出手時間（stepWindup / stepSwing / stepRecovery）、傷害倍率（weaponDamageScale）
+///   - 鐵匠鋪用虎皮、虎牙升級過（WeaponForge）：近戰和箭的傷害再乘上 WeaponForge.DamageScale，武器發橘光（WeaponForgeGlow）
 ///   - 弓：打開 PlayerCombat.bowMode（和維京村莊海戰同一套：右鍵瞄準、左鍵射箭），每射一支扣一支，射完自動換回近戰（小刀）
 ///     射出去的箭插在地上 / 牆上、或射中敵人掉在地上，走過去就撿回來（ArrowRecover / ArrowPickup），撿到箭會換回弓
 ///     右鍵按住瞄準：先從腰間的箭筒抽一支箭搭上弦，接著蓄力——畫面中央的大圓往內收，收到跟小圓重合時放箭最準、威力最大，
@@ -36,7 +37,10 @@ public enum WeaponLoadout
 public class PlayerLoadout : MonoBehaviour
 {
     public const int MaxArrows = 20;
-    const float ArrowDamage = 14f;
+    /// <summary>一支箭的基本傷害（原本 14）：拉弓的力道再乘 0.6 ~ 2.2 倍（ChargeTime 秒拉滿）</summary>
+    const float ArrowDamage = 22f;
+    /// <summary>拉弓力道 0（剛搭上弦）→ 1（拉滿）的傷害倍率</summary>
+    const float DrawDamageMin = 0.6f, DrawDamageMax = 2.2f;
 
     public static WeaponLoadout Current { get; private set; } = WeaponLoadout.Greatsword;
     public static int Arrows { get; private set; } = MaxArrows;
@@ -56,6 +60,7 @@ public class PlayerLoadout : MonoBehaviour
         Current = WeaponLoadout.Greatsword;
         Arrows = MaxArrows;
         BowUnlocked = false;
+        ReboundKick = 0f;
         lastMelee = WeaponLoadout.Greatsword;
         Changed = null;
         Instance = null;
@@ -78,6 +83,16 @@ public class PlayerLoadout : MonoBehaviour
             if (c.GetComponent<PlayerHealth>() != null && c.GetComponent<PlayerLoadout>() == null)
                 c.gameObject.AddComponent<PlayerLoadout>();
     }
+
+    /// <summary>武器的數值重新套一次（鐵匠鋪升級之後）</summary>
+    public static void Refresh()
+    {
+        if (Instance != null) Instance.Apply();
+        Changed?.Invoke();
+    }
+
+    /// <summary>手上 / 背上的弓模型（日式村莊的 JV_Bow；沒有就是 null）</summary>
+    public GameObject BowModel => tripoBow;
 
     /// <summary>換武器。換成弓的時候箭補滿</summary>
     public static void Equip(WeaponLoadout loadout)
@@ -103,6 +118,23 @@ public class PlayerLoadout : MonoBehaviour
         Equip(WeaponLoadout.BowKnife);
         if (Instance != null) Instance.bowGrantedNotice = Time.unscaledTime;
     }
+
+    /// <summary>切到弓之前拿的近戰武器（存檔用）</summary>
+    public static WeaponLoadout LastMelee => lastMelee;
+
+    /// <summary>讀檔：武器、弓、箭換成存檔裡的（arrows &lt; 0 = 舊存檔，箭補滿）</summary>
+    public static void RestoreSaved(WeaponLoadout current, WeaponLoadout melee, bool bowUnlocked, int arrows)
+    {
+        BowUnlocked = bowUnlocked;
+        lastMelee = melee == WeaponLoadout.BowKnife ? WeaponLoadout.Greatsword : melee;
+        Current = current == WeaponLoadout.BowKnife && !bowUnlocked ? lastMelee : current;
+        Arrows = arrows < 0 ? MaxArrows : Mathf.Clamp(arrows, 0, MaxArrows);
+        if (Instance != null) Instance.Apply();
+        Changed?.Invoke();
+    }
+
+    /// <summary>開新遊戲：大刀、沒有弓、箭補滿</summary>
+    public static void ResetForNewGame() => RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, false, MaxArrows);
 
     /// <summary>近戰武器 ↔ 弓（不補箭；箭射完了換過去是小刀，撿回箭會自動換回弓）</summary>
     public static bool ToggleBow()
@@ -153,17 +185,13 @@ public class PlayerLoadout : MonoBehaviour
     {
         if (Current != WeaponLoadout.BowKnife || Arrows >= MaxArrows || count <= 0) return false;
         bool wasEmpty = Arrows <= 0;
+        int before = Arrows;
         Arrows = Mathf.Min(MaxArrows, Arrows + count);
-        if (Instance != null)
-        {
-            Instance.pickupNotice = Time.unscaledTime;
-            if (wasEmpty) Instance.Apply(); // 小刀 → 弓
-        }
+        if (Instance != null && wasEmpty) Instance.Apply(); // 小刀 → 弓
+        ItemToast.Show("箭", Arrows - before, $"撿回來了　{Arrows} / {MaxArrows}");   // 跟其他拿到東西的提示同一套（連著撿會合在一起）
         Changed?.Invoke();
         return true;
     }
-
-    float pickupNotice = -1f;
 
     // ---------------- 各武器的數值（相對原本大刀的判定 / 出手時間） ----------------
 
@@ -178,7 +206,8 @@ public class PlayerLoadout : MonoBehaviour
     // 原本：判定中心在前方 1.3 m、半徑 1.4 m（最遠 2.7 m）
     static readonly Stats GreatswordStats = new Stats(1.25f, 1.15f, 1f, 1f);   // 前方 1.6 m、半徑 1.6 m：最遠約 3.2 m，比原本多 0.5 m
     static readonly Stats KnifeStats = new Stats(0.72f, 0.75f, 0.6f, 0.7f);    // 最遠約 2 m；出手快 40%、每下傷害 70%
-    static readonly Stats SpearStats = new Stats(1.85f, 0.85f, 1.05f, 1f);     // 前方 2.4 m、半徑 1.2 m：1.2 ~ 3.6 m，左右窄
+    // time = 出手時間的倍率（相對大刀），乘在 PlayerCombat.attackSpeed（全部武器共用的攻擊速度，現在 1.3 倍）上面
+    static readonly Stats SpearStats = new Stats(1.85f, 0.85f, 0.8f, 0.85f);   // 前方 2.4 m、半徑 1.2 m：1.2 ~ 3.6 m，左右窄；比大刀快 20%（再乘攻擊速度 1.3，約原本的 1.6 倍）、每下傷害 85%
 
     static Stats StatsFor(Melee m) => m == Melee.Knife ? KnifeStats : m == Melee.Spear ? SpearStats : GreatswordStats;
 
@@ -194,7 +223,7 @@ public class PlayerLoadout : MonoBehaviour
 
     float baseOffset, baseRadius;
     bool baseCaptured;
-    float[] baseWindup, baseSwing, baseRecovery, writtenWindup;
+    float baseAttackSpeed = -1f;
 
     Renderer[] saberRenderers;
     Transform tip;
@@ -226,45 +255,37 @@ public class PlayerLoadout : MonoBehaviour
     {
         Instance = this;
         combat = GetComponent<PlayerCombat>();
+        if (GetComponent<WeaponForgeGlow>() == null) gameObject.AddComponent<WeaponForgeGlow>(); // 升級過的武器發橘光
+        if (GetComponent<BladeRebound>() == null) gameObject.AddComponent<BladeRebound>();       // 砍到石頭、木頭、牆壁：刀被彈回來
+        if (GetComponent<AttackFlow>() == null) gameObject.AddComponent<AttackFlow>();           // 攻擊輸入緩衝：招式一個接一個
+        if (GetComponent<FinisherForm>() == null) gameObject.AddComponent<FinisherForm>();       // 第三刀：兩腳內收、大刀拉到背後再劈
+        // 翻滾距離（蓋掉 ThirdPersonController 的 rollDistance；翻滾時間、無敵時間不變）
+        var move = GetComponent<ThirdPersonController>();
+        if (move != null && !move.aiControlled) move.rollDistance = rollDistance;
         presenter = GetComponentInChildren<PlayerWeaponPresenter>(true);
         archerBow = GetComponent<PlayerArcherBow>();
         combat.OnSwing += i => { swingAt = Time.time; swingIndex = i; };
         combat.OnBowShot += OnBowShot;
-        combat.OnDealtHit += OnDealtHit;
+
         combat.OnArrowSpawned += OnArrowSpawned;
     }
 
+    [Tooltip("翻滾距離 (m)，開場時蓋掉 ThirdPersonController 的 rollDistance（原本 3.8）")]
+    [Min(0.5f)] public float rollDistance = 4.8f;
+
+    [Header("長槍第三下：單手戳")]
+    [Tooltip("判定中心往前推的倍數（判定球也放大，近的照樣打得到）")]
+    public float spearFinisherReach = 1.25f, spearFinisherRadius = 1.4f;
+    [Tooltip("傷害倍數")]
+    public float spearFinisherDamage = 1.5f;
+
     // ---------------- 打擊回饋 ----------------
 
-    float hitStopUntil, rumbleUntil = -1f;
-
-    void OnDealtHit(float damage, IDamageable target)
-    {
-        float k = Mathf.Clamp01(damage / 30f);
-        ThirdPersonCamera.ShakeMain(0.05f + 0.07f * k, 0.12f);
-        // 頓幀：一下打中好幾個也只頓一次；別的東西正在改時間（暫停、慢動作）就不頓
-        if (Time.unscaledTime >= hitStopUntil && Time.timeScale >= 0.99f)
-        {
-            float stop = 0.04f + 0.03f * k;
-            hitStopUntil = Time.unscaledTime + stop + 0.05f;
-            StartCoroutine(HitStop(stop));
-        }
-        var pad = Gamepad.current;
-        if (pad != null && InputBindings.PadEnabled)
-        {
-            pad.SetMotorSpeeds(0.15f + 0.25f * k, 0.3f + 0.4f * k);
-            rumbleUntil = Time.unscaledTime + 0.1f + 0.06f * k;
-        }
-    }
-
-    const float HitStopScale = 0.05f;
-
-    System.Collections.IEnumerator HitStop(float seconds)
-    {
-        Time.timeScale = HitStopScale;
-        yield return new WaitForSecondsRealtime(seconds);
-        if (Mathf.Approximately(Time.timeScale, HitStopScale)) Time.timeScale = 1f;
-    }
+    /// <summary>
+    /// 這一下是刀 / 長槍砍到的（不是射箭）：PlayerHitFeedback 用來決定頓幀要不要加上「砍進去變慢」「抽出來變慢」兩段
+    /// （CombatHitStop.BladeEnter* / BladeExit*）。頓幀本身統一由 CombatHitStop 管
+    /// </summary>
+    public static bool BladeHit => Instance != null && !(Current == WeaponLoadout.BowKnife && Arrows > 0 && Instance.combat != null && Instance.combat.IsAimingBow);
 
     PlayerShieldBowAnimator shieldBow;
     static readonly int BowDrawHash = Animator.StringToHash("BowDraw");
@@ -295,19 +316,8 @@ public class PlayerLoadout : MonoBehaviour
 
     void Update()
     {
+        TrackSpearFinisher();
         SnapBowDrawPose();
-        if (rumbleUntil >= 0f && Time.unscaledTime >= rumbleUntil)
-        {
-            rumbleUntil = -1f;
-            Gamepad.current?.SetMotorSpeeds(0f, 0f);
-        }
-    }
-
-    void OnDisable()
-    {
-        if (Mathf.Approximately(Time.timeScale, HitStopScale)) Time.timeScale = 1f;
-        if (rumbleUntil >= 0f) Gamepad.current?.SetMotorSpeeds(0f, 0f);
-        rumbleUntil = -1f;
     }
 
     void OnDestroy()
@@ -338,11 +348,9 @@ public class PlayerLoadout : MonoBehaviour
     {
         CaptureBase();
         var melee = MeleeFor(Current);
-        var s = StatsFor(melee);
-        combat.hitForwardOffset = baseOffset * s.offset;
-        combat.hitRadius = baseRadius * s.radius;
-        combat.weaponDamageScale = s.damage;
-        combat.arrowDamage = Current == WeaponLoadout.BowKnife ? ArrowDamage : 0f;
+        ApplyHitStats();
+        combat.arrowDamage = Current == WeaponLoadout.BowKnife ? ArrowDamage * WeaponForge.DamageScale : 0f;
+        combat.hideBowHint = !boatLevel; // 「只有射中船上的弓箭手才有效」是船戰的說明，這裡的弓不用
         ApplyTiming();
 
         if (!boatLevel)
@@ -359,26 +367,38 @@ public class PlayerLoadout : MonoBehaviour
         ShowMelee(melee);
     }
 
-    /// <summary>每段出手時間 = 原本（PlayerVisualAnimator 設定的）× 武器的倍率；別人重新設定過就以新的為準</summary>
+    bool spearFinisher;
+
+    /// <summary>判定距離、範圍、傷害：長槍第三下（單手戳）戳得更遠、更痛</summary>
+    void ApplyHitStats()
+    {
+        var s = StatsFor(MeleeFor(Current));
+        bool fin = spearFinisher && Current == WeaponLoadout.Spear;
+        combat.hitForwardOffset = baseOffset * s.offset * (fin ? spearFinisherReach : 1f);
+        combat.hitRadius = baseRadius * s.radius * (fin ? spearFinisherRadius : 1f);
+        // 鐵匠鋪升級過（虎皮、虎牙）：每種武器都多一點傷害
+        combat.weaponDamageScale = s.damage * WeaponForge.DamageScale * (fin ? spearFinisherDamage : 1f);
+    }
+
+    /// <summary>長槍第三下出招中就換成單手戳的判定，出完換回來</summary>
+    void TrackSpearFinisher()
+    {
+        bool fin = Current == WeaponLoadout.Spear && combat.IsAttacking && swingIndex % 3 == 2
+                   && !combat.IsAirSlash && !combat.IsPlunging && !combat.IsDashSlash;
+        if (fin == spearFinisher) return;
+        spearFinisher = fin;
+        if (baseCaptured) ApplyHitStats();
+    }
+
+    /// <summary>
+    /// 出手快慢以隊友的攻擊速度（PlayerCombat.attackSpeed）為主：抬手、揮刀、收招和揮刀動畫都照它一起變快，判定跟畫面同步。
+    /// 武器的倍率（長槍、小刀比大刀快）乘在它上面，不再自己改每一段的時間（以前直接縮短 stepWindup 這些，動畫不知道、會對不上）
+    /// </summary>
     void ApplyTiming()
     {
-        if (combat.stepWindup == null || combat.stepSwing == null || combat.stepRecovery == null) return;
-        if (combat.stepWindup != writtenWindup)
-        {
-            baseWindup = (float[])combat.stepWindup.Clone();
-            baseSwing = (float[])combat.stepSwing.Clone();
-            baseRecovery = (float[])combat.stepRecovery.Clone();
-        }
+        if (baseAttackSpeed < 0f) baseAttackSpeed = combat.attackSpeed;
         float k = StatsFor(MeleeFor(Current)).time;
-        var w = new float[baseWindup.Length];
-        var sw = new float[baseSwing.Length];
-        var r = new float[baseRecovery.Length];
-        for (int i = 0; i < w.Length; i++) w[i] = baseWindup[i] * k;
-        for (int i = 0; i < sw.Length; i++) sw[i] = baseSwing[i] * k;
-        for (int i = 0; i < r.Length; i++) r[i] = baseRecovery[i] * k;
-        combat.stepWindup = writtenWindup = w;
-        combat.stepSwing = sw;
-        combat.stepRecovery = r;
+        combat.attackSpeed = baseAttackSpeed / Mathf.Max(0.1f, k);
     }
 
     void OnBowShot()
@@ -483,7 +503,7 @@ public class PlayerLoadout : MonoBehaviour
     {
         if (combat == null) return;
         UpdateWeaponSwitch();
-        if (combat.stepWindup != null && combat.stepWindup != writtenWindup) ApplyTiming(); // PlayerVisualAnimator 重新設定過
+
         // 換關卡 / 船戰之後弓箭模式被別人關掉了：恢復成小刀以外的狀態一致
         if (!boatLevel && managingBow && !combat.bowMode) managingBow = false;
 
@@ -509,8 +529,21 @@ public class PlayerLoadout : MonoBehaviour
     /// </summary>
     public static void Holster(Object owner) => holsterOwners.Add(owner);
 
+    /// <summary>instant = 不做收武器的手勢，這一幀就收好（拉索：手要馬上丟出鉤爪）</summary>
+    public static void Holster(Object owner, bool instant)
+    {
+        holsterOwners.Add(owner);
+        if (instant) instantHolsterOwners.Add(owner);
+    }
+
     /// <summary>劇情動作做完：再把武器拿出來（手從腰間 / 背後拔出來，原本拿在手上的才拿）</summary>
-    public static void Unholster(Object owner) => holsterOwners.Remove(owner);
+    public static void Unholster(Object owner)
+    {
+        holsterOwners.Remove(owner);
+        instantHolsterOwners.Remove(owner);
+    }
+
+    static readonly HashSet<Object> instantHolsterOwners = new HashSet<Object>();
 
     /// <summary>武器收好了（測試用、等收好再做動作用）</summary>
     public static bool WeaponsAway { get; private set; }
@@ -525,7 +558,9 @@ public class PlayerLoadout : MonoBehaviour
     void UpdateHolster(Melee melee)
     {
         holsterOwners.RemoveWhere(o => o == null);
+        instantHolsterOwners.RemoveWhere(o => o == null || !holsterOwners.Contains(o));
         bool want = holsterOwners.Count > 0;
+        bool instant = instantHolsterOwners.Count > 0;
         float dt = Time.deltaTime;
         switch (holster)
         {
@@ -535,9 +570,10 @@ public class PlayerLoadout : MonoBehaviour
                 hadBow = tripoBow != null && tripoBow.activeSelf;
                 holster = HolsterPhase.Sheathing;
                 holsterT = 0f;
-                if (!hadRight && !hadBow) { holster = HolsterPhase.Away; WeaponsAway = true; }
+                if (instant || !hadRight && !hadBow) { HideWeapons(true); holster = HolsterPhase.Away; WeaponsAway = true; }
                 break;
             case HolsterPhase.Sheathing:
+                if (instant) { HideWeapons(true); holster = HolsterPhase.Away; WeaponsAway = true; break; }
                 holsterT += dt / SheatheTime;
                 if (holsterT >= HideAt) HideWeapons(true);
                 if (holsterT >= 1f) { holster = HolsterPhase.Away; WeaponsAway = true; }
@@ -552,6 +588,7 @@ public class PlayerLoadout : MonoBehaviour
                 }
                 break;
             case HolsterPhase.Drawing:
+                if (want && instant) { HideWeapons(true); holster = HolsterPhase.Away; WeaponsAway = true; break; }
                 if (want) { holster = HolsterPhase.Sheathing; holsterT = 1f - holsterT; break; }
                 bool before = holsterT < RevealAt;
                 holsterT += dt / DrawTime;
@@ -707,7 +744,7 @@ public class PlayerLoadout : MonoBehaviour
         if (!attacking || swingAt < attackStart) return false;
         float t = Time.time - swingAt;
         float wu = Mathf.Max(0.02f, combat.WindupFor(index)), sw = Mathf.Max(0.02f, combat.SwingFor(index));
-        float rec = combat.stepRecovery != null && index < combat.stepRecovery.Length ? combat.stepRecovery[index] : combat.recoveryTime;
+        float rec = combat.RecoveryFor(index);
         if (t < wu) { pull = Mathf.SmoothStep(0f, 1f, t / wu); return true; }
         pull = 1f;
         t -= wu;
@@ -730,7 +767,40 @@ public class PlayerLoadout : MonoBehaviour
         Quaternion.LookRotation(dir.normalized, flat.sqrMagnitude > 1e-6f ? flat : Vector3.up) * Quaternion.Euler(90f, 0f, 0f);
 
     float spearHoldW;
-    Transform hipsBone, lUpperArm, lForeArm, lHandBone, rPalmBone, lPalmBone;
+
+    /// <summary>
+    /// 長槍的組合技（SpearArts）要的持槍姿勢：weight 0~1 混進來；pull 往後收、extend 往前推（跟普攻的戳一樣）、
+    /// raise 雙手抬到胸口以上（往下刺用）、dir 槍指的方向（世界座標，0 = 照原本的）。組合技每幀設定，結束時 weight 設回 0
+    /// </summary>
+    public struct SpearArtPose { public float weight, pull, extend, raise; public Vector3 dir; }
+    public static SpearArtPose ArtPose;
+    /// <summary>長槍戳到牆被彈回來的程度（0 ~ 1，BladeRebound 每幀設定、慢慢減到 0）</summary>
+    public static float ReboundKick;
+    Transform hipsBone, lUpperArm, lForeArm, lHandBone, rPalmBone, lPalmBone, lThigh, rThigh;
+
+    Transform lowerSpine, rClavicle;
+
+    /// <summary>
+    /// 長槍戳的方向 = 鏡頭看的方向：左右最多偏離身體正面 40°；上下照鏡頭比平常（ThirdPersonCamera.startPitch，往下看 15°）
+    /// 抬高 / 壓低多少，最多 25°（鏡頭平常就往下看，直接照鏡頭的話每一下都會戳到地上）
+    /// </summary>
+    static Vector3 SpearAim(Vector3 fwd)
+    {
+        var cam = Camera.main;
+        Vector3 flatFallback = (fwd - Vector3.up * 0.04f).normalized;
+        if (cam == null) return flatFallback;
+        Vector3 c = cam.transform.forward;
+        Vector3 flat = Vector3.ProjectOnPlane(c, Vector3.up);
+        if (flat.sqrMagnitude < 1e-4f) return flatFallback;
+        float yaw = Mathf.Clamp(Vector3.SignedAngle(fwd, flat.normalized, Vector3.up), -40f, 40f);
+        var tpc = cam.GetComponent<ThirdPersonCamera>();
+        float neutral = tpc != null ? tpc.startPitch : 15f;
+        float down = Mathf.Asin(Mathf.Clamp(-c.y, -1f, 1f)) * Mathf.Rad2Deg;   // 鏡頭往下看幾度
+        float elevation = Mathf.Clamp(neutral - down, -25f, 25f) - 2.3f;          // 平常稍微往下一點（原本的 -0.04）
+        Vector3 h = Quaternion.AngleAxis(yaw, Vector3.up) * fwd;
+        Vector3 side = Vector3.Cross(Vector3.up, h).normalized;
+        return (Quaternion.AngleAxis(-elevation, side) * h).normalized;
+    }
 
     /// <summary>手掌中心（手腕往手指方向 60%）：槍桿要穿過這裡，看起來才是握在手裡</summary>
     static Vector3 Palm(Transform wrist, Transform finger) => finger != null ? Vector3.Lerp(wrist.position, finger.position, 0.6f) : wrist.position;
@@ -748,7 +818,9 @@ public class PlayerLoadout : MonoBehaviour
         // 每幀先回到掛在手上的樣子，再擺成雙手拿
         spear.transform.SetLocalPositionAndRotation(spearRestPos, spearRestRot);
         bool special = combat.IsAttacking && !attacking; // 空中攻擊、下劈、衝刺斬：交給原本的動作
-        bool hold = melee == Melee.Spear && presenter != null && presenter.IsDrawn && spear.activeInHierarchy && !Dead && !SkillDrawing && !special;
+        var art = ArtPose;
+        bool artOn = art.weight > 0.001f && melee == Melee.Spear;   // 長槍組合技：一定雙手拿著、照它要的姿勢
+        bool hold = melee == Melee.Spear && presenter != null && (presenter.IsDrawn || artOn) && spear.activeInHierarchy && !Dead && !SkillDrawing && (!special || artOn);
         spearHoldW = Mathf.MoveTowards(spearHoldW, hold ? 1f : 0f, dt * 6f);
         if (spearHoldW <= 0.001f || melee != Melee.Spear || upperArm == null) return;
         if (hipsBone == null && animator != null && animator.isHuman)
@@ -759,27 +831,72 @@ public class PlayerLoadout : MonoBehaviour
             lHandBone = animator.GetBoneTransform(HumanBodyBones.LeftHand);
             rPalmBone = animator.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
             lPalmBone = animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
+            lThigh = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            rThigh = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
         }
         if (hipsBone == null || lUpperArm == null) return;
 
-        Phase(out _, out float pull, out float strike, out float recover);
+        Phase(out int moveIndex, out float pull, out float strike, out float recover);
+        // 出得快、收得快：出手時間的前 60% 就戳到底，收招的前 40% 就收回架式（後面停在架式上等下一招）
+        strike = Mathf.Clamp01(strike * 1.65f);
+        recover = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(recover / 0.4f));
         float extend = strike * (1f - recover);
         pull *= 1f - strike;
+        // 戳到石頭、木頭、牆壁被彈回來（BladeRebound）：雙手一下子往回收
+        if (ReboundKick > 0f) { extend *= 1f - ReboundKick; pull = Mathf.Max(pull, ReboundKick); }
         float t = thrustWeight, w = spearHoldW;
+        if (artOn)
+        {
+            pull = Mathf.Lerp(pull, art.pull, art.weight);
+            extend = Mathf.Lerp(extend, art.extend, art.weight);
+            t = Mathf.Lerp(t, 1f, art.weight);
+        }
         Vector3 fwd = transform.forward, up = Vector3.up, right = transform.right;
+        // 第三下：單手戳。戳出去的時候左手放開、往後擺，身體轉向左邊（右肩到前面）、右肩往前送、右手伸到最長，
+        // 槍滑到握住槍尾，戳得更遠
+        float one = !artOn && attacking && moveIndex % 3 == 2 ? extend * t : 0f;
 
         // 戳出去時身體往前壓一點（先轉身體，再擺手，手才會對到槍上）
         if (spine != null && extend > 0f) spine.rotation = Quaternion.AngleAxis(10f * extend * t * w, right) * spine.rotation;
+        if (one > 0f)
+        {
+            // 負的角度 = 往左轉：腰轉 15°、胸口再轉 20°（加起來 35°），胸口往前壓一點
+            if (lowerSpine == null && animator != null) lowerSpine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (lowerSpine != null && lowerSpine != spine) lowerSpine.rotation = Quaternion.AngleAxis(-15f * one * w, up) * lowerSpine.rotation;
+            if (spine != null) spine.rotation = Quaternion.AngleAxis(-20f * one * w, up) * Quaternion.AngleAxis(8f * one * w, right) * spine.rotation;
+            // 右肩往前送（鎖骨繞垂直軸往前轉），手才伸得到最遠
+            if (rClavicle == null && animator != null) rClavicle = animator.GetBoneTransform(HumanBodyBones.RightShoulder);
+            if (rClavicle != null) rClavicle.rotation = Quaternion.AngleAxis(-18f * one * w, up) * rClavicle.rotation;
+        }
 
-        // 槍的方向：平常朝前稍微往上、往身體中線收一點；戳的時候放平朝前
-        Vector3 ready = (fwd + up * 0.2f - right * 0.1f).normalized;
-        Vector3 thrust = (fwd - up * 0.04f).normalized;
+        // 架式的兩隻手離身體多遠，照這個角色實際的身材量（兩個肩關節、兩個髖關節的距離），手才不會穿進腰和肚子：
+        //   後手（右手）在右腰外側——髖關節外面再留大腿和手的厚度、稍微往後
+        //   前手（左手）在肚臍高度、身體正前方，離骨盆中心往前 0.36（× 身材），左手的前臂從肚子前面過去，不貼著肚子
+        float shoulderHalf = 0.5f * Vector3.Distance(upperArm.position, lUpperArm.position);
+        float body = Mathf.Clamp(shoulderHalf / 0.16f, 0.7f, 1.8f);
+        float hipHalf = lThigh != null && rThigh != null ? 0.5f * Vector3.Distance(lThigh.position, rThigh.position) : shoulderHalf * 0.6f;
+        Vector3 rearReady = hipsBone.position + right * (hipHalf + 0.12f * body) + up * 0.08f * body - fwd * 0.03f * body;
+        Vector3 frontReady = hipsBone.position + right * 0.08f * body + up * 0.24f * body + fwd * 0.36f * body;
+        // 槍的方向：平常從右腰往左前方斜斜往上（照兩隻手的位置）；戳的時候朝鏡頭看的方向
+        Vector3 ready = (frontReady - rearReady).normalized;
+        Vector3 thrust = SpearAim(fwd);   // 戳向鏡頭看的方向
         Vector3 dir = Vector3.Slerp(ready, thrust, t).normalized;
+        if (artOn && art.dir.sqrMagnitude > 1e-4f) dir = Vector3.Slerp(dir, art.dir.normalized, art.weight).normalized;
         // 後手在右腰稍後面；戳的時候先往後收，再往前推到肚子前面
-        Vector3 rear = hipsBone.position + right * 0.2f + up * 0.06f - fwd * 0.04f;
+        Vector3 rear = rearReady;
         rear += t * (-fwd * 0.2f * pull + (fwd * 0.42f + up * 0.12f - right * 0.08f) * extend);
-        // 前手在後手往前 0.48 m 的槍桿上（大約在肚子前面）
-        Vector3 front = rear + dir * 0.48f;
+        // 往下刺：雙手抬到胸口以上、往身體前面收（槍從手往下指）
+        if (artOn && art.raise > 0f) rear += (up * 0.55f + fwd * 0.12f + right * 0.02f) * art.raise * art.weight;
+        // 單手戳：右手跟肩膀同高、手臂伸直往前
+        if (one > 0f && foreArm != null && hand != null)
+        {
+            float arm = Vector3.Distance(upperArm.position, foreArm.position) + Vector3.Distance(foreArm.position, hand.position);
+            rear = Vector3.Lerp(rear, upperArm.position + dir * arm * 0.995f, one);
+        }
+        // 前手在後手往前 0.48 m 的槍桿上（大約在肚子前面）；單手戳時放開、往左後方伸出去平衡
+        Vector3 front = rear + dir * Mathf.Lerp(Vector3.Distance(rearReady, frontReady), 0.48f * body, t);
+        float lArm = Vector3.Distance(lUpperArm.position, lForeArm.position) + Vector3.Distance(lForeArm.position, lHandBone.position);
+        Vector3 balance = lUpperArm.position + (-fwd * 0.85f - up * 0.45f - right * 0.15f).normalized * lArm * 0.95f;   // 左手往後擺、伸直
         // 手腕的目標 = 手掌要握的地方往回退半個手掌（手掌中心才會在槍桿上）。
         // 擺完手臂手掌的方向會變，所以照新的方向再擺一次
         for (int pass = 0; pass < 3; pass++)
@@ -787,12 +904,12 @@ public class PlayerLoadout : MonoBehaviour
             Vector3 rOff = hand != null && rPalmBone != null ? Palm(hand, rPalmBone) - hand.position : Vector3.zero;
             Vector3 lOff = lHandBone != null && lPalmBone != null ? Palm(lHandBone, lPalmBone) - lHandBone.position : Vector3.zero;
             TwoBoneIK(upperArm, foreArm, hand, rear - rOff, upperArm.position - up * 0.7f - fwd * 0.4f + right * 0.45f, pass == 0 ? w : 1f);
-            TwoBoneIK(lUpperArm, lForeArm, lHandBone, front - lOff, lUpperArm.position - up * 0.8f - right * 0.5f, pass == 0 ? w : 1f);
+            TwoBoneIK(lUpperArm, lForeArm, lHandBone, Vector3.Lerp(front - lOff, balance, one), lUpperArm.position - up * 0.8f - right * 0.5f + fwd * 0.25f, pass == 0 ? w : 1f);
             if (w < 0.999f) break; // 還在換姿勢的途中：擺一次就好
         }
 
         Vector3 grip = hand != null && rPalmBone != null ? Palm(hand, rPalmBone) : hand != null ? hand.position : rear;
-        spear.transform.SetPositionAndRotation(Vector3.Lerp(spear.transform.position, grip + dir * 0.6f, w),
+        spear.transform.SetPositionAndRotation(Vector3.Lerp(spear.transform.position, grip + dir * Mathf.Lerp(0.6f, 0.9f, one), w),
             Quaternion.Slerp(spear.transform.rotation, AlongY(dir, up), w));
         FollowTip(spear);
     }
@@ -1097,27 +1214,28 @@ public class PlayerLoadout : MonoBehaviour
 
     /// <summary>從腰間抽箭搭上弦要多久 (秒)</summary>
     public const float FetchTime = 0.5f;
-    /// <summary>大圓從最大收到跟小圓重合要多久 (秒)</summary>
-    public const float ChargeTime = 1.1f;
+    /// <summary>拉滿弓要多久 (秒)：大圓同時從最大收到跟小圓重合。拉越久越強，拉滿之後一直維持最強（不會因為拉太久變差、手也不會抖）</summary>
+    public const float ChargeTime = 1.5f;
     const float BigRing = 70f, SmallRing = 12f; // 圓的半徑（像素，1080p）
-    const float HipSpread = 9f, WorstAimSpread = 6f;
+    const float HipSpread = 9f, WorstAimSpread = 4f;
+    bool fullDrawn;
 
     bool wasAiming;
     float fetchStart = -1f, chargeStart = -1f;
     GameObject quiver, quiverArrows, handArrow;
     Texture2D ringTex;
 
-    /// <summary>蓄力準不準：0 = 最差，1 = 大圓剛好跟小圓重合（最準、威力最大）</summary>
+    /// <summary>拉弓的力道：0 = 剛搭上弦（最弱、最不準），1 = 拉滿（大圓跟小圓重合，最準、威力最大）；拉滿之後一直是 1</summary>
     public float ChargeQuality { get; private set; }
     /// <summary>正在從腰間抽箭</summary>
     public bool Fetching => fetchStart >= 0f;
 
-    /// <summary>大圓現在的半徑（像素，1080p）：從 BigRing 往內收，ChargeTime 秒剛好收到 SmallRing，之後繼續收（太晚放）</summary>
+    /// <summary>大圓現在的半徑（像素，1080p）：從 BigRing 往內收，ChargeTime 秒剛好收到 SmallRing，之後停在那裡</summary>
     float RingRadius()
     {
         if (chargeStart < 0f) return BigRing;
-        float t = (Time.time - chargeStart) / ChargeTime;
-        return Mathf.Max(3f, SmallRing + (BigRing - SmallRing) * (1f - t));
+        float t = Mathf.Clamp01((Time.time - chargeStart) / ChargeTime);
+        return SmallRing + (BigRing - SmallRing) * (1f - t);
     }
 
     void ResetBowTuning()
@@ -1156,18 +1274,21 @@ public class PlayerLoadout : MonoBehaviour
             chargeStart = Time.time; // 箭搭好了：開始蓄力，大圓往內收
         }
 
-        // 準不準：大圓跟小圓差多少
-        if (aiming && chargeStart >= 0f)
-        {
-            float diff = Mathf.Abs(RingRadius() - SmallRing) / (BigRing - SmallRing);
-            ChargeQuality = Mathf.Clamp01(1f - diff * 1.6f);
-        }
+        // 拉弓的力道：拉越久越強（跟拉的時間成正比，ChargeTime 秒拉滿），拉滿之後一直維持最強
+        if (aiming && chargeStart >= 0f) ChargeQuality = Mathf.Clamp01((Time.time - chargeStart) / ChargeTime);
         else ChargeQuality = 0f;
         float q = ChargeQuality;
+        if (q >= 1f && !fullDrawn)
+        {
+            fullDrawn = true;   // 拉滿：弓弦繃緊的一聲
+            GameAudio.Play("SFX/RPG/handleSmallLeather", transform.position, 0.5f, 1.35f, 0.04f, 1f, 15f);
+        }
+        if (q < 1f) fullDrawn = false;
         combat.hipFireSpread = HipSpread;
         combat.aimedSpread = Mathf.Lerp(WorstAimSpread, 0f, q);
-        combat.arrowDamage = aiming ? ArrowDamage * Mathf.Lerp(0.5f, 1.6f, q) : ArrowDamage * 0.6f;
-        combat.arrowSpeed = baseArrowSpeed * (aiming ? Mathf.Lerp(0.75f, 1.2f, q) : 0.85f);
+        // 傷害：拉越久越高（0.6 → 2.2 倍）；沒瞄準直接射 0.6 倍。鐵匠鋪升級過再多一點
+        combat.arrowDamage = (aiming ? ArrowDamage * Mathf.Lerp(DrawDamageMin, DrawDamageMax, q) : ArrowDamage * DrawDamageMin) * WeaponForge.DamageScale;
+        combat.arrowSpeed = baseArrowSpeed * (aiming ? Mathf.Lerp(0.75f, 1.3f, q) : 0.85f);
 
         PoseFetch(aiming);
     }
@@ -1183,6 +1304,7 @@ public class PlayerLoadout : MonoBehaviour
     void OnArrowSpawned(GameObject arrow)
     {
         AlignShotWithDraw(arrow);
+        AssistArrow(arrow);
         // 換成真的箭：藏起原本的圓柱和方塊，掛上 JV_Arrow（模型沿 +Y，箭飛的方向是 +Z）
         var prefab = Resources.Load<GameObject>("Weapons/JV_Arrow");
         if (prefab != null && Current == WeaponLoadout.BowKnife && managingBow)
@@ -1244,6 +1366,77 @@ public class PlayerLoadout : MonoBehaviour
         foreach (var tr in arrow.GetComponentsInChildren<TrailRenderer>()) tr.Clear();
         LastShotStart = start;
         LastShotDir = nd;
+    }
+
+    // ---------------- 弓箭的輔助瞄準 ----------------
+
+    /// <summary>箭的方向離敵人只差一點點（角度 AssistAngle 以內、或從敵人身邊 AssistMiss 公尺內擦過）就修正成正中敵人</summary>
+    const float AssistAngle = 4f, AssistMiss = 0.75f, AssistRange = 60f;
+    readonly Collider[] assistOverlap = new Collider[256];
+
+    /// <summary>
+    /// 輔助瞄準：箭射出去的那一下（已經算過準心、拉弓的偏移），如果這條線本來就會射中敵人（IDamageable）就不動；
+    /// 沒射中但離某個敵人只差一點點，而且中間沒有東西擋著，就把箭改成朝那個敵人的身體中間飛（照距離補一點重力下墜）。
+    /// 偏太多（沒瞄準亂射、蓄力太早或太晚放）一樣會射歪。不在船戰用。
+    /// </summary>
+    void AssistArrow(GameObject arrow)
+    {
+        if (boatLevel) return;
+        var pa = arrow.GetComponent<PlayerArrow>();
+        if (pa == null || pa.velocity.sqrMagnitude < 0.01f) return;
+        Vector3 o = arrow.transform.position, d = pa.velocity.normalized;
+        float speed = pa.velocity.magnitude;
+        // 本來就會射中敵人：不動
+        var first = FirstHit(o, d, AssistRange);
+        if (first.HasValue && first.Value.collider.GetComponentInParent<IDamageable>() is IDamageable already && !already.IsDead) return;
+
+        float bestScore = float.MaxValue;
+        Vector3 bestPoint = default;
+        int n = Physics.OverlapSphereNonAlloc(o + d * (AssistRange * 0.5f), AssistRange * 0.5f, assistOverlap, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = assistOverlap[i];
+            if (c == null || c.transform.IsChildOf(transform) || ArrowPassThrough.On(c)) continue;
+            var dmg = c.GetComponentInParent<IDamageable>();
+            if (dmg == null || dmg.IsDead) continue;
+            Vector3 p = c.bounds.center;
+            Vector3 to = p - o;
+            float along = Vector3.Dot(to, d);
+            if (along < 1f || along > AssistRange) continue;
+            float angle = Vector3.Angle(d, to);
+            float miss = Vector3.Cross(d, to).magnitude; // 箭的直線離目標中心多遠
+            // 目標本身的大小也算進去：大的敵人（老虎）離身體邊緣近就算
+            float size = Mathf.Min(c.bounds.extents.x, c.bounds.extents.z);
+            if (angle > AssistAngle && miss > AssistMiss + size) continue;
+            // 中間沒有別的東西擋著
+            var block = FirstHit(o, to.normalized, to.magnitude);
+            var dmgRoot = (dmg as Component) != null ? ((Component)dmg).transform : c.transform;
+            if (block.HasValue && !block.Value.collider.transform.IsChildOf(dmgRoot) && block.Value.collider != c) continue;
+            float score = angle + miss * 2f;
+            if (score < bestScore) { bestScore = score; bestPoint = p; }
+        }
+        if (bestScore == float.MaxValue) return;
+        Vector3 aim = bestPoint - o;
+        float t = aim.magnitude / Mathf.Max(1f, speed);
+        aim += Vector3.up * (0.5f * pa.gravity * t * t); // 箭會往下掉：往上補一點
+        Vector3 nd = aim.normalized;
+        arrow.transform.rotation = Quaternion.LookRotation(nd);
+        pa.velocity = nd * speed;
+        foreach (var tr in arrow.GetComponentsInChildren<TrailRenderer>()) tr.Clear();
+        LastShotDir = nd;
+    }
+
+    RaycastHit? FirstHit(Vector3 o, Vector3 d, float range)
+    {
+        int n = Physics.RaycastNonAlloc(o, d, aimHits, range, ~0, QueryTriggerInteraction.Ignore);
+        RaycastHit? best = null;
+        for (int i = 0; i < n; i++)
+        {
+            var h = aimHits[i];
+            if (h.collider.transform.IsChildOf(transform) || ArrowPassThrough.On(h.collider)) continue;
+            if (!best.HasValue || h.distance < best.Value.distance) best = h;
+        }
+        return best;
     }
 
     void EnsureQuiver()
@@ -1313,7 +1506,7 @@ public class PlayerLoadout : MonoBehaviour
         else if (aiming && chargeStart >= 0f && handArrow != null)
         {
             // 拉弓：右手從弓上（搭箭的地方）沿著箭的方向直直往後拉到臉頰旁（靠弦點）；
-            // 大概在兩個圓重合前拉滿；拉太久（太晚放）手開始抖
+            // 大概在兩個圓重合前拉滿，之後穩穩停在靠弦點（不抖）
             float since = Time.time - chargeStart;
             float draw = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(since / (ChargeTime * 0.85f)));
             if (cam != null) { Vector3 cf = cam.transform.forward; cf.y = 0f; if (cf.sqrMagnitude > 0.01f) { fwd = cf.normalized; side = Vector3.Cross(up, fwd); } }
@@ -1327,8 +1520,6 @@ public class PlayerLoadout : MonoBehaviour
             float reach = Mathf.Max(0.3f, Vector3.Dot(grip - anchor, line));
             Vector3 nock = anchor + line * (reach - 0.16f);
             Vector3 target = Vector3.Lerp(nock, anchor, draw); // 整段都在箭的線上
-            float over = Mathf.Clamp01((since - ChargeTime) / 0.6f);
-            if (over > 0f) target += (up * Mathf.Sin(Time.time * 37f) + side * Mathf.Sin(Time.time * 29f)) * 0.007f * over;
             // 手肘往外屈、抬到跟肩膀一樣高（水平），拉滿時再往後收一點；不會垂下去。
             // pole 是「手肘要往哪邊彎」：從右肩往外側、稍微往後，高度跟肩膀一樣（不往下）
             Vector3 flatLine = Vector3.ProjectOnPlane(line, Vector3.up).normalized;
@@ -1390,6 +1581,8 @@ public class PlayerLoadout : MonoBehaviour
     static readonly RaycastHit[] aimHits = new RaycastHit[32];
     Vector3 aimPoint;
     int aimPointFrame = -1;
+    // 準心那一點的距離（倒數，平滑過）：弓、拉弓的手對著它
+    float aimInvDist = -1f, aimInvVel;
 
     /// <summary>
     /// 準心對著的那一點：跟 PlayerCombat.ShootArrow 一樣從鏡頭正中央打一條線，第一個不是自己、不是自己的船的東西；
@@ -1402,8 +1595,7 @@ public class PlayerLoadout : MonoBehaviour
         var cam = Camera.main;
         if (cam == null) return aimPoint = transform.position + Vector3.up * 1.4f + transform.forward * 150f;
         Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        aimPoint = ray.GetPoint(150f);
-        float best = float.MaxValue;
+        float best = 150f;
         Transform boat = transform.parent;
         int n = Physics.RaycastNonAlloc(ray, aimHits, 150f, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
@@ -1411,9 +1603,16 @@ public class PlayerLoadout : MonoBehaviour
             var h = aimHits[i];
             if (h.collider.transform.IsChildOf(transform)) continue;
             if (boat != null && h.collider.transform.IsChildOf(boat)) continue;
-            if (h.distance < best) { best = h.distance; aimPoint = h.point; }
+            if (h.distance < best) best = h.distance;
         }
-        return aimPoint;
+        // 距離平滑一下（用倒數平滑：弓轉的角度大約跟距離的倒數成正比，轉起來才均勻）：
+        // 準心掃過遠近不同的東西（身邊的石頭 → 遠處的天空、跑來跑去的敵人）時，弓和拉弓的手不會一下跳好幾度（瞄準時的晃動）。
+        // 只影響拉弓的姿勢；射出去的箭還是照準心實際打到的那一點飛（AlignShotWithDraw）
+        float inv = 1f / Mathf.Max(0.5f, best);
+        bool aiming = combat != null && (combat.IsAimingBow || PreviewAimPose);
+        if (aimInvDist < 0f || !aiming) { aimInvDist = inv; aimInvVel = 0f; }
+        else aimInvDist = Mathf.SmoothDamp(aimInvDist, inv, ref aimInvVel, 0.12f, Mathf.Infinity, Time.unscaledDeltaTime);
+        return aimPoint = ray.GetPoint(1f / Mathf.Max(1f / 150f, aimInvDist));
     }
 
     /// <summary>
@@ -1504,6 +1703,8 @@ public class PlayerLoadout : MonoBehaviour
         return ringTex;
     }
 
+    GUIStyle powerStyle;
+
     /// <summary>畫面中央的兩個圓：小圓固定、大圓往內收；重合時變成金色</summary>
     void DrawAimRings()
     {
@@ -1527,16 +1728,27 @@ public class PlayerLoadout : MonoBehaviour
             GUI.DrawTexture(new Rect(c.x - rb, c.y - rb, rb * 2f, rb * 2f), tex);
             if (q > 0.92f)
             {
-                // 重合（最強）：小圓外面一圈光快速閃動，再一圈一圈往外擴散
+                // 拉滿（最強）：小圓外面一圈穩定的光（不閃、不忽大忽小，準心不晃），再一圈一圈慢慢往外擴散
                 float k = (q - 0.92f) / 0.08f;
-                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 26f);
-                float rg = rs * (1.3f + 0.25f * pulse);
-                GUI.color = new Color(1f, 0.95f, 0.7f, k * (0.45f + 0.55f * pulse));
+                float rg = rs * 1.35f;
+                GUI.color = new Color(1f, 0.95f, 0.7f, k * 0.8f);
                 GUI.DrawTexture(new Rect(c.x - rg, c.y - rg, rg * 2f, rg * 2f), tex);
-                float wave = Mathf.Repeat(Time.unscaledTime * 3.2f, 1f);
-                float rw = rs * (1.2f + 1.6f * wave);
-                GUI.color = new Color(gold.r, gold.g, gold.b, k * (1f - wave) * 0.9f);
+                float wave = Mathf.Repeat(Time.unscaledTime * 1.2f, 1f);
+                float rw = rs * (1.3f + 1.4f * wave);
+                GUI.color = new Color(gold.r, gold.g, gold.b, k * (1f - wave) * 0.6f);
                 GUI.DrawTexture(new Rect(c.x - rw, c.y - rw, rw * 2f, rw * 2f), tex);
+            }
+            // 準心下面：現在的威力（傷害倍率），拉越久越高
+            if (chargeStart >= 0f && fetchStart < 0f)
+            {
+                powerStyle ??= new GUIStyle(GameUI.Small) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
+                float mult = Mathf.Lerp(DrawDamageMin, DrawDamageMax, q);
+                var r = new Rect(c.x - 60f, c.y + BigRing * ui + 6f, 120f, 22f);
+                powerStyle.normal.textColor = new Color(0f, 0f, 0f, 0.7f);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), $"威力 ×{mult:F1}", powerStyle);
+                powerStyle.normal.textColor = Color.Lerp(new Color(1f, 1f, 1f, 0.85f), gold, q);
+                GUI.Label(r, $"威力 ×{mult:F1}", powerStyle);
             }
         }
         GUI.color = prev;
@@ -1581,13 +1793,6 @@ public class PlayerLoadout : MonoBehaviour
             hudStyle ??= new GUIStyle(GameUI.Small) { fontSize = 17, alignment = TextAnchor.MiddleRight };
             GUI.color = new Color(GameUI.Accent.r, GameUI.Accent.g, GameUI.Accent.b, Mathf.Clamp01(3f - (Time.unscaledTime - notice)));
             GUI.Label(new Rect(box.x - 140f, box.y - 30f, box.width + 130f, 26f), "箭射完了，換成小刀（撿回地上的箭，或回鐵匠鋪補箭）", hudStyle);
-        }
-        else if (pickupNotice >= 0f && Time.unscaledTime - pickupNotice < 1.2f)
-        {
-            hudStyle ??= new GUIStyle(GameUI.Small) { fontSize = 17, alignment = TextAnchor.MiddleRight };
-            float age = Time.unscaledTime - pickupNotice;
-            GUI.color = new Color(GameUI.Good.r, GameUI.Good.g, GameUI.Good.b, Mathf.Clamp01((1.2f - age) / 0.4f));
-            GUI.Label(new Rect(box.x - 140f, box.y - 30f - age * 10f, box.width + 130f, 26f), $"撿回一支箭（{Arrows} / {MaxArrows}）", hudStyle);
         }
         GUI.color = prev;
     }

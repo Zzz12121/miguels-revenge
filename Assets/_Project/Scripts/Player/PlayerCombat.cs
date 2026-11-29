@@ -5,17 +5,24 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// 玩家的攻擊：
 /// - 滑鼠左鍵：近戰揮劍連擊（三段連擊），攻擊方向 = 鏡頭朝向
-/// - 滑鼠右鍵（按一下）：舉盾 blockTapWindow 秒後自動放下，長按沒有額外效果。舉盾本身不會傷到敵人（盾擊衝撞預設關閉：shieldBashEnabled）。
-///   正面的攻擊完全擋下 → 盾反：把攻擊的敵人彈開（硬直），接著自動往前突刺，造成兩倍傷害。
-///   連續擋第 3 下會破防（那一下照樣扣血、盾牌放下一會兒）
+/// - 滑鼠右鍵（按一下）：格擋 blockTapWindow 秒後自動放下，長按沒有額外效果。格擋本身不會傷到敵人（盾擊衝撞預設關閉：shieldBashEnabled）。
+///   swordParry（預設開）：不拿盾牌，用刀擋＋側身。擋到時刀身噴火花、時間變 0.8 倍、敵人往後仰，玩家身體往側邊倒開（腳不動），接著原地反手斜斬（兩倍傷害）。
+///   swordParry 關掉：原本的舉盾格擋，擋下後彈開敵人再往前突刺。
+///   blockHitsBeforeBreak > 0 時連續擋到那一下會破防（預設 0 = 不限次數）
 /// - shieldBashEnabled 打開時，右鍵按一下 = 舊的舉盾衝撞（盾擊）
 /// - 弓箭（bowMode：船戰登船，或拿到弓箭技能 / 鐵匠鋪換弓）：右鍵按住瞄準、左鍵射箭，陸地和船上的敵人都射得到
 /// </summary>
-public class PlayerCombat : MeleeCombat
+public partial class PlayerCombat : MeleeCombat
 {
     [Header("測試與倍率")]
     [Tooltip("玩家攻擊力倍率")]
     public float damageMultiplier = 1f;
+    [Tooltip("攻擊速度倍率：1 = 原本，1.3 = 快 30%。抬手、揮刀、收招、空中刀、揮刀動畫一起變快（判定和畫面一直對得上），接招容錯時間不變")]
+    [Range(0.5f, 2f)] public float attackSpeed = 1.3f;
+    public override float AttackSpeed => attackSpeed;
+    [Range(.1f,2f),Tooltip("普通攻擊收招間隔倍率；不改抬手與命中時間。")]
+    public float normalAttackIntervalMultiplier=.8f;
+    public override float NormalAttackIntervalMultiplier => normalAttackIntervalMultiplier;
 
     [Header("盾擊（右鍵按一下，在陸地上）")]
     [Tooltip("打開：右鍵按一下 = 往前頂的盾擊（會傷到敵人）。關閉（預設）：舉盾不會造成傷害，傷害只來自盾反突刺")]
@@ -41,8 +48,10 @@ public class PlayerCombat : MeleeCombat
     public float blockTapWindow = 0.35f;
     [Tooltip("盾牌放下後多久才能再按 (秒)，避免一直連點")]
     public float blockTapCooldown = 0.25f;
-    [Tooltip("連續擋幾下會破防：第幾下的攻擊會穿過盾牌扣血（3 = 擋兩下，第三下扣血）")]
-    public int blockHitsBeforeBreak = 3;
+    [Tooltip("連續擋幾下會破防：第幾下的攻擊會穿過盾牌扣血（3 = 擋兩下，第三下扣血）。0 = 不限次數，永遠不會破防")]
+    public int blockHitsBeforeBreak = 0;
+    /// <summary>格擋有沒有次數限制（blockHitsBeforeBreak ≤ 0 = 沒有，永遠不會破防）</summary>
+    public bool BlockLimited => blockHitsBeforeBreak > 0;
     [Tooltip("舉盾時的移動速度倍率。格擋必須站穩，因此預設為 0。")]
     [Range(0f, 1f)] public float blockMoveMultiplier = 0f;
     [Tooltip("破防之後多久不能再舉盾 (秒)")]
@@ -69,6 +78,23 @@ public class PlayerCombat : MeleeCombat
     [Tooltip("突刺傷害 = 第一段揮砍傷害 × 這個倍率（固定被打幾下就死的敵人：算這麼多下）")]
     public float counterDamageMultiplier = 2f;
 
+    [Header("刀劍格擋（取代盾牌）")]
+    [Tooltip("開著（預設）：格擋不拿盾牌，改用刀擋＋側身躲開；擋到時噴火花、時間變慢、敵人往後仰，接著反手一刀。\n關掉 = 原本的盾牌格擋與盾反突刺")]
+    public bool swordParry = true;
+    [Tooltip("擋到攻擊時時間變成幾倍（0.8 = 慢 20%）")]
+    [Range(0.3f, 1f)] public float parrySlowScale = 0.8f;
+    [Tooltip("慢動作維持幾秒（真實時間）")]
+    public float parrySlowSeconds = 0.7f;
+    [Tooltip("被擋下的敵人上身往後仰幾度")]
+    public float enemyRecoilDegrees = 14f;
+    [Tooltip("刀劍格擋時，敵人被推開的力道 = parryKnockback × 這個（盾反是整個彈飛；刀擋只推開一點，敵人留在反擊打得到的距離）")]
+    [Range(0f, 1f)] public float swordParryPush = 0.3f;
+    /// <summary>刀劍格擋擋到攻擊、往側邊跨步（+1 = 往右、-1 = 往左）：姿勢用</summary>
+    public event System.Action<float> OnSwordSidestep;
+    float nextSidestepSide = 1f;
+    /// <summary>要不要顯示盾牌：刀劍格擋時只有技能（盾滑）和盾擊會拿出盾牌</summary>
+    public bool ShowShield => swordParry ? (SkillShield || IsShieldBashing) : ShieldUp;
+
     /// <summary>正在盾反突刺（彈開敵人後往前刺）</summary>
     public bool IsShieldCountering { get; private set; }
     /// <summary>盾反成功（盾牌上的位置、攻擊來的方向）：特效用</summary>
@@ -85,7 +111,9 @@ public class PlayerCombat : MeleeCombat
     /// <summary>正在按住右鍵舉盾格擋</summary>
     public bool IsBlocking { get; private set; }
     /// <summary>盾牌舉著（格擋或盾擊中）：正面攻擊會被擋下</summary>
-    public bool ShieldUp => IsBlocking || IsShieldBashing || IsShieldCountering;
+    public bool ShieldUp => IsBlocking || IsShieldBashing || IsShieldCountering || SkillShield;
+    /// <summary>技能自己舉盾（例如 × □ × 的滑剷繞背斬）：只負責讓盾牌顯示出來，不會真的格擋</summary>
+    [System.NonSerialized] public bool SkillShield;
     /// <summary>這一輪連續擋了幾下（放下盾牌或破防就歸零）</summary>
     public int BlockStreak { get; private set; }
     /// <summary>盾擊開始時通知外面（模型動畫用）</summary>
@@ -128,19 +156,33 @@ public class PlayerCombat : MeleeCombat
     bool hitMarkerValid;
 
     PlayerHealth health;
-    bool attackQueued;
+    [Header("輸入緩衝")]
+    [Range(.05f, .3f)] public float attackBufferSeconds = .16f;
+    [Range(0f, 90f)] public float initialAttackTurn = 35f;
+    [Min(0f)] public float anticipationTurnSpeed = 540f;
+    [Range(.05f, .3f)] public float blockBufferSeconds = .12f;
+    CombatInputBuffer blockBuffer;
+    CombatInputBuffer attackBuffer;
+    bool attackQueued => attackBuffer.Pending;
+    PlayerWeaponPresenter hitWeapon;
+    bool hitWindow, sampledBlade;
+    float swingDamage;
+    Vector3 previousBladeBase, previousBladeTip;
+    readonly Collider[] bladeOverlap = new Collider[96];
+    [Header("武器掃掠")]
+    [Range(.05f, .5f)] public float bladeRadius = .18f;
 
     protected override void Awake()
     {
         base.Awake();
         health = GetComponent<PlayerHealth>();
+        if (!GetComponent<PlayerMeleeSweepDriver>()) gameObject.AddComponent<PlayerMeleeSweepDriver>();
         // 跳劈落地：地面衝擊 + 鏡頭震動
         OnPlungeLanded += p =>
         {
             CombatVFX.Impact(p + transform.forward * hitForwardOffset + Vector3.up * .1f, new Color(1f, .85f, .55f));
             ThirdPersonCamera.ShakeMain(.28f, .22f);
-            GameAudio.Play("SFX/Gen/hit_heavy_" + Random.Range(1, 3), p, soundVolume, .85f, .05f, 1f, 30f);
-            GameAudio.Play("SFX/Gen/jump_land_heavy", p, soundVolume * .6f, .9f, .05f, 1f, 30f);
+            GameAudio.PlayAt(GameAudio.Pick(hitSound, "SFX/RPG/chop"), p, soundVolume, .7f, 1f, 30f);
         };
         // 所有場景都共用同一個玩家物件；缺少時自動補上雙極牽引技能，
         // 靶場與正式關卡不需要各自維護一份技能 Prefab。
@@ -149,9 +191,7 @@ public class PlayerCombat : MeleeCombat
         // 跳躍、落地、揮刀、打中的音效（只加聲音）
         var sfx = GetComponent<PlayerSfx>();
         if (sfx == null) sfx = gameObject.AddComponent<PlayerSfx>();
-        // 揮刀聲只留刀真的劃出去那一下（MeleeCombat 播的短咻）；PlayerSfx 在起手時那一下會變成「嘩嘩」兩聲，關掉
-        sfx.swingVolume = 0f;
-        // 落地只由 PlayerSfx 播一次，並調小（原本 0.7 太震）
+        // 揮刀 / 砍中的聲音由 PlayerSfx 的武士刀錄音負責；這裡只把落地的「咚」調小（原本 0.7 太震）
         sfx.landVolume = 0.4f;
         // 揮刀時上半身擺動更明顯（只疊在動作上面）
         if (GetComponent<SwingBodyAccent>() == null) gameObject.AddComponent<SwingBodyAccent>();
@@ -166,8 +206,20 @@ public class PlayerCombat : MeleeCombat
 
     void Update()
     {
-        if (health != null && health.IsDead) return;
-        if (controller != null && (controller.IsRolling || controller.ActionsLocked)) return;
+        if (controller == null || !controller.inputEnabled || controller.ActionsLocked || Time.timeScale <= 0f ||
+            GameUI.OverlayOpen || InputBindings.ActionsSuppressedThisFrame || RangeInputSettings.InputBlocked || health != null && health.IsDead)
+        {
+            ClearBufferedInput();
+            return;
+        }
+        if (controller.IsRolling)
+        {
+            if (Cursor.lockState == CursorLockMode.Locked && InputBindings.Pressed(GameAction.Attack))
+                attackBuffer.Queue(attackBufferSeconds);
+            if (Cursor.lockState == CursorLockMode.Locked && InputBindings.Pressed(GameAction.Block))
+                blockBuffer.Queue(blockBufferSeconds);
+            return;
+        }
         if (bowMode)
         {
             UpdateBow();
@@ -177,12 +229,18 @@ public class PlayerCombat : MeleeCombat
 
         // 攻擊 / 格擋的按鍵在暫停選單「設定」裡可以改（預設 滑鼠左鍵 / 右鍵，手把 X / LT）
         bool leftClick = InputBindings.Pressed(GameAction.Attack);
-        bool rightClick = InputBindings.Pressed(GameAction.Block);
+        if (InputBindings.Pressed(GameAction.Block)) blockBuffer.Queue(blockBufferSeconds);
+        bool rightClick = blockBuffer.Pending && CanDodgeCancel;
+        if (rightClick)
+        {
+            blockBuffer.Clear();
+            if (IsAttacking) CancelAttack();
+        }
 
         // 受擊僵直中不能攻擊 / 舉盾
         if (controller.IsStunned)
         {
-            attackQueued = false;
+            attackBuffer.Clear();
             if (IsBlocking) SetBlocking(false, true);
             return;
         }
@@ -214,6 +272,13 @@ public class PlayerCombat : MeleeCombat
             SetBlocking(false, true);
         if (IsBlocking) controller.FaceDirection(GetAimDirection());
 
+        if (!IsAttacking && attackQueued && !ShieldUp)
+        {
+            attackBuffer.Clear();
+            heavyChain = false;
+            BeginAttack();
+        }
+
         // 有「重擊」能力：沒在攻擊時按下左鍵先開始蓄力，放開才出手；按住超過 heavyHoldTime 就是重擊（舉盾時不能蓄力）
         if (heavyAttackEnabled && !IsAttacking && !ShieldUp)
         {
@@ -239,7 +304,7 @@ public class PlayerCombat : MeleeCombat
         if (leftClick && !ShieldUp)
         {
             heavyChain = false;
-            if (!BeginAttack()) attackQueued = true;
+            if (!BeginAttack()) attackBuffer.Queue(attackBufferSeconds);
         }
     }
 
@@ -270,7 +335,7 @@ public class PlayerCombat : MeleeCombat
 
     /// <summary>
     /// 舉盾時擋下正面的攻擊（PlayerHealth 受傷時呼叫）：回傳實際要扣的傷害。
-    /// 擋下 → 0；連續擋到第 blockHitsBeforeBreak 下 → 破防，這一下照扣、盾牌放下一會兒。
+    /// 擋下 → 0；有次數限制時，連續擋到第 blockHitsBeforeBreak 下 → 破防，這一下照扣、盾牌放下一會兒。
     /// knockback = 攻擊把玩家推開的方向（用來判斷攻擊從哪裡來；沒有方向的攻擊例如光束擋不住）
     /// </summary>
     public float ApplyShieldBlock(float damage, Vector3 knockback)
@@ -283,15 +348,14 @@ public class PlayerCombat : MeleeCombat
         BlockStreak++;
         lastBlockTime = Time.time;
         Vector3 shieldPoint = transform.position + Vector3.up * 0.3f + transform.forward * 0.6f;
-        if (BlockStreak >= Mathf.Max(1, blockHitsBeforeBreak))
+        if (BlockLimited && BlockStreak >= blockHitsBeforeBreak)
         {
             // 破防：這一下穿過盾牌，盾牌放下一會兒
             BlockStreak = 0;
             lastBlockBroke = true;
             guardBrokenUntil = Time.time + guardBreakTime;
             SetBlocking(false, false);
-            GameAudio.Play("SFX/RPG/metalPot1", shieldPoint, 1f, 0.6f, 0.05f, 1f, 35f);
-            CombatVFX.Impact(shieldPoint, new Color(1f, 0.45f, 0.3f));
+            CombatVFX.Impact(shieldPoint, new Color(1f, 0.45f, 0.3f));   // 盾牌不放金屬聲
             ThirdPersonCamera.ShakeMain(0.2f, 0.2f);
             OnBlockedHit?.Invoke(true);
             return damage;
@@ -300,11 +364,11 @@ public class PlayerCombat : MeleeCombat
         lastBlockBroke = false;
         if (parryEnabled && !IsShieldCountering && !IsShieldBashing)
         {
-            Vector3 parryPoint = transform.position + Vector3.up * 1.1f + transform.forward * 0.7f;
+            Vector3 parryPoint = swordParry ? SwordContactPoint() : transform.position + Vector3.up * 1.1f + transform.forward * 0.7f;
             var attacker = FindParryTarget(from.normalized);
-            GameAudio.Play("SFX/RPG/metalPot3", parryPoint, 1f, 0.85f, 0.05f, 1f, 35f);
             OnShieldParry?.Invoke(parryPoint, from.normalized);
             OnBlockedHit?.Invoke(false);
+            if (swordParry) SwordBlockFeedback(parryPoint, from.normalized, attacker);
             if (attacker != null)
             {
                 ParryPush(attacker);
@@ -312,11 +376,44 @@ public class PlayerCombat : MeleeCombat
             }
             return 0f;
         }
-        GameAudio.Play("SFX/RPG/metalPot3", shieldPoint, 1f, 1.2f, 0.05f, 1f, 30f);
+        if (swordParry) { shieldPoint = SwordContactPoint(); SwordBlockFeedback(shieldPoint, from.normalized, null); }
         CombatVFX.Impact(shieldPoint, new Color(1f, 0.95f, 0.7f));
         ThirdPersonCamera.ShakeMain(0.06f, 0.1f);
         OnBlockedHit?.Invoke(false);
         return 0f;
+    }
+
+    // ---------------- 刀劍格擋 ----------------
+
+    /// <summary>刀擋到攻擊的位置：刀身中段（找不到刀就用胸口前方）</summary>
+    Vector3 SwordContactPoint()
+    {
+        var presenter = GetComponentInChildren<PlayerWeaponPresenter>(true);
+        if (presenter != null && presenter.BladeTip != null && presenter.BladePivot != null && presenter.IsDrawn)
+            return Vector3.Lerp(presenter.BladePivot.position, presenter.BladeTip.position, 0.55f);
+        return transform.position + Vector3.up * 1.35f + transform.forward * 0.6f;
+    }
+
+    /// <summary>刀擋到攻擊：金屬火花 + 慢動作 + 側步 + 敵人往後仰</summary>
+    void SwordBlockFeedback(Vector3 point, Vector3 from, Component attacker)
+    {
+        // 火花（ShieldParryVFX 的閃光 / 火花 / 震波由 OnShieldParry 播；這裡再補一團刀碰刀的白熱火星和金屬聲）
+        CombatVFX.Impact(point, new Color(1f, 0.85f, 0.45f));
+        CombatVFX.Slash(point, from, new Color(1f, 0.7f, 0.3f));
+        GameAudio.Play("SFX/RPG/metalLatch", point, 0.9f, Random.Range(1.35f, 1.55f), 0f, 1f, 30f);
+        GameAudio.Play("SFX/RPG/metalClick", point, 0.7f, Random.Range(0.75f, 0.9f), 0f, 1f, 30f);
+        ParrySlowMotion.Play(parrySlowScale, parrySlowSeconds);
+
+        // 側身躲開：身體往左右交替倒開（SwordParryPose 擺姿勢）。腳不移動：嚴禁在地上滑
+        float side = nextSidestepSide;
+        nextSidestepSide = -nextSidestepSide;
+        OnSwordSidestep?.Invoke(side);
+
+        if (attacker != null)
+        {
+            Vector3 away = attacker.transform.position - transform.position;
+            ParryRecoil.Play(attacker, away, enemyRecoilDegrees);
+        }
     }
 
     // ---------------- 盾反（擋下 → 彈開 → 突刺） ----------------
@@ -345,7 +442,8 @@ public class PlayerCombat : MeleeCombat
         Vector3 push = attacker.transform.position - transform.position; push.y = 0f;
         push = push.sqrMagnitude > 0.001f ? push.normalized : transform.forward;
         var move = attacker.GetComponent<ThirdPersonController>();
-        if (move != null) move.AddImpulse(push * parryKnockback + Vector3.up * 2f);
+        // 刀劍格擋：只推開一點點（後仰交給 ParryRecoil），敵人留在反擊打得到的地方；盾反照舊把敵人彈飛
+        if (move != null) move.AddImpulse(swordParry ? push * parryKnockback * swordParryPush : push * parryKnockback + Vector3.up * 2f);
         var ai = attacker.GetComponent<EnemyAI>();
         if (ai != null) ai.Parried(parryStagger);
     }
@@ -356,14 +454,19 @@ public class PlayerCombat : MeleeCombat
         if (IsBlocking) SetBlocking(false, false);
         controller.lockRotation = true;
         controller.speedMultiplier = 0f;
-        float total = counterDelay + counterActive + counterRecovery;
+        // 刀劍格擋：反擊 = 第一刀的斜斬（抬手 / 揮 / 收的時間跟揮刀動畫一樣，也跟著攻擊速度）
+        float delay = swordParry ? Mathf.Max(counterDelay, WindupFor(0)) : counterDelay;
+        float active = swordParry ? SwingFor(0) : counterActive;
+        float recovery = swordParry ? RecoveryFor(0,false) * 0.7f : counterRecovery;
+        float radius = swordParry ? Mathf.Max(counterRadius, hitRadius) : counterRadius;
+        float total = delay + active + recovery;
         OnShieldCounter?.Invoke(total);
         float start = Time.time;
         var presenter = GetComponentInChildren<PlayerWeaponPresenter>(true);
         if (presenter != null) presenter.DrawForSeconds(total + 0.3f);
 
         // 轉向被彈開的敵人，稍微蓄勢
-        while (Time.time - start < counterDelay)
+        while (Time.time - start < delay)
         {
             FaceTarget(target);
             CounterProgress = (Time.time - start) / total;
@@ -372,12 +475,12 @@ public class PlayerCombat : MeleeCombat
 
         // 刺出：往前衝 + 判定（同一個敵人只算一次）
         FaceTarget(target);
-        controller.AddImpulse(transform.forward * counterLunge);
-        GameAudio.Play("SFX/Gen/swing_short_" + Random.Range(1, 4), transform.position + Vector3.up, 0.9f, 1.15f, 0.05f, 1f, 30f);
+        if (!swordParry) controller.AddImpulse(transform.forward * counterLunge);   // 刀劍格擋：原地反手一刀，不往前滑
+        GameAudio.Play("SFX/RPG/drawKnife2", transform.position + Vector3.up, 0.9f, 1.25f, 0.05f, 1f, 30f);
         var hit = new HashSet<object>();
-        while (Time.time - start < counterDelay + counterActive)
+        while (Time.time - start < delay + active)
         {
-            CounterHitCheck(hit);
+            CounterHitCheck(hit, radius);
             CounterProgress = (Time.time - start) / total;
             yield return null;
         }
@@ -398,10 +501,10 @@ public class PlayerCombat : MeleeCombat
         if (d.sqrMagnitude > 0.01f) controller.FaceDirection(d.normalized);
     }
 
-    void CounterHitCheck(HashSet<object> alreadyHit)
+    void CounterHitCheck(HashSet<object> alreadyHit, float radius)
     {
         Vector3 center = transform.position + Vector3.up * 1.1f + transform.forward * counterReach;
-        int n = Physics.OverlapSphereNonAlloc(center, counterRadius, parryOverlap, ~0, QueryTriggerInteraction.Collide);
+        int n = Physics.OverlapSphereNonAlloc(center, radius, parryOverlap, ~0, QueryTriggerInteraction.Collide);
         for (int i = 0; i < n; i++)
         {
             var c = parryOverlap[i];
@@ -444,6 +547,8 @@ public class PlayerCombat : MeleeCombat
 
     bool charging, chargeFull, heavyChain, heavySwing;
     float chargeStart;
+    public bool IsChargingAttack => charging;
+    public float ChargeProgress => charging ? Mathf.Clamp01((Time.time - chargeStart) / Mathf.Max(.01f, heavyHoldTime)) : 0f;
 
     [Tooltip("手上武器的傷害倍率（鐵匠鋪換武器時由 PlayerLoadout 設定，不會跟著存檔 / 換關卡；大刀 = 1）")]
     [System.NonSerialized] public float weaponDamageScale = 1f;
@@ -457,6 +562,21 @@ public class PlayerCombat : MeleeCombat
 
     /// <summary>打中東西的瞬間（近戰、盾擊、箭）：傷害、打中的目標（箭射中時是 null）。打擊回饋（震動）用</summary>
     public event System.Action<float, IDamageable> OnDealtHit;
+
+    /// <summary>技能自己造成傷害之後呼叫：跟普攻打中一樣算進打擊回饋（頓幀、震動、音效、戰鬥紀錄、能力加成）</summary>
+    /// <param name="countsAsSkill">true = 技能打的（不累積技能條）；false = 一般招式（例如 × □ × 滑剷繞背斬），跟普攻一樣累積</param>
+    public void ReportSkillHit(float dealt, IDamageable target, Vector3 point, bool heavy, bool countsAsSkill = true)
+    {
+        ReportingSkillHit = countsAsSkill;   // 技能條（SkillGauge）只算普攻 / 一般招式：技能打的不累積
+        try
+        {
+            AfterHit(dealt, target);
+            OnHitLanded?.Invoke(target, point, dealt, heavy);
+        }
+        finally { ReportingSkillHit = false; }
+    }
+    /// <summary>正在回報技能造成的傷害（OnDealtHit 的接收者用來分辨普攻 / 技能）</summary>
+    public static bool ReportingSkillHit { get; private set; }
 
     void AfterHit(float dealt, IDamageable target)
     {
@@ -483,7 +603,7 @@ public class PlayerCombat : MeleeCombat
         charging = false;
         chargeFull = false;
         heavyChain = false;
-        attackQueued = false;
+        attackBuffer.Clear();
 
         if (IsAimingBow)
         {
@@ -501,7 +621,7 @@ public class PlayerCombat : MeleeCombat
         EndCounter();
         if (IsBlocking) SetBlocking(false, true);
         charging = false;
-        attackQueued = false;
+        attackBuffer.Clear();
 
         if (IsAimingBow)
         {
@@ -586,9 +706,7 @@ public class PlayerCombat : MeleeCombat
                 enemyMove.AddImpulse(push.normalized * shieldBashKnockback + Vector3.up * 2.5f);
             }
 
-            GameAudio.Play("SFX/RPG/metalPot2", point, 0.6f, 0.7f, 0.05f, 1f, 35f);
-            GameAudio.Play("SFX/Gen/hit_heavy_" + Random.Range(1, 3), point, 0.9f, 0.9f, 0.05f, 1f, 35f);
-            CombatVFX.Impact(point, new Color(0.85f, 0.9f, 1f));
+            CombatVFX.Impact(point, new Color(0.85f, 0.9f, 1f));   // 盾擊打中：不放金屬聲
             ThirdPersonCamera.ShakeMain(0.15f, 0.15f);
         }
     }
@@ -598,7 +716,7 @@ public class PlayerCombat : MeleeCombat
     void UpdateBow()
     {
         bool locked = Cursor.lockState == CursorLockMode.Locked;
-        bool aim = locked && InputBindings.Held(GameAction.Block);
+        bool aim = locked && InputBindings.Held(GameAction.BowAim);   // 預設 滑鼠右鍵 / 手把 L2
         if (aim != IsAimingBow)
         {
             IsAimingBow = aim;
@@ -608,7 +726,9 @@ public class PlayerCombat : MeleeCombat
         }
         if (IsAimingBow) FaceCamera();
 
-        if (locked && InputBindings.Pressed(GameAction.Attack) && Time.time >= nextArrowTime)
+        // 射箭：攻擊鍵（滑鼠左鍵 / □），或拉弓瞄準中按「瞄準確認」（手把 R2；沒瞄準時 R2 是衝刺，不射）
+        bool fire = InputBindings.Pressed(GameAction.Attack) || (IsAimingBow && InputBindings.PadPressed(GameAction.AimConfirm));
+        if (locked && fire && Time.time >= nextArrowTime)
             ShootArrow();
     }
 
@@ -677,6 +797,9 @@ public class PlayerCombat : MeleeCombat
         if (valid) OnDealtHit?.Invoke(arrowDamage, null);
     }
 
+    /// <summary>不顯示畫面下方船戰用的射箭說明（日式村莊的弓由 PlayerLoadout 打開這個）</summary>
+    [System.NonSerialized] public bool hideBowHint;
+
     void OnGUI()
     {
         if (health != null && health.IsDead) return;
@@ -707,9 +830,12 @@ public class PlayerCombat : MeleeCombat
             GUI.Label(new Rect(cx - 30f, cy - 30f, 60f, 60f), "✕", style);
         }
 
-        var hint = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
-        GUI.color = new Color(1f, 1f, 1f, 0.75f);
-        GUI.Label(new Rect(0f, Screen.height - 70f, Screen.width, 30f), "右鍵按住瞄準　左鍵射箭　只有射中船上的弓箭手才有效", hint);
+        if (!hideBowHint)
+        {
+            var hint = new GUIStyle(GUI.skin.label) { fontSize = 18, alignment = TextAnchor.MiddleCenter };
+            GUI.color = new Color(1f, 1f, 1f, 0.75f);
+            GUI.Label(new Rect(0f, Screen.height - 70f, Screen.width, 30f), "右鍵按住瞄準　左鍵射箭　只有射中船上的弓箭手才有效", hint);
+        }
         GUI.color = Color.white;
     }
 
@@ -727,7 +853,7 @@ public class PlayerCombat : MeleeCombat
             GUI.color = new Color(1f, 0.4f, 0.3f, 1f - sinceBlock);
             GUI.Label(new Rect(cx - 150f, y - 40f, 300f, 34f), "破防！", style);
         }
-        if (!ShieldUp) { GUI.color = Color.white; return; }
+        if (!ShieldUp || !BlockLimited) { GUI.color = Color.white; return; }   // 不限次數：不用顯示耐久格
 
         // 盾牌耐久：亮的格子 = 還能完全擋下幾下
         int total = Mathf.Max(1, blockHitsBeforeBreak);
@@ -771,34 +897,61 @@ public class PlayerCombat : MeleeCombat
 
     protected override void OnSwingStart(int index)
     {
-        attackQueued = false;
+        attackBuffer.Clear();
         heavySwing = index == 0 && heavyChain; // 重擊只算蓄力放開的那一刀
-        if (heavySwing) ThirdPersonCamera.ShakeMain(0.12f, 0.15f);
+
     }
 
-    protected override bool WantsNextHit() => attackQueued;
+    public void ClearBufferedInput()
+    {
+        attackBuffer.Clear();
+        blockBuffer.Clear();
+        charging = false;
+        chargeFull = false;
+    }
+
+    public override void CancelAttack()
+    {
+        ClearBufferedInput();
+        base.CancelAttack();
+    }
+
+    protected override bool WantsNextHit() => attackQueued && !controller.HasBufferedDodge;
+    protected override bool CanContinueAttack => health == null || !health.IsDead;
+
+    protected override void FaceAttack(Vector3 direction)
+    {
+        direction.y = 0f;
+        if (direction.sqrMagnitude < .001f) return;
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), initialAttackTurn);
+    }
+
+    protected override void TrackAnticipation(float deltaTime)
+    {
+        Vector3 direction = GetAimDirection();
+        direction.y = 0f;
+        if (direction.sqrMagnitude > .001f)
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction),
+                anticipationTurnSpeed * deltaTime);
+    }
 
     // ---------------- 音效 ----------------
-    // 揮刀：俐落的短「咻」（SFX/Gen/swing_short，swing_whoosh 剪掉前面的空白、只留一半長度）
-    protected override string[] DefaultSwingSounds => new[] { "SFX/Gen/swing_short_1", "SFX/Gen/swing_short_2", "SFX/Gen/swing_short_3" };
-    // 命中的悶響由 PlayerSfx 播（它會分輕重），這裡不再重複播，只疊下面那層刀刃聲
-    protected override string[] DefaultHitSounds => new string[0];
-    // 再疊一層小聲的刀刃劃過聲（只有悶響的話像在出拳）
-    protected override void PlayHitLayer(Vector3 point) =>
-        GameAudio.Play("SFX/RPG/knifeSlice2", point, 0.3f, 1.25f, 0.1f, 1f, 30f);
 
     protected override Vector3 GetAimDirection()
     {
         Transform cam = controller != null ? controller.cameraTransform : null;
         if (cam == null && Camera.main != null) cam = Camera.main.transform;
-        return cam != null ? cam.forward : transform.forward;
+        var orbit = cam ? cam.GetComponent<ThirdPersonCamera>() : null;
+        if (orbit && orbit.LockedTarget) return orbit.LockedTarget.position - transform.position;
+        if (controller && controller.DesiredMoveDirection.sqrMagnitude > .01f) return controller.DesiredMoveDirection;
+        return orbit ? orbit.PlanarForward : cam != null ? cam.forward : transform.forward;
     }
 
     protected override bool TryDamage(Collider c, float damage, Vector3 hitPoint, HashSet<object> alreadyHit)
     {
         if(!CalligraphyWorldIsolation.Allows(c.transform))return false;
         var target = c.GetComponentInParent<IDamageable>();
-        if (target == null || target.IsDead || alreadyHit.Contains(target)) return false;
+        if (target == null || target.IsDead || target is BossHealth boss && boss.Invulnerable || alreadyHit.Contains(target)) return false;
 
         alreadyHit.Add(target);
         float dealt = damage * DamageScale(heavySwing, target);
@@ -806,7 +959,7 @@ public class PlayerCombat : MeleeCombat
         AfterHit(dealt, target);
         OnHitLanded?.Invoke(target, hitPoint, dealt, heavySwing || IsDashSlash); // 幻影突進 / 剪刀斬：打中的手感算重擊（頓幀久一點）
         if (heavySwing) CombatVFX.Impact(hitPoint, new Color(1f, 0.6f, 0.2f));
-        ThirdPersonCamera.ShakeMain(heavySwing ? 0.18f : 0.08f, 0.1f);
+
         return true;
     }
 }

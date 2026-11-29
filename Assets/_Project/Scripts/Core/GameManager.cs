@@ -6,12 +6,15 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 整個遊戲的關卡流程（跨場景存在，不會因為換場景被刪掉）：
-///   - 主選單（MainMenu）按「開始遊戲」→ StartNewGame()，從第一關開始
+///   - 主選單（MainMenu）先在左上選一個存檔欄位，再按「開始遊戲」→ StartSlot()：空的欄位 = StartStoryGame()（從漁村開始、播開場），
+///     有存檔 = LoadSavedGame()（接著存檔的進度）。StartNewGame() 從第一關沙漠開始，Game Over / 通關的重新開始用
 ///   - 記住關卡順序：星球 →（傳送門）→ 維京村莊 →（搭船）→ 地下城（Boss，最後一關）
+///   - 另一條主線（storyLevels）：漁村 ↔ 道場。跟上面一樣可以暫停（存檔 / 讀檔 / 設定 / 重新開始本關）、
+///     換場景時帶著玩家的狀態（血量、背包、錢、造型）、進場景時自動存檔；但不算進「下一關」的順序、沒有關卡標題和轉場動畫
 ///   - 傳送門 / 船抵達終點時呼叫 LoadNextLevel() 或 LoadLevel("場景名")
 ///   - 換場景時畫面淡出淡入，進入新關卡會顯示關卡名稱
 ///   - 換到下一關時玩家的血量、能力升級、背包會帶過去（PlayerState）；重新開始本關會回到進關時的狀態
-///   - 存檔（SaveSystem）：進入每一關自動存檔，暫停選單可以手動存檔 / 讀檔，主選單可以「繼續遊戲」
+///   - 存檔（SaveSystem，三個欄位）：進入每一關自動存檔到選的那一欄，暫停選單可以手動存檔 / 讀檔；劇情進度（StoryProgress）一起存
 ///   - 玩家有 maxLives 條命：倒下時扣一條命並在這一關最近碰過的檢查點復活；命用完 → Game Over 畫面幾秒後自動從第一關起點重來（命和時間重算）
 ///   - 打倒最後一關的 Boss（或在最後一關呼叫 LoadNextLevel）→ 通關畫面
 ///   - 通關畫面有「重新開始」「回主選單」按鈕；遊戲中按 Esc 開暫停選單
@@ -40,6 +43,14 @@ public class GameManager : MonoBehaviour
         new Level { sceneName = "Planet",             title = "第一關　沙漠",     music = "Music/bgm_planet" },
         new Level { sceneName = "The_Viking_Village", title = "第二關　維京村莊", music = "Music/bgm_viking" },
         new Level { sceneName = "Floor02",            title = "第三關　地下城",   music = "Music/bgm_dungeon" },
+    };
+
+    [Tooltip("漁村這條主線的場景（不在上面的順序裡）：一樣可以暫停、存讀檔，換場景時帶著玩家的狀態")]
+    public Level[] storyLevels =
+    {
+        new Level { sceneName = "JapaneseVillage",               title = "漁村" },
+        new Level { sceneName = "DojoArena_ArchitecturePreview", title = "道場" },
+        new Level { sceneName = "ForestIsland",                  title = "霧海孤島" },   // 百足駭骨：一樣可以按 Esc / Start 叫出暫停選單（設定、存讀檔）
     };
 
     [Header("背景音樂")]
@@ -77,9 +88,29 @@ public class GameManager : MonoBehaviour
 
     /// <summary>正在換場景（傳送門用來避免重複觸發）</summary>
     public bool IsLoading { get; private set; }
+    /// <summary>換場景的載入進度 0~1（LoadSceneAsync 的 progress / 0.9）。主畫面「開始遊戲」的進度條（StoryLoadingScreen）用</summary>
+    public float LoadProgress { get; private set; }
+    /// <summary>
+    /// 不是 null 時：下一次一般的換場景（不是傳送門轉場）先在背景載好，等它回傳 true 才切換到新場景，用完就清掉。
+    /// 主畫面的進度條用它讓「開始遊戲」的進度條跑完才進漁村
+    /// </summary>
+    public System.Func<bool> HoldSceneActivation;
     /// <summary>目前場景在關卡順序中的位置，不在清單裡就是 -1</summary>
     public int CurrentLevelIndex => IndexOf(SceneManager.GetActiveScene().name);
     public Level CurrentLevel => CurrentLevelIndex >= 0 ? levels[CurrentLevelIndex] : null;
+    /// <summary>目前場景是可以玩的關卡（上面的關卡順序，或漁村這條主線）：可以暫停、存讀檔</summary>
+    public bool InPlayableLevel => FindLevel(SceneManager.GetActiveScene().name) != null;
+
+    /// <summary>在兩條路線裡找這個場景（關卡順序先找，再找漁村主線）；都沒有回傳 null</summary>
+    public Level FindLevel(string sceneName)
+    {
+        int i = IndexOf(sceneName);
+        if (i >= 0) return levels[i];
+        if (storyLevels != null)
+            foreach (var l in storyLevels)
+                if (l != null && l.sceneName == sceneName) return l;
+        return null;
+    }
 
     /// <summary>剩下幾條命（包含現在這條）</summary>
     public int Lives { get; private set; }
@@ -127,7 +158,8 @@ public class GameManager : MonoBehaviour
         // 直接從某一關按 Play 也顯示關卡標題、播音樂，並記下進關時的狀態（重新開始本關用）
         ShowTitle();
         PlaySceneMusic();
-        if (CurrentLevelIndex >= 0) levelEntryState = PlayerState.Capture(PlayerState.FindPlayer());
+        if (InPlayableLevel) levelEntryState = PlayerState.Capture(PlayerState.FindPlayer());
+        if (SceneManager.GetActiveScene().name == StoryStartScene) storyStartState = levelEntryState;
     }
 
     void OnDestroy()
@@ -156,10 +188,15 @@ public class GameManager : MonoBehaviour
 
     // ================= 存檔 / 讀檔 =================
 
-    /// <summary>存檔：目前這一關 + 命 + 時間 + 玩家現在的狀態</summary>
-    public bool SaveGame()
+    /// <summary>
+    /// 下一次進場景的自動存檔要記的原因（例如「打倒百足，回到漁村」「倒下後被抬回漁村」）；沒設的話是「來到漁村」這種。用一次就清掉
+    /// </summary>
+    public static string NextArrivalEvent;
+
+    /// <summary>存檔：目前這一關 + 命 + 時間 + 玩家現在的狀態 + 劇情進度；reason = 這次為什麼存（主畫面選存檔時顯示「上次存檔」）</summary>
+    public bool SaveGame(string reason = null)
     {
-        var level = CurrentLevel;
+        var level = FindLevel(SceneManager.GetActiveScene().name);
         if (level == null) return false;
         var state = PlayerState.Capture(PlayerState.FindPlayer()) ?? levelEntryState;
         return SaveSystem.Save(new SaveData
@@ -168,7 +205,28 @@ public class GameManager : MonoBehaviour
             lives = Mathf.Max(1, Lives),
             playTime = PlayTime,
             player = state,
+            story = StoryProgress.Capture(),
+            lastEvent = string.IsNullOrEmpty(reason) ? "存檔" : reason,
         });
+    }
+
+    /// <summary>
+    /// 主選單選了一個存檔欄位、按「開始遊戲」：這一欄有存檔就接著玩，空的就開新遊戲（從漁村開始、播開場）。
+    /// 之後自動存檔、暫停選單的存檔 / 讀檔都用這一欄
+    /// </summary>
+    public void StartSlot(int slot)
+    {
+        if (IsLoading || slot < 0 || slot >= SaveSystem.SlotCount) return;
+        SaveSystem.ActiveSlot = slot;
+        if (SaveSystem.HasSave && LoadSavedGame()) return;
+        StartStoryGame();
+    }
+
+    /// <summary>這個欄位按「開始遊戲」會進哪個場景（載入畫面用）</summary>
+    public string SlotTargetScene(int slot)
+    {
+        var data = SaveSystem.Peek(slot);
+        return data != null && FindLevel(data.sceneName) != null ? data.sceneName : StoryStartScene;
     }
 
     /// <summary>讀檔：回到存檔那一關的起點，帶著存檔時的命、時間和玩家狀態</summary>
@@ -176,10 +234,12 @@ public class GameManager : MonoBehaviour
     {
         if (IsLoading) return false;
         var data = SaveSystem.Load();
-        if (data == null || IndexOf(data.sceneName) < 0) return false;
+        if (data == null || FindLevel(data.sceneName) == null) return false;
         Lives = Mathf.Max(1, data.lives);
         PlayTime = data.playTime;
         levelEntryState = data.player;
+        StoryProgress.Apply(data.story);
+        VillageOpening.Pending = false;
         LoadScene(data.sceneName, false);
         return true;
     }
@@ -189,8 +249,8 @@ public class GameManager : MonoBehaviour
     {
         var data = SaveSystem.Load();
         if (data == null) return null;
-        int i = IndexOf(data.sceneName);
-        string title = i >= 0 ? levels[i].title : data.sceneName;
+        var level = FindLevel(data.sceneName);
+        string title = level != null ? level.title : data.sceneName;
         return $"{title}　{data.savedAt}";
     }
 
@@ -220,6 +280,7 @@ public class GameManager : MonoBehaviour
     public bool OnPlayerDied(string reason, float gameOverDelay)
     {
         if (IsGameOver || IsGameWon) return false;
+        StoryProgress.Current.defeats++;   // 這個存檔總共倒下幾次（下一次存檔時寫進去）
         Lives = Mathf.Max(0, Lives - 1);
         if (Lives > 0) return true;
         IsGameOver = true;
@@ -281,11 +342,12 @@ public class GameManager : MonoBehaviour
     IEnumerator LoadRoutine(string sceneName, bool carryPlayer)
     {
         IsLoading = true;
+        LoadProgress = 0f;
         if (pendingEnding != null) StopCoroutine(pendingEnding);
         pendingEnding = null;
 
         // 從一關走到另一關：記下玩家現在的血量 / 能力 / 背包，等一下套到新場景的玩家身上
-        if (carryPlayer && CurrentLevelIndex >= 0 && sceneName != SceneManager.GetActiveScene().name)
+        if (carryPlayer && InPlayableLevel && sceneName != SceneManager.GetActiveScene().name)
             levelEntryState = PlayerState.Capture(PlayerState.FindPlayer()) ?? levelEntryState;
 
         // 往後面的關卡前進（帶著玩家狀態）：載入時播轉場動畫，不是一片黑
@@ -309,6 +371,20 @@ public class GameManager : MonoBehaviour
         IsGameWon = false;
         Time.timeScale = 1f; // Boss 的慢動作之類的效果不要帶到下一關
         var op = SceneManager.LoadSceneAsync(sceneName);
+        var hold = HoldSceneActivation;
+        HoldSceneActivation = null;
+        if (!travel && hold != null)
+        {
+            // 主畫面的進度條：背景載好，而且進度條跑完了才切換
+            op.allowSceneActivation = false;
+            while (op.progress < 0.9f || !hold())
+            {
+                LoadProgress = op.progress / 0.9f;
+                yield return null;
+            }
+            LoadProgress = 1f;
+            op.allowSceneActivation = true;
+        }
         if (travel)
         {
             op.allowSceneActivation = false; // 先在背景載入，動畫至少播 transitionMinTime 秒
@@ -321,15 +397,26 @@ public class GameManager : MonoBehaviour
             transition.Progress = 1f;
             op.allowSceneActivation = true;
         }
-        while (!op.isDone) yield return null;
+        while (!op.isDone)
+        {
+            LoadProgress = Mathf.Max(LoadProgress, Mathf.Min(1f, op.progress / 0.9f));
+            yield return null;
+        }
+        LoadProgress = 1f;
         yield return null; // 等新場景的 Start 都跑完
 
-        if (IndexOf(sceneName) >= 0)
+        if (FindLevel(sceneName) != null)
         {
             var player = PlayerState.FindPlayer();
             if (levelEntryState != null) levelEntryState.Apply(player);
             else levelEntryState = PlayerState.Capture(player);
-            if (autoSaveOnLevelStart) SaveGame();
+            if (sceneName == StoryStartScene) storyStartState = PlayerState.Capture(player);
+            if (autoSaveOnLevelStart)
+            {
+                var arrived = FindLevel(sceneName);
+                SaveGame(!string.IsNullOrEmpty(NextArrivalEvent) ? NextArrivalEvent : $"來到{arrived.title}");
+            }
+            NextArrivalEvent = null;
         }
 
         if (travel && transition != null) yield return transition.End();
@@ -371,7 +458,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (CurrentLevelIndex >= 0 && !IsPaused && !IsGameOver && !IsGameWon) PlayTime += Time.deltaTime;
+        if (InPlayableLevel && !IsPaused && !IsGameOver && !IsGameWon) PlayTime += Time.deltaTime;
         if (IsLoading) return;
         var kb = Keyboard.current;
         bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || PadInput.PausePressed; // 手把 Start
@@ -380,7 +467,7 @@ public class GameManager : MonoBehaviour
         if (ControlsSettingsMenu.IsOpen || ControlsSettingsMenu.ClosedThisFrame) return;
 
         // Esc：暫停 / 繼續（別的選單把時間停住的時候不搶，例如能力植物三選一）
-        if (pausePressed && CurrentLevelIndex >= 0 && !IsGameOver && !IsGameWon)
+        if (pausePressed && InPlayableLevel && !IsGameOver && !IsGameWon)
         {
             if (SkillAimCancellation.CancelForEscape()) return;
             if (IsPaused) Resume();
@@ -390,9 +477,52 @@ public class GameManager : MonoBehaviour
 
     // ================= 暫停 / Game Over / 通關畫面（uGUI） =================
 
+    /// <summary>目前在漁村這條主線（漁村、道場）</summary>
+    public bool InStoryLevel => IndexOf(SceneManager.GetActiveScene().name) < 0 && InPlayableLevel;
+    /// <summary>漁村主線的起點（storyLevels 的第一個）</summary>
+    public string StoryStartScene => storyLevels != null && storyLevels.Length > 0 ? storyLevels[0].sceneName : null;
+    /// <summary>最近一次進漁村時玩家的狀態（漁村主線的「從漁村重新開始」用）</summary>
+    PlayerState storyStartState;
+
+    /// <summary>主選單的「開始遊戲」：命和時間重設，從漁村開始（用場景裡玩家原本的數值）</summary>
+    public void StartStoryGame()
+    {
+        if (IsLoading || string.IsNullOrEmpty(StoryStartScene)) return;
+        Lives = maxLives;
+        PlayTime = 0f;
+        levelEntryState = null;
+        storyStartState = null;
+        StoryProgress.ResetForNewGame();
+        VillageOpening.Pending = true;   // 第一次進漁村：漁村的景 → 閃過以前的回憶 → 在行商面前醒來
+        LoadScene(StoryStartScene, false);
+    }
+
+    /// <summary>漁村主線的「重新開始」：不管在漁村還是道場，都回到漁村，帶著最近一次進漁村時的狀態</summary>
+    public void RestartStory()
+    {
+        if (IsLoading || string.IsNullOrEmpty(StoryStartScene)) return;
+        levelEntryState = storyStartState;
+        LoadScene(StoryStartScene, false);
+    }
+
     public void Pause()
     {
         if (IsOverlayOpen || IsLoading) return;
+        if (InStoryLevel)
+        {
+            // 漁村主線：掛軸風格的暫停選單；重新開始 = 回到漁村
+            UIKit.Washi = true;
+            OpenOverlay("暫　停", new Color(0.17f, 0.11f, 0.065f), (FindLevel(SceneManager.GetActiveScene().name)?.title ?? "") + SlotLabel,
+                ("繼續遊戲", Resume),
+                ("存檔", OnSaveClicked),
+                ("讀取存檔", OnLoadClicked),
+                ("設定", OpenSettings),
+                ("從漁村重新開始", RestartStory),
+                ("回主選單", GoToMainMenu));
+            IsPaused = true;
+            return;
+        }
+        UIKit.Washi = false;
         OpenOverlay("PAUSED", new Color(0.85f, 0.9f, 1f), "遊戲暫停",
             ("繼續遊戲", Resume),
             ("存檔", OnSaveClicked),
@@ -405,10 +535,20 @@ public class GameManager : MonoBehaviour
 
     void OnSaveClicked()
     {
-        bool ok = SaveGame();
-        VictoryBanner.ShowSmall(ok ? "已存檔" : "存檔失敗", ok ? "讀檔時會從這一關的起點開始" : "",
+        if (SaveSystem.ActiveSlot < 0)
+        {
+            VictoryBanner.ShowSmall("沒有選擇存檔", "從主畫面左上選一個存檔再開始遊戲", new Color(1f, 0.5f, 0.45f));
+            return;
+        }
+        bool ok = SaveGame("手動存檔");
+        VictoryBanner.ShowSmall(ok ? $"已存檔（{SlotName(SaveSystem.ActiveSlot)}）" : "存檔失敗", ok ? "讀檔時會從這一關的起點開始" : "",
                                 ok ? new Color(0.6f, 1f, 0.7f) : new Color(1f, 0.5f, 0.45f));
     }
+
+    /// <summary>主畫面「讀取存檔」用的存檔欄名稱：「存檔一」「存檔二」「存檔三」</summary>
+    public static string SlotName(int slot) => "存檔" + (slot switch { 0 => "一", 1 => "二", 2 => "三", _ => (slot + 1).ToString() });
+    /// <summary>暫停選單副標後面接的「　存檔一」（沒選欄位時是空的）</summary>
+    static string SlotLabel => SaveSystem.ActiveSlot >= 0 ? "　" + SlotName(SaveSystem.ActiveSlot) : "";
 
     /// <summary>暫停選單的「設定」：操作方式、鏡頭靈敏度、自訂按鍵。開著的時候先把暫停選單藏起來，返回時再顯示</summary>
     void OpenSettings()
@@ -460,7 +600,7 @@ public class GameManager : MonoBehaviour
     {
         CloseOverlay(false);
         SkillAimCancellation.Cancel(); // Restore targeting's clock BEFORE pause captures it.
-        overlayPrevTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+        overlayPrevTimeScale = CombatHitStop.CaptureTimeScale();
         Time.timeScale = 0f;
 
         // 鏡頭在游標沒鎖住時按左鍵會重新鎖住游標，選單開著時先停用（跟能力植物的做法一樣）
@@ -474,19 +614,58 @@ public class GameManager : MonoBehaviour
 
         overlay = UIKit.CreateCanvas("GameFlowOverlay", 100, transform);
         var root = overlay.transform;
-        UIKit.Panel("Dim", root, new Color(0f, 0f, 0f, 0.7f)).raycastTarget = true;
-        UIKit.Label("Title", root, title, 110, titleColor, new Vector2(0f, 220f), new Vector2(1600f, 150f),
-                    TextAnchor.MiddleCenter, FontStyle.Bold);
-        UIKit.Label("Subtitle", root, subtitle, 36, Color.white, new Vector2(0f, 90f), new Vector2(1400f, 120f));
+        // 主畫面風格（MenuSkin）：所有選單（暫停、Game Over、通關）都寫在一張直的破皮紙上，按鈕是破布（選到時被風吹）
+        bool skin = MenuSkin.Available;
+        UIKit.Panel("Dim", root, skin ? MenuSkin.Dim : UIKit.Washi ? new Color(0.05f, 0.03f, 0.02f, 0.6f) : new Color(0f, 0f, 0f, 0.7f)).raycastTarget = true;
+        Text skinTitle = null;
+        // 皮紙風格的排法：排得緊一點，整張紙（6 個按鈕時約 710 高）在比較扁的畫面（看得到的高度約 950）也放得下
+        const float SkinTitleY = 300f, SkinStartY = 150f, SkinStep = 74f, SkinButtonH = 62f;
+        if (skin)
+        {
+            float top = SkinTitleY + 90f;
+            float bottom = buttons.Length == 0 ? 40f : SkinStartY - (buttons.Length - 1) * SkinStep - SkinButtonH * 0.5f - 70f;
+            MenuSkin.TallParchment(root, new Vector2(0f, (top + bottom) * 0.5f), new Vector2(660f, top - bottom));
+            MenuSkin.TitleStroke(root, new Vector2(0f, SkinTitleY - 2f), new Vector2(400f, 100f));
+            skinTitle = UIKit.Label("Title", root, title, 80, titleColor, new Vector2(0f, SkinTitleY), new Vector2(600f, 104f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (UIKit.Washi) UIKit.Seal(root, "休", new Vector2(180f, SkinTitleY + 20f), 42f);
+            UIKit.Label("Subtitle", root, subtitle, 26, Color.white, new Vector2(0f, buttons.Length == 0 ? 170f : SkinTitleY - 70f),
+                        new Vector2(580f, buttons.Length == 0 ? 120f : 40f));
+        }
+        else if (UIKit.Washi)
+        {
+            // 漁村風格：一幅掛軸，標題是墨色的大字、旁邊蓋一個朱印，下面寫在哪裡
+            float bottom = -((buttons.Length > 3 ? 0f : -40f) - (buttons.Length - 1) * (buttons.Length > 5 ? 88f : buttons.Length > 3 ? 98f : 110f)) + 70f;
+            float top = 330f;
+            UIKit.HangingScroll(root, new Vector2(0f, (top - bottom) * 0.5f), new Vector2(620f, top + bottom));
+            UIKit.Label("Title", root, title, 88, titleColor, new Vector2(0f, 192f), new Vector2(600f, 110f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIKit.Seal(root, "休", new Vector2(172f, 210f), 44f);
+            UIKit.Label("Subtitle", root, subtitle, 30, new Color(0.42f, 0.31f, 0.2f), new Vector2(0f, 112f), new Vector2(560f, 46f));
+        }
+        else
+        {
+            UIKit.Label("Title", root, title, 110, titleColor, new Vector2(0f, 220f), new Vector2(1600f, 150f),
+                        TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIKit.Label("Subtitle", root, subtitle, 36, Color.white, new Vector2(0f, 90f), new Vector2(1400f, 120f));
+        }
 
         Button first = null;
         // 按鈕多的時候（暫停選單）往上挪、間距縮小，才不會超出畫面
-        float startY = buttons.Length > 3 ? 0f : -40f, step = buttons.Length > 5 ? 88f : buttons.Length > 3 ? 98f : 110f;
+        float startY = skin ? SkinStartY : buttons.Length > 3 ? 0f : -40f;
+        float step = skin ? SkinStep : buttons.Length > 5 ? 88f : buttons.Length > 3 ? 98f : 110f;
         for (int i = 0; i < buttons.Length; i++)
         {
             var b = UIKit.Button("Button_" + i, root, buttons[i].label, new Vector2(0f, startY - i * step),
-                                 new Vector2(440f, 84f), buttons[i].action, 36);
+                                 skin ? new Vector2(400f, SkinButtonH) : UIKit.Washi ? new Vector2(420f, 72f) : new Vector2(440f, 84f), buttons[i].action,
+                                 skin ? 30 : UIKit.Washi ? 32 : 36);
             if (first == null) first = b;
+        }
+        if (skin)
+        {
+            MenuSkin.Apply(root);
+            // 標題：Game Over 這種紅色的標題寫成朱紅，其他都是墨色
+            if (skinTitle != null && titleColor.r > titleColor.g * 1.8f) skinTitle.color = MenuSkin.Cinnabar;
+            var sub = root.Find("Subtitle")?.GetComponent<Text>();
+            if (sub != null) sub.color = new Color(0.42f, 0.31f, 0.2f);
         }
         if (first != null) first.Select(); // 可以直接按 Enter
     }
@@ -496,8 +675,10 @@ public class GameManager : MonoBehaviour
         if (overlay != null) Destroy(overlay.gameObject);
         overlay = null;
         IsPaused = false;
+        UIKit.Washi = false;
         if (restoreGameplay)
         {
+            InputBindings.SuppressActionsThisFrame();
             Time.timeScale = overlayPrevTimeScale;
             if (disabledCamera != null) disabledCamera.enabled = true;
             Cursor.lockState = CursorLockMode.Locked;

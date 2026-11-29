@@ -15,6 +15,10 @@ using UnityEngine.Rendering;
 ///    判斷方式：物件或它的上層名字有建築關鍵字（buildingKeywords）、上層掛了 CameraNeverHide、
 ///    或整個物件在角色頭頂上方（屋頂、屋簷、橫樑這種從下面看擋住天空的東西）
 /// 瞄準中不自動抬鏡頭（不然準心會跑掉），只隱藏擋住的東西。
+///
+/// hideSmallOccluders 關著（預設）：上面第 1 點不做了，擋在中間的東西一律不隱藏，全部跟祠堂、房子一樣當成大東西處理
+/// （鏡頭拉近到 fullViewMinDistance、還不夠就往上抬越過去）；很細的東西（竹子、欄杆、燈柱，水平寬度小於 ignoreThinOccluder）
+/// 只擋住一條，不理它（不然在竹林裡鏡頭會一直跳）。打開就回到原本「小東西直接隱藏」的做法。
 /// </summary>
 public partial class ThirdPersonCamera
 {
@@ -27,6 +31,10 @@ public partial class ThirdPersonCamera
     [Range(0f, 80f)] public float maxAutoRaise = 50f;
     [Tooltip("比這個尺寸小的東西（樹、石頭、擺設）擋在鏡頭和角色中間時直接隱藏 (m)")]
     public float hideOccluderMaxSize = 9f;
+    [Tooltip("開著：擋在中間的小東西直接隱藏（舊做法）。關著：一律不隱藏，跟祠堂、房子一樣把鏡頭拉近 / 抬高繞過去")]
+    public bool hideSmallOccluders = false;
+    [Tooltip("hideSmallOccluders 關著時：水平方向比這個還細的東西（竹子、欄杆、燈柱）擋在中間不理它 (m)")]
+    public float ignoreThinOccluder = 0.45f;
     [Tooltip("物件或它上層物件的名字含有這些字（不分大小寫）就當成建築，不會被隱藏")]
     public string[] buildingKeywords =
     {
@@ -40,6 +48,7 @@ public partial class ThirdPersonCamera
     public float autoRaiseSmooth = 0.1f, autoLowerSmooth = 0.45f;
 
     float autoPitch, autoPitchVelocity;
+    float resolvedViewDistance = -1f, viewDistanceVelocity;
     readonly RaycastHit[] viewHits = new RaycastHit[32];
     readonly Dictionary<Renderer, (ShadowCastingMode mode, float seen)> hiddenOccluders = new Dictionary<Renderer, (ShadowCastingMode, float)>();
     readonly Dictionary<Collider, Renderer[]> occluderRenderers = new Dictionary<Collider, Renderer[]>();
@@ -78,7 +87,7 @@ public partial class ThirdPersonCamera
         if (c == null || c.isTrigger || c is CharacterController || ArrowPassThrough.On(c)) return Occluder.Ignore;
         if (target != null && c.transform.IsChildOf(target)) return Occluder.Ignore;
         if (!CalligraphyWorldIsolation.Allows(c.transform)) return Occluder.Ignore;
-        if (c is TerrainCollider) return Occluder.Solid;
+        if (c is TerrainCollider || LockedTarget && c.transform.IsChildOf(LockedTarget)) return Occluder.Solid;
         var rb = c.attachedRigidbody;
         if (rb != null && !rb.isKinematic) return Occluder.Ignore;   // 會動的東西（被打飛的木桶、布娃娃）
         if (c.GetComponentInParent<IDamageable>() != null || c.GetComponentInParent<Animator>() != null) return Occluder.Ignore;   // 角色
@@ -86,6 +95,8 @@ public partial class ThirdPersonCamera
         if (Mathf.Max(size.x, size.y, size.z) > hideOccluderMaxSize) return Occluder.Solid;
         // 建築零件、頭頂上的東西：不隱藏（藏掉會破圖），當成大東西讓鏡頭拉近 / 抬高
         if (IsBuildingPart(c) || IsOverhead(c)) return Occluder.Solid;
+        // 不隱藏：跟建築一樣處理；很細的東西不理它
+        if (!hideSmallOccluders) return Mathf.Max(size.x, size.z) < ignoreThinOccluder ? Occluder.Ignore : Occluder.Solid;
         return Occluder.Hide;
     }
 
@@ -129,9 +140,18 @@ public partial class ThirdPersonCamera
 
         float finalPitch = Mathf.Min(pitch + autoPitch, 85f);
         rotation = Quaternion.Euler(finalPitch, yaw, 0f);
-        dist = Mathf.Min(dist, ClearDistance(lookPoint, finalPitch, dist));
+        float clearDistance = Mathf.Min(dist, ClearDistance(lookPoint, finalPitch, dist));
+        if (resolvedViewDistance < 0f || clearDistance < resolvedViewDistance)
+        {
+            resolvedViewDistance = clearDistance;
+            viewDistanceVelocity = 0f;
+        }
+        else resolvedViewDistance = Mathf.SmoothDamp(resolvedViewDistance, clearDistance,
+            ref viewDistanceVelocity, Mathf.Max(.01f, returnDamping), Mathf.Infinity, Time.unscaledDeltaTime);
+        dist = Mathf.Min(clearDistance, resolvedViewDistance);
 
-        HideOccluders(lookPoint - rotation * Vector3.forward * dist);
+        if (hideSmallOccluders) HideOccluders(lookPoint - rotation * Vector3.forward * dist);
+        else RestoreOccluders(true);
     }
 
     /// <summary>鏡頭到角色頭、胸、腳的連線上有小東西 → 暫時隱藏（只留影子）；0.2 秒沒再擋住就恢復</summary>
@@ -192,5 +212,11 @@ public partial class ThirdPersonCamera
         }
     }
 
-    void OnDisable() => RestoreOccluders(true);
+    void OnDisable()
+    {
+        RestoreOccluders(true);
+        ClearLock();
+        resolvedViewDistance = -1f;
+        viewDistanceVelocity = 0f;
+    }
 }

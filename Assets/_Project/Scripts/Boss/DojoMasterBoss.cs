@@ -18,7 +18,7 @@ public sealed class DojoMasterBoss : MonoBehaviour
 {
     [Header("Boss")]
     public string bossName = "道場老師父";
-    public float maxHealth = 3000f;
+    public float maxHealth = 15000f;  // 與河鎮共用總血量；50% 逃跑後延續 7500 / 15000
     [Tooltip("Boss 音樂（不填 = Resources/Audio/Music/boss_fight_music，跟森林島一樣）")]
     public AudioClip bossMusic;
     public float musicVolume = 0.5f;
@@ -306,7 +306,7 @@ public sealed class DojoMasterBoss : MonoBehaviour
         yield return Wait(0.08f);
         GameAudio.Play("SFX/Magic/earth_slam", transform.position, 1f, Random.Range(0.85f, 0.95f));
         GameAudio.Play("SFX/Gen/hit_heavy_2", transform.position, 0.9f, 0.7f);
-        ThirdPersonCamera.ShakeMain(0.35f, 0.5f);
+        ThirdPersonCamera.ImpactAtMain(transform.position, 0.35f, 0.5f);
         Vector3 center = transform.position;
         CombatVFX.Ring(center, DustColor, shockRadius * 0.6f);
         var wave = MakeRing("DojoMaster_Shockwave", new Color(1f, 0.85f, 0.55f, 0.9f), 0.35f);
@@ -368,7 +368,7 @@ public sealed class DojoMasterBoss : MonoBehaviour
         SetStance(Stance.Raise, 4f);
         GameAudio.Play("SFX/Magic/power_up", transform.position, 0.9f, 0.85f);
         GameAudio.Play("SFX/Magic/dark_aura", transform.position, 0.6f, 0.75f);
-        ThirdPersonCamera.ShakeMain(0.3f, 1f);
+        ThirdPersonCamera.ImpactAtMain(transform.position, 0.3f, 1f);
         CombatVFX.Ring(transform.position, new Color(1f, 0.6f, 0.3f, 0.9f), 4f);
         yield return Wait(1f);
         SetStance(Stance.Guard, 6f);
@@ -391,7 +391,7 @@ public sealed class DojoMasterBoss : MonoBehaviour
         Vector3 knock = (pushDir.sqrMagnitude > 0.001f ? pushDir.normalized : transform.forward) * knockback + Vector3.up * knockUp;
         if(player.TakeDamage(damage, knock, false, reason))
         {
-            ThirdPersonCamera.ShakeMain(0.2f, 0.25f);
+            ThirdPersonCamera.ImpactAtMain(transform.position, 0.2f, 0.25f);
             GameAudio.Play("SFX/Gen/hit_heavy_" + Random.Range(1, 3), player.transform.position + Vector3.up, 0.85f, Random.Range(0.85f, 0.95f), 0.05f, 1f, 35f);
         }
     }
@@ -439,7 +439,7 @@ public sealed class DojoMasterBoss : MonoBehaviour
         }
         GameAudio.StopMusic(2f);
         GameAudio.Play("SFX/victory_stinger", transform.position, 0.8f, 1f, 0f, 1f, 200f);
-        ThirdPersonCamera.ShakeMain(0.4f, 0.8f);
+        ThirdPersonCamera.ImpactAtMain(transform.position, 0.4f, 0.8f);
         OnDefeated?.Invoke();
     }
 

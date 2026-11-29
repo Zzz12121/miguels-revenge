@@ -6,10 +6,12 @@ using UnityEngine.InputSystem.Controls;
 /// 遊戲手把的固定操作（不能改鍵的部分）和瞄準準心。可以改鍵的動作（跳躍、攻擊、互動……）在 InputBindings。
 ///
 ///   左搖桿 移動          右搖桿 轉鏡頭（技能瞄準時改成移動準心）
-///   A / ×  對話下一句、選單確認      B / ○  取消瞄準、離開商店
-///   Start  暫停          十字鍵 ← ↑ → = 商店 / 能力植物的選項 1 2 3
-/// 預設可改鍵的手把按鍵：A 跳躍、B 翻滾、X 攻擊、Y 互動、LB 衝刺、RB 牽引、LT 格擋、
-///   十字鍵 ← ↑ → ↓ 技能 1~4、R3 治癒藥水、L3 精力藥水、Select 小地圖
+///   A / ×  對話下一句、選單確認      B / ○  取消瞄準、離開商店（○ 同時也是預設的互動鍵）
+///   Start  暫停          十字鍵 ← ↑ → = 能力植物的選項 1 2 3
+///   對話的選項、商店：十字鍵 ↑ ↓ 或左搖桿上下移動游標（按住會連續移動），A 選、B / Y 離開（MerchantNPC）
+/// 預設可改鍵的手把按鍵（PS4）：△ 跳躍、× 翻滾、□ 攻擊、○ 互動、L1 格擋 / 盾反、R1 牽引、L2 拉弓瞄準、
+///   R2 衝刺（按住）/ 瞄準確認 / 射箭、十字 ↑ 技能 1（選好後按住 L1 蓄力瞄準、R1 發射）、十字 ↓ 切換武器、
+///   R3 治癒藥水、L3 精力藥水、SHARE 小地圖；技能 2~4 手把預設不綁
 /// 設定選單選「只用鍵盤滑鼠」時，這裡全部回傳沒按。
 /// </summary>
 public static class PadInput
@@ -25,9 +27,9 @@ public static class PadInput
     // ---------------- 移動 / 鏡頭 ----------------
 
     /// <summary>左搖桿（已扣掉死區，長度 0~1）</summary>
-    public static Vector2 Move => Stick(Pad?.leftStick.ReadValue() ?? Vector2.zero);
+    public static Vector2 Move => Stick(Pad?.leftStick.ReadUnprocessedValue() ?? Vector2.zero);
     /// <summary>右搖桿（已扣掉死區，長度 0~1）</summary>
-    public static Vector2 Look => Stick(Pad?.rightStick.ReadValue() ?? Vector2.zero);
+    public static Vector2 Look => Stick(Pad?.rightStick.ReadUnprocessedValue() ?? Vector2.zero);
 
     static Vector2 Stick(Vector2 v)
     {
@@ -44,7 +46,25 @@ public static class PadInput
     /// <summary>取消瞄準、離開選單</summary>
     public static bool CancelPressed => Down(Pad?.buttonEast);
 
-    /// <summary>十字鍵 ← ↑ → ↓ 對應 1 2 3 4（商店、能力植物的選項）。沒按回傳 0</summary>
+    /// <summary>
+    /// 選單上下移動：十字鍵 ↑ ↓，或左搖桿往上 / 往下推（推著不放：0.35 秒後每 0.13 秒再動一格）。
+    /// 回傳 -1 = 往上、+1 = 往下、0 = 沒動。每個選單自己記上一次的方向（state）
+    /// </summary>
+    public static int NavigatePressed(ref int lastDir, ref float repeatAt)
+    {
+        var p = Pad;
+        if (p == null) { lastDir = 0; return 0; }
+        if (p.dpad.up.wasPressedThisFrame) { lastDir = 0; return -1; }
+        if (p.dpad.down.wasPressedThisFrame) { lastDir = 0; return 1; }
+        float y = Move.y;
+        int dir = y > 0.6f ? -1 : y < -0.6f ? 1 : 0;
+        if (dir == 0) { lastDir = 0; return 0; }
+        if (dir != lastDir) { lastDir = dir; repeatAt = Time.unscaledTime + 0.35f; return dir; }
+        if (Time.unscaledTime >= repeatAt) { repeatAt = Time.unscaledTime + 0.13f; return dir; }
+        return 0;
+    }
+
+    /// <summary>十字鍵 ← ↑ → ↓ 對應 1 2 3 4（能力植物的選項）。沒按回傳 0</summary>
     public static int NumberPressed
     {
         get
@@ -148,11 +168,11 @@ public static class PadInput
         }
     }
 
-    /// <summary>瞄準的確認鍵：滑鼠左鍵 / 手把的「攻擊」鍵（預設 X）</summary>
-    public static bool PointerPressed => (PointerMouse?.leftButton.wasPressedThisFrame ?? false) || InputBindings.PadPressed(GameAction.Attack);
-    public static bool PointerHeld => (PointerMouse?.leftButton.isPressed ?? false) || InputBindings.PadHeld(GameAction.Attack);
+    /// <summary>瞄準的確認鍵：滑鼠左鍵 / 手把的「瞄準確認」鍵（預設 RT / R2）</summary>
+    public static bool PointerPressed => (PointerMouse?.leftButton.wasPressedThisFrame ?? false) || InputBindings.PadPressed(GameAction.AimConfirm);
+    public static bool PointerHeld => (PointerMouse?.leftButton.isPressed ?? false) || InputBindings.PadHeld(GameAction.AimConfirm);
     public static bool PointerReleased => (PointerMouse?.leftButton.wasReleasedThisFrame ?? false)
-        || (Pad != null && (InputBindings.Resolve(InputBindings.PadPath(GameAction.Attack))?.wasReleasedThisFrame ?? false));
+        || (Pad != null && (InputBindings.Resolve(InputBindings.PadPath(GameAction.AimConfirm))?.wasReleasedThisFrame ?? false));
 
     /// <summary>畫出手把準心（瞄準中、用手把時呼叫，放在 OnGUI 裡）</summary>
     public static void DrawPointer()

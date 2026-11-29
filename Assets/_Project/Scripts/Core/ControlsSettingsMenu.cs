@@ -9,6 +9,9 @@ using UnityEngine.UI;
 /// 暫停選單的「設定」畫面：選操作方式（自動 / 鍵盤滑鼠 / 手把）、鏡頭靈敏度、上下反轉，
 /// 以及每個動作的按鍵（鍵盤滑鼠、手把各一份，點一下再按新的鍵）。設定存在 PlayerPrefs，下次開遊戲還在。
 /// 滑鼠點、鍵盤方向鍵 + Enter、手把十字鍵 / 左搖桿 + A 都能操作；Esc / 手把 B 返回。
+/// 外觀跟主畫面同一套（Resources/MainMenu 的圖，Art/MainMenu/make_settings_art.py 產生）：整個畫面寫在一張撕得破破爛爛的皮紙上，
+/// 每個按鈕是一塊破布，選到 / 滑鼠移上去時像被微風吹（ClothFlutter）；字用主畫面的字（Bookman Old Style + 標楷體）。
+/// 圖不在的話退回原本的樣子。
 /// 用法：ControlsSettingsMenu.Open(parent, onClose)
 /// </summary>
 public sealed class ControlsSettingsMenu : MonoBehaviour
@@ -33,11 +36,13 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
     readonly Dictionary<GameAction, Text> bindingTexts = new Dictionary<GameAction, Text>();
     readonly Dictionary<GameAction, Button> bindingButtons = new Dictionary<GameAction, Button>();
     readonly List<(InputScheme scheme, Button button)> schemeButtons = new List<(InputScheme, Button)>();
-    Button keyboardTab, padTabButton, invertButton;
+    Button keyboardTab, padTabButton, invertButton, rumbleButton, layoutButton;
     Text lookValue, statusText;
 
-    static readonly Color Selected = new Color(0.85f, 0.62f, 0.2f, 1f);
-    static readonly Color Normal = new Color(0.16f, 0.2f, 0.28f, 0.92f);
+    static Color Selected => styled ? MenuSkin.ClothChosen : UIKit.TabOn;
+    static Color Normal => styled ? MenuSkin.ClothNormal : UIKit.TabOff;
+    // 主畫面風格（皮紙、破布，MenuSkin）
+    static bool styled;
 
     public static void Open(Transform parent, Action onClose)
     {
@@ -74,7 +79,16 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
 
         canvas = UIKit.CreateCanvas("ControlsSettingsCanvas", 110, transform);
         root = canvas.transform;
-        UIKit.Panel("Dim", root, new Color(0f, 0f, 0f, 0.82f)).raycastTarget = true;
+        styled = MenuSkin.Available;
+        UIKit.Panel("Dim", root, styled ? MenuSkin.Dim
+                                 : UIKit.Washi ? new Color(0.05f, 0.03f, 0.02f, 0.65f) : new Color(0f, 0f, 0f, 0.82f)).raycastTarget = true;
+        if (styled)
+        {
+            // 整個設定寫在一張撕得破破爛爛的皮紙上；標題「設定」底下刷一筆朱紅（跟主畫面選到的選項同一筆）
+            MenuSkin.WideParchment(root, new Vector2(0f, 25f), 1720f);
+            MenuSkin.TitleStroke(root, new Vector2(0f, 420f), new Vector2(440f, 96f));
+        }
+        else if (UIKit.Washi) UIKit.HangingScroll(root, new Vector2(0f, 25f), new Vector2(1640f, 930f)); // 漁村風格：整個設定寫在一大幅掛軸上
         UIKit.Label("Title", root, "設定", 64, new Color(0.85f, 0.9f, 1f), new Vector2(0f, 425f), new Vector2(800f, 90f),
                     TextAnchor.MiddleCenter, FontStyle.Bold);
 
@@ -90,10 +104,13 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         lookValue = UIKit.Label("LookValue", root, "", 30, Color.white, new Vector2(-280f, 278f), new Vector2(120f, 56f));
         UIKit.Button("LookUp", root, "＋", new Vector2(-180f, 278f), new Vector2(70f, 56f), () => ChangeLook(.1f), 34);
         invertButton = UIKit.Button("Invert", root, "", new Vector2(120f, 278f), new Vector2(360f, 56f), ToggleInvert, 28);
+        rumbleButton = UIKit.Button("Rumble", root, "", new Vector2(480f, 278f), new Vector2(320f, 56f), ToggleRumble, 28);
 
         // 分頁
         keyboardTab = UIKit.Button("TabKeyboard", root, "鍵盤滑鼠按鍵", new Vector2(-160f, 205f), new Vector2(300f, 60f), () => SetTab(false), 30);
         padTabButton = UIKit.Button("TabPad", root, "手把按鍵", new Vector2(160f, 205f), new Vector2(300f, 60f), () => SetTab(true), 30);
+        // 手把配置：PS4 / Xbox 兩套預設按鍵（各自記住改過的鍵）
+        layoutButton = UIKit.Button("PadLayout", root, "", new Vector2(520f, 205f), new Vector2(330f, 60f), ToggleLayout, 28);
 
         // 按鍵列表：兩欄
         var actions = InputBindings.All;
@@ -102,10 +119,12 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         {
             var a = actions[i];
             int col = i / perColumn, row = i % perColumn;
-            float x = col == 0 ? -430f : 430f, y = 135f - row * 58f;
+            // 動作變多時把行距縮小，最後一行不要壓到下面的狀態文字（y = -270）
+            float step = Mathf.Min(58f, 375f / Mathf.Max(1, perColumn - 1)), h = Mathf.Min(50f, step - 4f);
+            float x = col == 0 ? -430f : 430f, y = 135f - row * step;
             UIKit.Label("Label_" + a, root, InputBindings.Label(a), 26, new Color(0.9f, 0.92f, 1f), new Vector2(x - 150f, y),
-                        new Vector2(320f, 50f), TextAnchor.MiddleRight);
-            var b = UIKit.Button("Bind_" + a, root, "", new Vector2(x + 140f, y), new Vector2(240f, 50f), () => BeginListen(a), 26);
+                        new Vector2(320f, h), TextAnchor.MiddleRight);
+            var b = UIKit.Button("Bind_" + a, root, "", new Vector2(x + 140f, y), new Vector2(240f, h), () => BeginListen(a), 26);
             bindingButtons[a] = b;
             bindingTexts[a] = b.GetComponentInChildren<Text>();
         }
@@ -115,6 +134,14 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
                     20, new Color(1f, 1f, 1f, 0.6f), new Vector2(0f, -310f), new Vector2(1500f, 36f));
         UIKit.Button("Reset", root, "恢復預設按鍵", new Vector2(-180f, -375f), new Vector2(320f, 62f), ResetCurrent, 30);
         var back = UIKit.Button("Back", root, "返回", new Vector2(180f, -375f), new Vector2(320f, 62f), Close, 30);
+
+        if (styled)
+        {
+            MenuSkin.Apply(root);   // 按鈕換成破布、字換成墨色和主畫面的字
+            root.Find("Title").GetComponent<Text>().fontSize = 72;
+        }
+        else if (MenuSkin.Font != null)
+            foreach (var t in root.GetComponentsInChildren<Text>(true)) t.font = MenuSkin.Font;   // 字體跟主畫面一樣
 
         Refresh();
         EventSystem.current?.SetSelectedGameObject(back.gameObject);
@@ -141,6 +168,8 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         Tint(padTabButton, padTab);
         lookValue.text = $"{InputBindings.LookSensitivity:0.0}x";
         invertButton.GetComponentInChildren<Text>().text = "鏡頭上下反轉：" + (InputBindings.InvertY ? "開" : "關");
+        rumbleButton.GetComponentInChildren<Text>().text = "手把震動：" + (InputBindings.RumbleEnabled ? "開" : "關");
+        layoutButton.GetComponentInChildren<Text>().text = "手把配置：" + (InputBindings.Layout == PadLayout.Xbox ? "Xbox" : "PS4");
         foreach (var a in InputBindings.All)
             bindingTexts[a].text = listening && a == listenAction ? "按下新按鍵…" : InputBindings.DisplayName(a, padTab);
         if (!listening && statusText != null && !statusText.text.StartsWith("沒有偵測到"))
@@ -151,6 +180,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
     {
         var c = b.colors;
         c.normalColor = on ? Selected : Normal;
+        if (styled) c.highlightedColor = c.selectedColor = on ? MenuSkin.ClothChosenHover : MenuSkin.ClothHover;   // 選了的那塊布被選到時還是紅的
         b.colors = c;
     }
 
@@ -171,6 +201,24 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
     {
         InputBindings.InvertY = !InputBindings.InvertY;
         Refresh();
+    }
+
+    void ToggleRumble()
+    {
+        InputBindings.RumbleEnabled = !InputBindings.RumbleEnabled;
+        if (InputBindings.RumbleEnabled) PadRumble.Pulse(.4f, .4f, .25f);   // 打開時震一下讓玩家知道
+        Refresh();
+    }
+
+    void ToggleLayout()
+    {
+        InputBindings.Layout = InputBindings.Layout == PadLayout.Xbox ? PadLayout.PS4 : PadLayout.Xbox;
+        listening = false;
+        padTab = true;
+        Refresh();
+        statusText.text = InputBindings.Layout == PadLayout.Xbox
+            ? "換成 Xbox 配置：A 跳躍、B 翻滾、X 攻擊、Y 互動、LB 衝刺、RB 牽引、LT 格擋 / 拉弓、RT 切換武器"
+            : "換成 PS4 配置：△ 跳躍、× 翻滾、□ 攻擊、○ 互動 / 撒石粉、L1 盾反、R1 牽引、L2 拉弓、R2 衝刺 / 確認";
     }
 
     void ResetCurrent()
