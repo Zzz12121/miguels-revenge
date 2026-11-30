@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 連擊技「滑剷繞背斬」：快速按 翻滾 → 攻擊 → 翻滾（PS4：× □ ×；鍵盤：V 左鍵 V）
-///   1. 滑剷：身體壓低後仰、盾牌舉在身前，往最近的敵人滑過去（地上揚起塵土、手把持續低震）
+///   1. 滑剷：身體壓低後仰，往最近的敵人滑過去（地上揚起塵土、手把持續低震）
 ///   2. 繞背：貼著敵人身邊畫半圈繞到背後，邊起身邊面向敵人（殘影）
 ///   3. 背刺：從背後砍一刀（傷害 × backstabMultiplier），打擊回饋跟普攻一樣（頓幀、震動、音效）
 /// 整段無敵；附近沒有敵人時不會發動（第三下照常翻滾）。
@@ -134,7 +134,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
         {
             if (c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerHealth>() != null) continue;
             var d = c.GetComponentInParent<IDamageable>();
-            if (d == null || d.IsDead || !(d is Component owner)) continue;
+            if (d == null || d.IsDead || BossHealth.IsUntouchable(d) || !(d is Component owner)) continue;
             if (!CalligraphyWorldIsolation.Allows(owner.transform)) continue;
             Vector3 to = Vector3.ProjectOnPlane(owner.transform.position - me, Vector3.up);
             if (Mathf.Abs(owner.transform.position.y - me.y) > 3f) continue;   // 太高 / 太低的不追
@@ -152,11 +152,10 @@ public sealed class ShieldSlideStrike : MonoBehaviour
         Playing = true;
         nextUse = Time.unscaledTime + cooldown;
 
-        // 接手：取消翻滾 / 攻擊、鎖住其他動作、整段無敵、盾牌舉起來
+        // 接手：取消翻滾 / 攻擊、鎖住其他動作、整段無敵（不拿出盾牌）
         motor.LockActions();
         motor.ResetMotion();
         combat.CancelTransientActions();
-        combat.SkillShield = true;
         health.SetSkillInvulnerability(this, true);
         bodyWasEnabled = body != null && body.enabled;
         groundOffset = GroundY(transform.position, out float g) ? transform.position.y - g
@@ -242,7 +241,6 @@ public sealed class ShieldSlideStrike : MonoBehaviour
                 yield return null;
             }
             SetModelPose(model, modelPos, modelRot, 0f);
-            combat.SkillShield = false;
 
             // ── 3. 背刺 ──
             enemyPos = Flat(target.position, transform.position.y);
@@ -282,7 +280,6 @@ public sealed class ShieldSlideStrike : MonoBehaviour
         Playing = false;
         nextUse = Time.unscaledTime + cooldown;   // 冷卻從招式結束才開始算
         if (model != null) { model.localPosition = modelPos; model.localRotation = modelRot; }
-        if (combat != null) combat.SkillShield = false;
         if (health != null) health.SetSkillInvulnerability(this, false);
         if (weapon != null) weapon.EndSkillDraw(false);   // 慢慢收刀（不要一落地刀就瞬間消失）
         if (body != null) body.enabled = bodyWasEnabled || body.enabled;
@@ -358,7 +355,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
         if (d.sqrMagnitude > .0001f) transform.rotation = Quaternion.LookRotation(d.normalized);
     }
 
-    static bool TargetGone(Transform target, IDamageable d) => target == null || d == null || !(d is Component c) || c == null || d.IsDead;
+    static bool TargetGone(Transform target, IDamageable d) => target == null || d == null || !(d is Component c) || c == null || d.IsDead || BossHealth.IsUntouchable(d);
 
     static Vector3 Flat(Vector3 p, float y) { p.y = y; return p; }
 

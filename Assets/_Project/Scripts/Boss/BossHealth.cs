@@ -24,6 +24,13 @@ public class BossHealth : MonoBehaviour, IDamageable
     public bool ShowDefeatLabel { get; set; } = true;
     /// <summary>無敵（例如進入二階段的怒吼時）</summary>
     public bool Invulnerable { get; set; }
+    /// <summary>
+    /// 完全不能攻擊：不扣血，玩家的追擊招式也不會選牠當目標（例如百足駭骨繞圈時，追著牠跳會跳出地圖）。
+    /// 跟 Invulnerable 分開：Invulnerable 由各個 Boss 的階段流程開關，兩邊不會互相蓋掉。
+    /// </summary>
+    public bool Untouchable { get; set; }
+    /// <summary>這個目標現在是不是完全不能攻擊</summary>
+    public static bool IsUntouchable(IDamageable target) => target is BossHealth boss && boss != null && boss.Untouchable;
     public event System.Action OnDied;
     public event System.Action<float> OnDamaged;
 
@@ -47,7 +54,7 @@ public class BossHealth : MonoBehaviour, IDamageable
     public void TakeDamage(float amount, Vector3 hitPoint)
     {
         if(!CalligraphyWorldIsolation.Allows(transform))return;
-        if (IsDead || Invulnerable || amount <= 0f) return;
+        if (IsDead || Invulnerable || Untouchable || amount <= 0f) return;
         Health = Mathf.Max(0f, Health - amount);
         lastHitTime = Time.time;
         // 受傷音效：低沉的碎石聲（石頭 / 骨頭類的 Boss）；人形的 Boss 把 hurtSound 清空，砍中的聲音交給玩家的打擊回饋

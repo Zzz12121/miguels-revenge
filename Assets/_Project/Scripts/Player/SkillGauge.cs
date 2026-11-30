@@ -61,6 +61,9 @@ public sealed class SkillGauge : MonoBehaviour
         Value = 0f;
     }
 
+    /// <summary>直接補滿（新手教學用）</summary>
+    public static void Fill() => Gain(1f);
+
     public static void Deny()
     {
         if (Time.unscaledTime - deniedAt > .25f) PadRumble.Pulse(.15f, .25f, .08f);
@@ -250,7 +253,7 @@ public static class SkillDamageCap
     /// </summary>
     public static float Deal(Object caster, IDamageable target, float amount, Vector3 point)
     {
-        if (target == null || amount <= 0f || target.IsDead) return 0f;
+        if (target == null || amount <= 0f || target.IsDead || BossHealth.IsUntouchable(target)) return 0f;
         var boss = Capped(target);
         if (boss != null && caster != null)
         {

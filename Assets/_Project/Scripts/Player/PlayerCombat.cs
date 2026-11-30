@@ -92,8 +92,8 @@ public partial class PlayerCombat : MeleeCombat
     /// <summary>刀劍格擋擋到攻擊、往側邊跨步（+1 = 往右、-1 = 往左）：姿勢用</summary>
     public event System.Action<float> OnSwordSidestep;
     float nextSidestepSide = 1f;
-    /// <summary>要不要顯示盾牌：刀劍格擋時只有技能（盾滑）和盾擊會拿出盾牌</summary>
-    public bool ShowShield => swordParry ? (SkillShield || IsShieldBashing) : ShieldUp;
+    /// <summary>要不要顯示盾牌：刀劍格擋時只有盾擊會拿出盾牌</summary>
+    public bool ShowShield => swordParry ? IsShieldBashing : ShieldUp;
 
     /// <summary>正在盾反突刺（彈開敵人後往前刺）</summary>
     public bool IsShieldCountering { get; private set; }
@@ -111,9 +111,7 @@ public partial class PlayerCombat : MeleeCombat
     /// <summary>正在按住右鍵舉盾格擋</summary>
     public bool IsBlocking { get; private set; }
     /// <summary>盾牌舉著（格擋或盾擊中）：正面攻擊會被擋下</summary>
-    public bool ShieldUp => IsBlocking || IsShieldBashing || IsShieldCountering || SkillShield;
-    /// <summary>技能自己舉盾（例如 × □ × 的滑剷繞背斬）：只負責讓盾牌顯示出來，不會真的格擋</summary>
-    [System.NonSerialized] public bool SkillShield;
+    public bool ShieldUp => IsBlocking || IsShieldBashing || IsShieldCountering;
     /// <summary>這一輪連續擋了幾下（放下盾牌或破防就歸零）</summary>
     public int BlockStreak { get; private set; }
     /// <summary>盾擊開始時通知外面（模型動畫用）</summary>
@@ -951,7 +949,7 @@ public partial class PlayerCombat : MeleeCombat
     {
         if(!CalligraphyWorldIsolation.Allows(c.transform))return false;
         var target = c.GetComponentInParent<IDamageable>();
-        if (target == null || target.IsDead || target is BossHealth boss && boss.Invulnerable || alreadyHit.Contains(target)) return false;
+        if (target == null || target.IsDead || target is BossHealth boss && boss.Invulnerable || BossHealth.IsUntouchable(target) || alreadyHit.Contains(target)) return false;
 
         alreadyHit.Add(target);
         float dealt = damage * DamageScale(heavySwing, target);

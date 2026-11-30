@@ -185,7 +185,7 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
     /// </summary>
     public void SkillStun(float seconds)
     {
-        if (dead || !FightActive || inPhaseChange || seconds <= 0f) return;
+        if (dead || !FightActive || inPhaseChange || seconds <= 0f || health.Untouchable) return;   // 繞圈中打不到，也不會被打斷
         stunUntil = Mathf.Max(stunUntil, Time.time + seconds);
         if (stunRoutine == null) stunRoutine = StartCoroutine(StunRoutine());
     }

@@ -10,6 +10,8 @@ using UnityEngine;
 ///   3. 時間到 → 停下轉向玩家 → Pounce 撲擊。落地前 telegraphLead 秒（預設 0.5）在玩家腳下出現警示圈並鎖定位置，
 ///      Boss 撲向那個圈。落地時玩家還在圈裡、而且腳踩在地上才會受傷：這 0.5 秒內跳起來或跑出圈外就能躲過
 ///
+/// 從衝到圓上到撲擊落地前，Boss 完全不能攻擊（BossHealth.Untouchable）：不扣血、玩家的追擊招式也不會追過去
+/// （以前跳劈會追著繞圈的 Boss 跳出地圖）。落地後的收招硬直就可以打了。
 /// 技能執行期間由這個元件直接移動 Boss 的 Transform，Boss AI 要等 IsRunning 變回 false 再接手。
 /// 傷害走 PlayerHealth.TakeDamage，所以翻滾無敵、舉盾格擋都照常有效。
 /// </summary>
@@ -98,6 +100,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     {
         driver = GetComponent<SkeletonCentipedeAnimationDriver>();
         ai = GetComponent<SkeletonCentipedeBossAI>();
+        health = GetComponent<BossHealth>();
         skins = GetComponentsInChildren<SkinnedMeshRenderer>();
         block = new MaterialPropertyBlock();
 
@@ -143,6 +146,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     {
         if (routine != null) StopCoroutine(routine);
         routine = null;
+        SetUntouchable(false);
         if (telegraph != null) telegraph.enabled = false;
         if (IsRunning)
         {
@@ -153,6 +157,12 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     }
 
     SkeletonCentipedeBossAI ai;
+    BossHealth health;
+
+    void SetUntouchable(bool value)
+    {
+        if (health != null) health.Untouchable = value;
+    }
 
     void Update()
     {
@@ -162,6 +172,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     IEnumerator Run()
     {
         IsRunning = true;
+        SetUntouchable(true);
         Started?.Invoke();
         groundOffset = transform.position.y - GroundY(transform.position);
         var player = PlayerHealth.Find();
@@ -258,6 +269,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
         if (!shown) zone = Center(player);
 
         Place(landing);
+        SetUntouchable(false);   // 落地：可以打了
         ShowTelegraph(false);
         bool hit = DealDamage(player, zone);
         Spawn(landingSlamPrefab, new Vector3(zone.x, GroundY(zone), zone.z), landingEffectScale);
