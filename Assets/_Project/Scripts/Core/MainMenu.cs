@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 主選單（MainMenu 場景）：水墨風格的標題畫面（構圖參考 Hades II：標題、選項在左，主角在右）。
 ///   - 左邊：「Miguel's Revenge」標題（「Miguel」被三道朱紅的爪痕抓破、「Revenge」被一刀斜斜砍開）、副標「神使之復仇」，
-///     下面三個選項：開始遊戲、選項、離開遊戲
+///     下面四個選項：開始遊戲、新手教學、選項、離開遊戲
 ///   - 右邊：主角舉刀（第三批人物照的去背圖），背後一團潑墨、一輪朱紅色的日，和一尊巨大的道士水墨法相（拿巨筆的道士，巨筆劃過紅日）
 ///   - 背景：舊宣紙上淡淡的遊戲裡的古畫（祠堂的海上鬥龍、百足現世、與民同醉）和弔玄清的詩，墨點慢慢飄
 ///   - 進場：墨從中間暈開 → 日、道士法相、主角浮現 → 標題浮現 → 一爪抓破 Miguel → 一刀砍開 Revenge（標題震一下）→ 選項依序出現；
@@ -46,7 +46,7 @@ public class MainMenu : MonoBehaviour
     // 標題四件組顯示的高度（make_menu_art.py 的 TITLE_DISPLAY_HEIGHT）：字跟以前一樣大，上下多留空間給爪痕、刀痕
     const float TitleHeight = 270f;
     // 版面（1920x1080、左上原點的像素）
-    const float TitleY = 250f, SubtitleY = 355f, ItemY0 = 560f, ItemStep = 120f;
+    const float TitleY = 250f, SubtitleY = 355f, ItemY0 = 540f, ItemStep = 115f;
     const float ClawAt = 2.1f, SlashAt = 2.55f;
     readonly List<(RawImage img, Vector2 pos, float alpha, float phase)> paintings = new List<(RawImage, Vector2, float, float)>();
     readonly List<Particle> particles = new List<Particle>();
@@ -208,11 +208,11 @@ public class MainMenu : MonoBehaviour
         slash = Filled("TitleSlash", Image.FillMethod.Horizontal, (int)Image.OriginHorizontal.Left); // 從左往右一刀砍過去
         subtitle = Layer("Subtitle", "Subtitle", 470f, SubtitleY, 64f, 0f);
 
-        // 三個選項：後面一筆朱紅（選到才刷開）
+        // 四個選項：後面一筆朱紅（選到才刷開）
         var strokeTex = Tex("BrushStroke");
         Sprite strokeSprite = strokeTex != null ? Sprite.Create(strokeTex, new Rect(0, 0, strokeTex.width, strokeTex.height), new Vector2(0.5f, 0.5f)) : null;
-        string[] names = { "Menu_Start", "Menu_Options", "Menu_Quit" };
-        System.Action[] actions = { OnStart, OnOptions, OnQuit };
+        string[] names = { "Menu_Start", "Menu_Tutorial", "Menu_Options", "Menu_Quit" };
+        System.Action[] actions = { OnStart, OnTutorial, OnOptions, OnQuit };
         items = new Item[names.Length];
         for (int i = 0; i < names.Length; i++)
         {
@@ -709,6 +709,31 @@ public class MainMenu : MonoBehaviour
         // 下方的進度條（偶爾會倒退），跑完才進去：空的存檔 = 漁村（開新遊戲），有存檔 = 存檔那一關
         StoryLoadingScreen.Begin(gm, gm.SlotTargetScene(chosenSlot));
         gm.StartSlot(chosenSlot);
+    }
+
+    /// <summary>新手教學：不選存檔，墨潑滿畫面後直接進教學場景</summary>
+    void OnTutorial()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.IsLoading || leaving || panelOpen) return;
+        if (!Application.CanStreamedLevelBeLoaded(TutorialDirector.SceneName))
+        {
+            Debug.LogError($"[MainMenu] 場景「{TutorialDirector.SceneName}」不在 Build Settings 裡，請執行選單 GeminiGrowUp > 建立新手教學場景");
+            return;
+        }
+        leaving = true;
+        leaveAt = Time.unscaledTime;
+        GameAudio.Play("SFX/RPG/metalClick", Vector3.zero, 1f, 0.9f, 0f, 0f);
+        cover.transform.SetAsLastSibling();
+        Invoke(nameof(BeginTutorial), 0.55f);
+    }
+
+    void BeginTutorial()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+        StoryLoadingScreen.Begin(gm, TutorialDirector.SceneName);
+        gm.StartTutorial();
     }
 
     /// <summary>選項：操作方式、鏡頭靈敏度、自訂按鍵（和遊戲中暫停選單的設定是同一個畫面、同一份設定）</summary>

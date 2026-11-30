@@ -497,6 +497,17 @@ public class GameManager : MonoBehaviour
         LoadScene(StoryStartScene, false);
     }
 
+    /// <summary>主選單的「新手教學」：用場景裡玩家原本的數值，不屬於任何存檔</summary>
+    public void StartTutorial()
+    {
+        if (IsLoading) return;
+        SaveSystem.ActiveSlot = -1;
+        Lives = maxLives;
+        PlayTime = 0f;
+        levelEntryState = null;
+        LoadScene(TutorialDirector.SceneName, false);
+    }
+
     /// <summary>漁村主線的「重新開始」：不管在漁村還是道場，都回到漁村，帶著最近一次進漁村時的狀態</summary>
     public void RestartStory()
     {
@@ -508,6 +519,18 @@ public class GameManager : MonoBehaviour
     public void Pause()
     {
         if (IsOverlayOpen || IsLoading) return;
+        if (TutorialDirector.Active)
+        {
+            // 新手教學：沒有存檔，也不能從這裡直接進漁村（那樣會沒有存檔欄）
+            UIKit.Washi = true;
+            OpenOverlay("暫　停", new Color(0.17f, 0.11f, 0.065f), "新手教學",
+                ("繼續", Resume),
+                ("重新開始教學", StartTutorial),
+                ("回主選單", GoToMainMenu),
+                ("設定", OpenSettings));   // 放第四個：關掉設定後的游標會回到 Button_3
+            IsPaused = true;
+            return;
+        }
         if (InStoryLevel)
         {
             // 漁村主線：掛軸風格的暫停選單；重新開始 = 回到漁村

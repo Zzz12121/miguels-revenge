@@ -337,7 +337,7 @@ public class CombatLog : MonoBehaviour
         return false;
     }
 
-    static bool IsTraining(Component c) => System.Array.IndexOf(TrainingTypes, c.GetType().Name) >= 0;
+    static bool IsTraining(Component c) => TutorialDirector.Active || System.Array.IndexOf(TrainingTypes, c.GetType().Name) >= 0;
 
     static readonly Dictionary<string, string> TypeNames = new Dictionary<string, string>
     {
