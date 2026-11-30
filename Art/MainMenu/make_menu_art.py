@@ -14,7 +14,7 @@
   TitleCut1.png    同一個標題，「Miguel」被爪子抓破（字被刮掉三道）；TitleCut2.png 再加上「Revenge」被一刀斜斜砍開（上半截沿著刀口滑開一點）
   TitleClaws.png   抓在 Miguel 上的三道朱紅爪痕；TitleSlash.png 砍在 Revenge 上的一道刀痕（細、兩頭尖，帶一點血霧）
                    這四張和 Title.png 一樣大，疊在同一個位置
-  Menu_*.png       三個選項的字（標楷體）
+  Menu_*.png       選項的字（標楷體）
   BrushStroke.png  選到的選項後面那一筆（朱紅色乾筆橫刷）
   TaoistInk.png    主角背後的道士水墨法相（道士拿巨筆的去背照轉成墨：衣服的深淺變成墨的濃淡，邊緣暈開，下半身散成霧）
   InkDot.png       飄的墨點（粒子）
@@ -386,7 +386,7 @@ def text_assets():
     ink = (0.07, 0.06, 0.06)
     title_set()
     save_rgba(rough_text('神使之復仇', os.path.join(FONTS, 'kaiu.ttf'), 56, (0.55, 0.11, 0.07), seed=62, rough=0.6, spacing=22), 'Subtitle.png')
-    for name, text, sp in [('Menu_Start', '開始遊戲', 10), ('Menu_Options', '選項', 88), ('Menu_Quit', '離開遊戲', 10)]:
+    for name, text, sp in [('Menu_Start', '開始遊戲', 10), ('Menu_Tutorial', '新手教學', 10), ('Menu_Options', '選項', 88), ('Menu_Quit', '離開遊戲', 10)]:
         save_rgba(rough_text(text, os.path.join(FONTS, 'kaiu.ttf'), 78, ink, seed=sum(map(ord, name)) % 1000, rough=0.55, spacing=sp), name + '.png')
 
 
@@ -417,9 +417,9 @@ def preview(path):
     put('TitleClaws.png', 540, 250, th)
     put('TitleSlash.png', 540, 250, th)
     put('Subtitle.png', 470, 355, 64)
-    put('BrushStroke.png', 380, 560, 105, 0.9, width=560)
-    for i, n in enumerate(['Menu_Start', 'Menu_Options', 'Menu_Quit']):
-        put(n + '.png', 330, 560 + i * 120, 92)
+    put('BrushStroke.png', 380, 540, 105, 0.9, width=560)
+    for i, n in enumerate(['Menu_Start', 'Menu_Tutorial', 'Menu_Options', 'Menu_Quit']):
+        put(n + '.png', 330, 540 + i * 115, 92)
     canvas.convert('RGB').save(path, quality=90)
 
 

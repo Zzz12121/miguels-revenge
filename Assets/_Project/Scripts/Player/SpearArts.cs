@@ -182,7 +182,7 @@ public sealed class SpearArts : MonoBehaviour
         {
             if (c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerHealth>() != null) continue;
             var d = c.GetComponentInParent<IDamageable>();
-            if (d == null || d.IsDead || !(d is Component owner)) continue;
+            if (d == null || d.IsDead || BossHealth.IsUntouchable(d) || !(d is Component owner)) continue;
             if (!CalligraphyWorldIsolation.Allows(owner.transform)) continue;
             Vector3 to = Vector3.ProjectOnPlane(owner.transform.position - me, Vector3.up);
             if (Mathf.Abs(owner.transform.position.y - me.y) > 4f) continue;
@@ -555,7 +555,7 @@ public sealed class SpearArts : MonoBehaviour
         if (d.sqrMagnitude > .0001f) transform.rotation = Quaternion.LookRotation(d.normalized);
     }
 
-    static bool TargetGone(Transform target, IDamageable d) => target == null || d == null || !(d is Component c) || c == null || d.IsDead;
+    static bool TargetGone(Transform target, IDamageable d) => target == null || d == null || !(d is Component c) || c == null || d.IsDead || BossHealth.IsUntouchable(d);
 
     static float Radius(Transform target, out float top)
     {

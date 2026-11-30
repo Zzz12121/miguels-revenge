@@ -1,0 +1,476 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// 新手教學（Tutorial 場景）：照順序一項一項教按鍵，玩家真的做出動作才會進到下一項；最後打倒一隻骷髏騎士。
+///   - 按鍵名稱全部問 InputBindings：玩家在設定改過按鍵、換成手把時，畫面會跟著變
+///   - 敵人平常站著讓玩家練習（打不死、不還手）；教格擋時才會攻擊，最後一項才打得死
+///   - 玩家在這裡不會死（SetPracticeProtection），藥水、石粉、箭、技能條都由這裡補
+///   - 跳過這一項：Enter；手把同時按住 L3 + R3
+/// 離開場景時把武器、技能條還原，也不會寫進存檔（ActiveSlot 設成沒有選存檔欄）。
+/// 場景由選單 GeminiGrowUp > 建立新手教學場景 產生（TutorialSceneBuilder）。
+/// </summary>
+[DefaultExecutionOrder(-400)]   // 比各招式早讀按鍵：招式開始之前就記下「這一下按的是哪個技能」
+public sealed class TutorialDirector : MonoBehaviour
+{
+    public const string SceneName = "Tutorial";
+    public static TutorialDirector Instance { get; private set; }
+    public static bool Active => Instance != null;
+
+    [Tooltip("練習用的敵人")]
+    public EnemyAI enemy;
+    [Tooltip("互動練習用的石碑")]
+    public Transform stele;
+    public float steleRange = 3f;
+    [Tooltip("最後一戰要打中幾下")]
+    public int finalHits = 6;
+    [Tooltip("完成一項之後停多久才換下一項（秒）")]
+    public float completeDelay = 1f;
+    [Tooltip("目前的操作方式按不到的動作：說明顯示幾秒（秒）")]
+    public float unreachableSeconds = 4f;
+
+    sealed class Step
+    {
+        public string title, hint;
+        public Func<string> keys;
+        public GameAction[] needs = Array.Empty<GameAction>();
+        public Action begin, tick, end;
+        public Func<bool> done;
+    }
+
+    const float ImmortalHealth = 100000f;
+
+    readonly List<Step> steps = new List<Step>();
+    int index = -1;
+    bool completed, finished, unreachable;
+    float completedAt, begunAt, skipHeld, progress;
+
+    PlayerHealth player;
+    ThirdPersonController motor;
+    PlayerCombat combat;
+    PlayerItems items;
+    PlayerStamina stamina;
+    ThirdPersonCamera cam;
+    EnergyTetherSkill tether;
+    VoidRendSkillDemo skill;
+    EnemyHealth enemyHealth;
+    EnemyCombat enemyCombat;
+    Vector3 enemyHome;
+    GameManager.Level registration;
+
+    // 這一項裡發生的事（每一項開始時清掉）
+    int hits;
+    bool rolled, airDashed, blocked, shot, read, wasPlaying, castThis;
+    GameAction lastSkill = GameAction.Skill1;
+    Vector3 lastPos;
+    float lastYaw;
+
+    // 離開時還原
+    WeaponLoadout savedWeapon, savedMelee;
+    bool savedBow, gaugeTouched;
+    int savedArrows;
+
+    public int StepIndex => index;
+    public int StepCount => steps.Count;
+    public bool Finished => finished;
+    public string StepTitle => index >= 0 && index < steps.Count ? steps[index].title : "";
+
+    // ---------------- 開始 / 結束 ----------------
+
+    void Awake()
+    {
+        Instance = this;
+        SaveSystem.ActiveSlot = -1;   // 教學不寫進任何存檔
+        savedWeapon = PlayerLoadout.Current;
+        savedMelee = PlayerLoadout.LastMelee;
+        savedBow = PlayerLoadout.BowUnlocked;
+        savedArrows = PlayerLoadout.Arrows;
+    }
+
+    void Start()
+    {
+        player = PlayerHealth.Find();
+        if (player == null || enemy == null)
+        {
+            Debug.LogError("[Tutorial] 場景裡缺少玩家或敵人");
+            enabled = false;
+            return;
+        }
+        motor = player.GetComponent<ThirdPersonController>();
+        combat = player.GetComponent<PlayerCombat>();
+        items = player.GetComponent<PlayerItems>();
+        stamina = player.GetComponent<PlayerStamina>();
+        cam = FindAnyObjectByType<ThirdPersonCamera>();
+        tether = player.GetComponent<EnergyTetherSkill>();
+        skill = FindAnyObjectByType<VoidRendSkillDemo>();
+        enemyHealth = enemy.GetComponent<EnemyHealth>();
+        enemyCombat = enemy.GetComponent<EnemyCombat>();
+        enemyHome = enemy.transform.position;
+        player.SetPracticeProtection(this, true);
+
+        // 登記成可以暫停的場景（Esc / Start 才叫得出暫停選單）
+        var gm = GameManager.Instance;
+        if (gm != null && gm.FindLevel(gameObject.scene.name) == null)
+        {
+            registration = new GameManager.Level { sceneName = gameObject.scene.name, title = "新手教學", music = "" };
+            gm.storyLevels = gm.storyLevels.Concat(new[] { registration }).ToArray();
+        }
+
+        motor.OnRollStarted += OnRolled;
+        motor.OnAirDashStarted += OnAirDashed;
+        combat.OnBlockedHit += OnBlocked;
+        combat.OnBowShot += OnShot;
+        PlayerCombat.OnHitLanded += OnHit;
+
+        UseGreatsword();
+        EnemyPassive();
+        BuildSteps();
+        Begin(0);
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+        PlayerCombat.OnHitLanded -= OnHit;
+        if (motor != null) { motor.OnRollStarted -= OnRolled; motor.OnAirDashStarted -= OnAirDashed; }
+        if (combat != null) { combat.OnBlockedHit -= OnBlocked; combat.OnBowShot -= OnShot; }
+        if (player != null) player.SetPracticeProtection(this, false);
+        var gm = GameManager.Instance;
+        if (gm != null && registration != null) gm.storyLevels = gm.storyLevels.Where(l => l != registration).ToArray();
+        if (steps.Count == 0) return;   // 沒有真的開始過
+        PlayerLoadout.RestoreSaved(savedWeapon, savedMelee, savedBow, savedArrows);
+        if (gaugeTouched) SkillGauge.Consume(null);
+    }
+
+    void OnRolled() => rolled = true;
+    void OnAirDashed() => airDashed = true;
+    void OnBlocked(bool broke) { if (!broke) blocked = true; }
+    void OnShot() => shot = true;
+    void OnHit(IDamageable target, Vector3 point, float damage, bool heavy) { if (ReferenceEquals(target, enemyHealth)) hits++; }
+
+    // ---------------- 教學內容 ----------------
+
+    static bool Pad => PadInput.Connected && (InputBindings.Scheme == InputScheme.Gamepad || PadInput.UsingPadRecently);
+
+    /// <summary>鍵盤滑鼠的按鍵名稱。系統用注音鍵盤時，Input System 會回傳「ㄍ」這種名稱：改用鍵帽上的英數字</summary>
+    static string KeyboardName(GameAction a)
+    {
+        string name = InputBindings.DisplayName(a, false), path = InputBindings.KeyboardPath(a);
+        const string device = "<Keyboard>/";
+        if (string.IsNullOrEmpty(path) || !path.StartsWith(device)) return name;
+        string key = path.Substring(device.Length);
+        // 單一字元的鍵（字母、數字）一律用鍵帽上的；其他只有顯示成注音時才換
+        if (key.Length != 1 && !name.Any(c => c >= '\u3100' && c <= '\u312F')) return name;
+        return char.ToUpperInvariant(key[0]) + key.Substring(1);
+    }
+
+    /// <summary>畫面上的按鍵名稱；手把沒綁的動作改顯示鍵盤的鍵</summary>
+    static string K(GameAction a)
+    {
+        if (!Pad) return KeyboardName(a);
+        if (!string.IsNullOrEmpty(InputBindings.PadPath(a))) return InputBindings.DisplayName(a, true);
+        return InputBindings.KeyboardEnabled ? $"鍵盤 {KeyboardName(a)}（手把未綁定）" : "手把未綁定";
+    }
+
+    /// <summary>目前的操作方式按不按得到這個動作</summary>
+    static bool Reachable(GameAction a) =>
+        (InputBindings.KeyboardEnabled && !string.IsNullOrEmpty(InputBindings.KeyboardPath(a))) ||
+        (PadInput.Connected && !string.IsNullOrEmpty(InputBindings.PadPath(a)));
+
+    void Add(string title, Func<string> keys, string hint, Func<bool> done, Action begin = null, Action tick = null, Action end = null, params GameAction[] needs) =>
+        steps.Add(new Step { title = title, keys = keys, hint = hint, done = done, begin = begin, tick = tick, end = end, needs = needs });
+
+    void BuildSteps()
+    {
+        // ── 移動 ──
+        Add("移動", () => Pad ? "左搖桿" : "W A S D", "四處走走", () => progress >= 4f,
+            tick: () => { if (motor.DesiredMoveDirection.sqrMagnitude > .01f) progress += FlatStep(); });
+        Add("轉動鏡頭", () => Pad ? "右搖桿" : "移動滑鼠", "看看四周", () => progress >= 120f,
+            tick: () =>
+            {
+                float yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
+                progress += Mathf.Abs(Mathf.DeltaAngle(lastYaw, yaw));
+                lastYaw = yaw;
+            });
+        Add("衝刺", () => $"按住 {K(GameAction.Sprint)} ＋ 移動", "衝刺會消耗精力", () => progress >= 1f,
+            tick: () => { if (InputBindings.Held(GameAction.Sprint) && motor.DesiredMoveDirection.sqrMagnitude > .01f) progress += Time.deltaTime; },
+            needs: GameAction.Sprint);
+        Add("跳躍", () => K(GameAction.Jump), "面向較高的平台、按住前進，落下時會抓住邊緣爬上去", () => progress >= 1f,
+            tick: () => { if (InputBindings.Pressed(GameAction.Jump)) progress = .5f; if (progress >= .5f && !motor.IsGrounded) progress = 1f; },
+            needs: GameAction.Jump);
+        Add("翻滾", () => K(GameAction.Roll), "翻滾途中不會受傷", () => rolled, needs: GameAction.Roll);
+        Add("空中閃避", () => $"{K(GameAction.Jump)} → 空中按 {K(GameAction.Roll)}", "跳起來之後往想去的方向閃", () => airDashed,
+            needs: new[] { GameAction.Jump, GameAction.Roll });
+        Add("互動", () => K(GameAction.Interact), "走到發光的石碑旁閱讀它", () => read,
+            tick: () =>
+            {
+                if (stele == null) { read = true; return; }
+                float d = Flat(stele.position - player.transform.position).magnitude;
+                if (d > steleRange) return;
+                InteractPrompt.Offer(this, d, "閱讀石碑");
+                if (InteractPrompt.Pressed(this)) read = true;
+            }, needs: GameAction.Interact);
+
+        // ── 戰鬥 ──
+        Add("鎖定目標", () => K(GameAction.LockOn), "面向骷髏騎士鎖定它；再按一次解除", () => cam != null && cam.LockedTarget != null, needs: GameAction.LockOn);
+        Add("切換鎖定目標", () => K(GameAction.SwitchTarget), "鎖定中有多個敵人時用來換目標（這裡按一下就好）",
+            () => InputBindings.Pressed(GameAction.SwitchTarget), needs: GameAction.SwitchTarget);
+        Add("攻擊", () => K(GameAction.Attack), "連按可以接成連擊，打中敵人 4 下", () => hits >= 4, needs: GameAction.Attack);
+        Add("格擋 / 盾反", () => $"按住 {K(GameAction.Block)}", "面向敵人，擋下它的攻擊", () => blocked,
+            begin: EnemyAggressive, end: EnemyPassive, needs: GameAction.Block);
+        Add("滑剷繞背斬", () => $"{K(GameAction.Roll)} → {K(GameAction.Attack)} → {K(GameAction.Roll)}", "靠近敵人，快速依序按下",
+            () => Playing<ShieldSlideStrike>(s => s.Playing), needs: new[] { GameAction.Roll, GameAction.Attack });
+        Add("跳躍劈擊", () => $"按住 {K(GameAction.Sprint)}，{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，跳起來往下劈",
+            () => Playing<LeapCleaveStrike>(s => s.Playing), needs: new[] { GameAction.Sprint, GameAction.Jump, GameAction.Attack });
+        Add("幻影突進", () => $"{K(GameAction.Jump)} → {K(GameAction.Roll)} → {K(GameAction.Attack)}", "空中閃避途中攻擊",
+            () => combat.IsDashSlash, needs: new[] { GameAction.Jump, GameAction.Roll, GameAction.Attack });
+        Add("長槍：破陣突刺", () => $"按住 {K(GameAction.Sprint)} ＋ {K(GameAction.Attack)}", "已換成長槍，面向敵人突刺",
+            () => Playing<SpearArts>(s => s.Playing), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
+            needs: new[] { GameAction.Sprint, GameAction.Attack });
+        Add("長槍：飛身貫地", () => $"{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，跳起來往下刺",
+            () => Playing<SpearArts>(s => s.Playing && !motor.IsGrounded), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
+            end: UseGreatsword, needs: new[] { GameAction.Jump, GameAction.Attack });
+
+        // ── 弓 ──
+        Add("切換武器", () => K(GameAction.SwitchWeapon), "在刀和弓之間切換，換成弓", () => PlayerLoadout.Current == WeaponLoadout.BowKnife,
+            begin: () => PlayerLoadout.RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, true, -1), needs: GameAction.SwitchWeapon);
+        Add("拉弓射箭", () => $"按住 {K(GameAction.BowAim)} 瞄準，{(Pad ? K(GameAction.AimConfirm) : K(GameAction.Attack))} 射出", "蓄得越久越有力",
+            () => shot, begin: () => PlayerLoadout.RestoreSaved(WeaponLoadout.BowKnife, WeaponLoadout.Greatsword, true, -1),
+            end: UseGreatsword, needs: GameAction.BowAim);
+
+        // ── 牽引與技能 ──
+        Add("牽引", () => Pad ? $"{K(GameAction.Tether)} 瞄準 → {K(GameAction.Tether)} 拉自己 / {K(GameAction.BowAim)} 拉目標"
+                              : $"{K(GameAction.Tether)} 瞄準 → 左鍵鎖定 → 滾輪上拉自己、下拉目標",
+            "對著木樁或敵人試試", () => tether != null && tether.IsExecuting, tick: () => { if (stamina != null && tether != null && !tether.IsExecuting) stamina.Refill(); },
+            needs: GameAction.Tether);
+        AddSkill("技能 1　虛空連斬", GameAction.Skill1, () => Pad
+                ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取 → 按住 {InputBindings.PadName("leftShoulder")} 蓄力 → {InputBindings.PadName("rightShoulder")} 發射"
+                : "按住 1 蓄力 → 左鍵出招");
+        AddSkill("技能 2　貓躍雙斬", GameAction.Skill2, () => SkillKeys(GameAction.Skill2));
+        AddSkill("技能 3　月弧突進", GameAction.Skill3, () => SkillKeys(GameAction.Skill3));
+        AddSkill("技能 4　空中十字斬", GameAction.Skill4, () => SkillKeys(GameAction.Skill4));
+
+        // ── 道具 ──
+        Add("治癒藥水", () => K(GameAction.HealPotion), "受傷時喝，恢復生命", () => items.IsDrinking,
+            begin: () => { if (items.Count(PlayerItems.HealingPotion) <= 0) items.Add(PlayerItems.HealingPotion, 1); },
+            // 讓血量不滿，藥水才喝得下去
+            tick: () => { if (player.Health >= player.maxHealth) player.TakeDamage(player.maxHealth * .4f, Vector3.zero, true, "教學", false); },
+            needs: GameAction.HealPotion);
+        Add("精力藥水", () => K(GameAction.StaminaPotion), "精力不足時喝，精力全滿", () => items.IsDrinking,
+            begin: () => { if (items.Count(PlayerItems.StaminaPotion) <= 0) items.Add(PlayerItems.StaminaPotion, 1); },
+            tick: () => { if (stamina != null && stamina.Stamina01 > .6f) stamina.TrySpendRatio(.3f); },
+            needs: GameAction.StaminaPotion);
+        Add("撒石粉", () => K(GameAction.BatPowder), "讓蝙蝠暫時找不到你", () => BatPowder.Active,
+            begin: () => { if (BatPowder.Stock <= 0) BatPowder.AddStone(player); }, needs: GameAction.BatPowder);
+
+        // ── 介面 ──
+        Add("小地圖", () => K(GameAction.Map), "在有小地圖的關卡開關（這裡按一下就好）", () => InputBindings.Pressed(GameAction.Map), needs: GameAction.Map);
+        Add("漁村地圖", () => K(GameAction.VillageMap), "在漁村拿到地圖後可以打開（這裡按一下就好）",
+            () => InputBindings.Pressed(GameAction.VillageMap), needs: GameAction.VillageMap);
+        Add("操作說明", () => Pad ? InputBindings.PadName("select") : "F1", "隨時查看按鍵",
+            () => (Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame) || (PadInput.Pad != null && PadInput.Pad.selectButton.wasPressedThisFrame));
+        Add("暫停 / 設定", () => Pad ? InputBindings.PadName("start") : "Esc", "可以調整靈敏度與自訂按鍵，再按一次返回",
+            () => GameManager.Instance != null && GameManager.Instance.IsPaused);
+
+        // ── 實戰 ──
+        Add("實戰：打倒骷髏騎士", () => "用學到的招式", "這次它會還手，也打得倒", () => enemyHealth.IsDead,
+            begin: () =>
+            {
+                UseGreatsword();
+                enemy.ResetEnemy();
+                enemyHealth.hitsToKill = finalHits;
+                enemyHealth.HealFull();
+                EnemyAggressive();
+            });
+    }
+
+    void AddSkill(string title, GameAction action, Func<string> keys) =>
+        Add(title, keys, "技能條滿了才能放（打中敵人會累積；這裡自動補滿）", () => SkillDone(action),
+            tick: () =>
+            {
+                if (!SkillGauge.Ready && skill != null && !skill.IsPlaying) { SkillGauge.Fill(); gaugeTouched = true; }
+            },
+            needs: action == GameAction.Skill1 ? Array.Empty<GameAction>() : new[] { action });
+
+    static string SkillKeys(GameAction a) => Pad ? $"{K(a)} → 右搖桿瞄準 → {K(GameAction.AimConfirm)}" : $"{K(a)} → 滑鼠選敵人 → 左鍵";
+
+    /// <summary>這一項的技能放出來、而且整段演完了（演完才換下一項，提示不會蓋在演出上）</summary>
+    bool SkillDone(GameAction action)
+    {
+        if (skill == null) return true;
+        if (skill.IsPlaying && !wasPlaying && lastSkill == action) castThis = true;
+        wasPlaying = skill.IsPlaying;
+        return castThis && !skill.IsPlaying;
+    }
+
+    void TrackSkillKey()
+    {
+        if (InputBindings.Pressed(GameAction.Skill2)) lastSkill = GameAction.Skill2;
+        else if (InputBindings.Pressed(GameAction.Skill3)) lastSkill = GameAction.Skill3;
+        else if (InputBindings.Pressed(GameAction.Skill4)) lastSkill = GameAction.Skill4;
+        else if ((Keyboard.current != null && Keyboard.current.digit1Key.wasPressedThisFrame) || InputBindings.PadShouldersChorded ||
+                 InputBindings.PadPressed(GameAction.Skill1)) lastSkill = GameAction.Skill1;
+    }
+
+    bool Playing<T>(Func<T, bool> check) where T : Component
+    {
+        var c = player.GetComponent<T>();
+        return c == null || check(c);   // 這個招式不存在：不要卡住
+    }
+
+    static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+    float FlatStep()
+    {
+        Vector3 p = player.transform.position;
+        float d = Flat(p - lastPos).magnitude;
+        lastPos = p;
+        return Mathf.Min(d, .5f);
+    }
+
+    static void UseGreatsword() => PlayerLoadout.RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, PlayerLoadout.BowUnlocked, -1);
+
+    // ---------------- 敵人 ----------------
+
+    /// <summary>站著讓玩家練習：不移動、不還手、打不死</summary>
+    void EnemyPassive()
+    {
+        enemyCombat.CancelAttack();
+        enemy.enabled = false;
+        var m = enemy.GetComponent<ThirdPersonController>();
+        if (m.isActiveAndEnabled) m.SetAIInput(Vector3.zero);
+        enemyHealth.hitsToKill = 0;
+        enemyHealth.weakPointHitsToKill = 0;
+        enemyHealth.maxHealth = ImmortalHealth;
+        enemyHealth.ForceShowBar = false;
+        enemyHealth.HealFull();
+    }
+
+    void EnemyAggressive() => enemy.enabled = true;
+
+    /// <summary>被牽引、技能帶太遠就放回原位</summary>
+    void BringEnemyBack(float limit)
+    {
+        if (enemyHealth.IsDead || (skill != null && skill.IsPlaying) || (tether != null && tether.IsExecuting)) return;
+        if (Flat(enemy.transform.position - enemyHome).magnitude > limit || enemy.transform.position.y < -2f) enemy.ResetEnemy();
+    }
+
+    // ---------------- 流程 ----------------
+
+    void Begin(int i)
+    {
+        index = i;
+        completed = false;
+        progress = 0f;
+        hits = 0;
+        rolled = airDashed = blocked = shot = read = castThis = false;
+        wasPlaying = skill != null && skill.IsPlaying;
+        lastPos = player.transform.position;
+        lastYaw = cam != null ? cam.transform.eulerAngles.y : 0f;
+        if (index >= steps.Count) { finished = true; return; }
+        var s = steps[index];
+        // 目前的操作方式按不到（例如「只用手把」但手把沒綁）：只顯示說明，看幾秒就換下一項
+        unreachable = s.needs.Any(a => !Reachable(a));
+        begunAt = Time.unscaledTime;
+        if (!player.IsDead && player.Health < player.maxHealth) player.Heal(player.maxHealth);
+        BringEnemyBack(6f);
+        if (!unreachable) s.begin?.Invoke();
+    }
+
+    /// <summary>完成（或跳過）目前這一項</summary>
+    public void Complete()
+    {
+        if (completed || finished || index < 0 || index >= steps.Count) return;
+        completed = true;
+        completedAt = Time.unscaledTime;
+        if (!unreachable) steps[index].end?.Invoke();
+        GameAudio.Play("SFX/RPG/bookPlace1", player.transform.position, .8f, 1.4f, 0f, 0f);
+    }
+
+    /// <summary>直接跳到某一項（測試用）</summary>
+    public void JumpTo(int i)
+    {
+        if (!completed && !finished && index >= 0 && index < steps.Count && !unreachable) steps[index].end?.Invoke();
+        finished = false;
+        Begin(Mathf.Clamp(i, 0, steps.Count));
+    }
+
+    void Update()
+    {
+        if (player == null || enemy == null || finished) return;
+        if (completed)
+        {
+            // 選單開著時先不換（暫停那一項：關掉選單才繼續）
+            if (Time.unscaledTime - completedAt >= completeDelay && !GameUI.OverlayOpen) Begin(index + 1);
+            return;
+        }
+        var s = steps[index];
+        bool overlay = GameUI.OverlayOpen;
+        if (!overlay && !player.IsDead)
+        {
+            TrackSkillKey();
+            BringEnemyBack(18f);
+            if (!unreachable) s.tick?.Invoke();
+            if (SkipPressed()) { Complete(); return; }
+        }
+        if (unreachable ? Time.unscaledTime - begunAt >= unreachableSeconds : s.done()) Complete();
+    }
+
+    bool SkipPressed()
+    {
+        if (skill != null && skill.IsPlaying) return false;
+        if (Keyboard.current != null && Keyboard.current.enterKey.wasPressedThisFrame) return true;
+        var pad = PadInput.Pad;
+        bool held = pad != null && pad.leftStickButton.isPressed && pad.rightStickButton.isPressed;
+        skipHeld = held ? skipHeld + Time.unscaledDeltaTime : 0f;
+        if (skipHeld < .8f) return false;
+        skipHeld = 0f;
+        return true;
+    }
+
+    // ---------------- 畫面 ----------------
+
+    void OnGUI()
+    {
+        if (index < 0 || GameUI.OverlayOpen || (skill != null && skill.IsPlaying)) return;
+        GUI.depth = -900;
+        const float hud = 262f;   // 左上角血條、招式圖示佔的寬度
+        float w = Mathf.Min(620f, Screen.width - hud - 20f), x = Mathf.Max(hud, (Screen.width - w) * .5f);
+        float y = SkillAimCancellation.IsAiming ? 102f : 14f;   // 瞄準時讓開技能的提示（y 24~96）
+        var panel = new Rect(x, y, w, 118f);
+        if (finished)
+        {
+            GameUI.Panel(panel, GameUI.Good);
+            GUI.Label(new Rect(x, y + 14f, w, 36f), "教學完成", Text(26, GameUI.Good, true));
+            GUI.Label(new Rect(x, y + 56f, w, 26f), $"按 {(Pad ? InputBindings.PadName("start") : "Esc")} 打開選單，可以回主選單", Text(18, GameUI.TextColor, false));
+            return;
+        }
+        var s = steps[index];
+        GameUI.Panel(panel, completed ? GameUI.Good : GameUI.Accent);
+        GUI.Label(new Rect(x + 16f, y + 8f, w - 32f, 22f), $"{index + 1} / {steps.Count}", Left(Text(14, GameUI.MutedColor, false)));
+        GUI.Label(new Rect(x, y + 8f, w, 22f), s.title, Text(18, completed ? GameUI.Good : GameUI.Accent, true));
+        GUI.Label(new Rect(x + 10f, y + 32f, w - 20f, 36f), completed && !unreachable ? "完成！" : s.keys(), Text(22, completed ? GameUI.Good : Color.white, true));
+        GUI.Label(new Rect(x + 10f, y + 68f, w - 20f, 22f), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Text(15, GameUI.TextColor, false));
+        GUI.Label(new Rect(x + 10f, y + 92f, w - 20f, 20f), Pad ? $"按住 {InputBindings.PadName("leftStickPress")}＋{InputBindings.PadName("rightStickPress")} 跳過" : "Enter 跳過",
+                  Text(12, GameUI.MutedColor, false));
+    }
+
+    static GUIStyle style, left;
+    static GUIStyle Left(GUIStyle s)
+    {
+        left ??= new GUIStyle(s) { alignment = TextAnchor.MiddleLeft };
+        return left;
+    }
+
+    static GUIStyle Text(int size, Color color, bool bold)
+    {
+        style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow };
+        style.fontSize = size;
+        style.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        style.normal.textColor = color;
+        return style;
+    }
+}

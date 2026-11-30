@@ -316,7 +316,7 @@ public sealed class PhantomStrike : MonoBehaviour
             var c = overlap[i];
             if (c == null || c.transform.IsChildOf(transform) || c.GetComponentInParent<PhantomDecoy>() != null) continue;
             var dmg = c.GetComponentInParent<IDamageable>();
-            if (dmg == null || dmg.IsDead || dmg is Knockable) continue;
+            if (dmg == null || dmg.IsDead || BossHealth.IsUntouchable(dmg) || dmg is Knockable) continue;
             if (!CalligraphyWorldIsolation.Allows(c.transform)) continue;
             Transform t = ((Component)dmg).transform;
             Vector3 to = Flat(t.position - from);
@@ -332,7 +332,7 @@ public sealed class PhantomStrike : MonoBehaviour
     static bool IsAlive(Transform t)
     {
         var d = t.GetComponentInParent<IDamageable>();
-        return d != null && !d.IsDead;
+        return d != null && !d.IsDead && !BossHealth.IsUntouchable(d);
     }
 
     static Vector3 TargetCenter(Transform t)

@@ -285,7 +285,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         if (!p.hitSomething || p.collider == null) return null;
         if (p.collider.GetComponentInParent<PlayerHealth>() != null) return null;
         var d = p.collider.GetComponentInParent<IDamageable>();
-        if (d == null || d.IsDead || !(d is Component c)) return null;
+        if (d == null || d.IsDead || BossHealth.IsUntouchable(d) || !(d is Component c)) return null;
         return c.transform;
     }
 

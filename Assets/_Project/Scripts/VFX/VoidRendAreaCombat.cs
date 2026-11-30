@@ -45,7 +45,7 @@ public sealed partial class VoidRendSkillDemo
         if (!collider || (caster && collider.transform.IsChildOf(caster))) return null;
         if (collider.GetComponentInParent<PlayerHealth>()) return null;
         var damageable = collider.GetComponentInParent<IDamageable>();
-        if (damageable != null && damageable.IsDead) return null;
+        if (damageable != null && (damageable.IsDead || BossHealth.IsUntouchable(damageable))) return null;
         if (damageable is Component owner) return owner.transform;
         var marker = collider.GetComponentInParent<VoidRendTargetable>();
         return marker ? marker.transform : null;
