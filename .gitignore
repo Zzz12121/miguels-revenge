@@ -52,3 +52,11 @@ crashlytics-build.properties
 # Python 快取（Art/ 底下的貼圖產生腳本）
 __pycache__/
 *.pyc
+
+# Asset Store 的付費素材：repo 是公開的，不放進 git，要用的人自己匯入（程式沒有匯入也能編譯，只是沒有效果）
+#   Dynamic Bone（頭髮、尾巴晃動，PlayerDynamicBones）：匯入到 Assets/DynamicBone
+#   Electricity Effects FX Electric（長槍招式的閃電，ElectricFx）：ElectricityFX9 / 10 / 14 / 26 四張序列圖放在 Assets/_Project/Resources/VFX/Electric
+/Assets/DynamicBone/
+/Assets/DynamicBone.meta
+/Assets/_Project/Resources/VFX/
+/Assets/_Project/Resources/VFX.meta

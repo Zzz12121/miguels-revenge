@@ -258,7 +258,8 @@ public class PlayerLoadout : MonoBehaviour
         if (GetComponent<WeaponForgeGlow>() == null) gameObject.AddComponent<WeaponForgeGlow>(); // 升級過的武器發橘光
         if (GetComponent<BladeRebound>() == null) gameObject.AddComponent<BladeRebound>();       // 砍到石頭、木頭、牆壁：刀被彈回來
         if (GetComponent<AttackFlow>() == null) gameObject.AddComponent<AttackFlow>();           // 攻擊輸入緩衝：招式一個接一個
-        if (GetComponent<FinisherForm>() == null) gameObject.AddComponent<FinisherForm>();       // 第三刀：兩腳內收、大刀拉到背後再劈
+        if (GetComponent<FinisherForm>() == null) gameObject.AddComponent<FinisherForm>();
+        if (GetComponent<PlayerDynamicBones>() == null) gameObject.AddComponent<PlayerDynamicBones>(); // 頭髮、尾巴用 Dynamic Bone 晃動       // 第三刀：兩腳內收、大刀拉到背後再劈
         // 翻滾距離（蓋掉 ThirdPersonController 的 rollDistance；翻滾時間、無敵時間不變）
         var move = GetComponent<ThirdPersonController>();
         if (move != null && !move.aiControlled) move.rollDistance = rollDistance;
