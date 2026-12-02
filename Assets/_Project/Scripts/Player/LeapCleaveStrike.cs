@@ -62,6 +62,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     Animator animator;
     LeapCleavePose pose;
     float nextUse, groundOffset;
+    ParticleSystem handTrail;   // 下劈時右手拖的光：招式結束就停掉（掛在手上不會自己消失）
 
     // 判定：按住衝刺時按了跳躍的時間
     float jumpAt = float.NegativeInfinity;
@@ -259,7 +260,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             if (slowed) { Time.timeScale = savedTimeScale; slowed = false; }
 
             // ── 4. 下劈：全力往下砍，砸到敵人面前 ──
-            if (rightHand != null) CombatVFX.Trail(rightHand, new Color(.85f, .95f, 1f), .3f);
+            if (rightHand != null) handTrail = CombatVFX.Trail(rightHand, new Color(.85f, .95f, 1f), .3f);
             GameAudio.Play("SFX/Gen/swing_whoosh_2", transform.position, 1f, .75f, .05f, 1f, 25f);
             Vector3 strikeFrom = transform.position;
             Vector3 landing = target.position - dir * (enemyRadius + .55f);
@@ -276,6 +277,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             }
             transform.position = landing;
             if (!hit) Cleave(target, damageable);
+            CombatVFX.EndTrail(handTrail); handTrail = null;
 
             // ── 5. 落地震波 ──
             Vector3 groundPoint = landing - Vector3.up * groundOffset;
@@ -331,6 +333,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
 
     void Cleanup()
     {
+        CombatVFX.EndTrail(handTrail); handTrail = null;
         if (!Playing) return;
         Playing = false;
         nextUse = Time.unscaledTime + cooldown;   // 冷卻從招式結束才開始算

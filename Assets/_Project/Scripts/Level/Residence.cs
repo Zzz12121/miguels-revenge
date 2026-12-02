@@ -47,7 +47,7 @@ public class Residence : MonoBehaviour
         bool now = !player.IsDead && Contains(player.transform.position);
         if (now && !inside)
         {
-            VictoryBanner.ShowSmall("暫居地", "村長借你住的老房子", new Color(1f, 0.85f, 0.6f));
+            ItemToast.Show("暫居地", 0, "村長借你住的老房子");   // 跟拿到物品、選單同一個風格
             GameAudio.Play("SFX/RPG/doorOpen_1", transform.position, 0.35f, 1.2f, 0.05f, 0.5f, 20f);
         }
         inside = now;
@@ -82,7 +82,8 @@ public class Residence : MonoBehaviour
         }
         yield return new WaitForSecondsRealtime(0.8f);
         fadeTarget = 0f;
-        VictoryBanner.ShowSmall("休息了一會兒", "體力全滿。倒下的話會在這裡醒來", new Color(0.6f, 1f, 0.7f));
+        // 跟拿到物品、選單同一個風格（破布 + 墨字，ItemToast）
+        ItemToast.Show("休息了一會兒", 0, "體力全滿　倒下的話會在這裡醒來");
         if (controller != null)
         {
             controller.UnlockActions();

@@ -99,10 +99,13 @@ public static class CombatVFX
         ps.Play();
     }
 
-    /// <summary>投射物後面拖的尾巴：掛在 target 底下，跟著它一起被刪掉</summary>
-    public static void Trail(Transform target, Color color, float size = 0.18f)
+    /// <summary>
+    /// 投射物後面拖的尾巴：掛在 target 底下，跟著它一起被刪掉。
+    /// 掛在不會被刪掉的東西上（玩家的手、武器）時，招式結束要呼叫 EndTrail，不然會一直跟著玩家冒粒子
+    /// </summary>
+    public static ParticleSystem Trail(Transform target, Color color, float size = 0.18f)
     {
-        if (target == null) return;
+        if (target == null) return null;
         var go = new GameObject("VFX_Trail");
         go.transform.SetParent(target, false);
         var ps = go.AddComponent<ParticleSystem>();
@@ -125,6 +128,15 @@ public static class CombatVFX
         FadeAndShrink(ps);
         go.GetComponent<ParticleSystemRenderer>().sharedMaterial = Additive;
         ps.Play();
+        return ps;
+    }
+
+    /// <summary>停掉 Trail 拖的尾巴：不再冒新的，已經冒出來的淡掉之後整個刪掉</summary>
+    public static void EndTrail(ParticleSystem trail)
+    {
+        if (trail == null) return;
+        trail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        Object.Destroy(trail.gameObject, 0.6f);
     }
 
     /// <summary>撿到補血道具：綠色光點從玩家身上往上飄</summary>
