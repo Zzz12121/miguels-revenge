@@ -81,6 +81,7 @@ public sealed class SpearArts : MonoBehaviour
     Transform model;
     Vector3 modelPos;
     float nextCharge, nextPlunge, groundOffset;
+    ParticleSystem tipTrail;   // 衝刺 / 往下插時槍尖拖的光：招式結束就停掉（掛在槍上不會自己消失）
     float jumpAt = float.NegativeInfinity;
     bool bodyWasEnabled, driverWasEnabled, playingCharge, leapDisabledByUs, slideDisabledByUs;
 
@@ -225,6 +226,7 @@ public sealed class SpearArts : MonoBehaviour
 
     void Cleanup()
     {
+        CombatVFX.EndTrail(tipTrail); tipTrail = null;
         if (!Playing) return;
         Playing = false;
         float now = Time.unscaledTime;
@@ -282,7 +284,7 @@ public sealed class SpearArts : MonoBehaviour
             float flat = Vector3.ProjectOnPlane(target.position - start, Vector3.up).magnitude;
             Vector3 end = start + dir * Mathf.Clamp(flat + overshoot, 4f, maxDash);
             var pierced = new HashSet<IDamageable>();
-            if (Tip != null) CombatVFX.Trail(Tip, new Color(.95f, .9f, .75f), .14f);
+            if (Tip != null) tipTrail = CombatVFX.Trail(Tip, new Color(.95f, .9f, .75f), .14f);
             float nextFx = 0f;
             Vector3 prev = transform.position;
             for (float t = 0f; t < dashSeconds; t += Time.deltaTime)
@@ -304,6 +306,7 @@ public sealed class SpearArts : MonoBehaviour
                 yield return null;
             }
             Pierce(prev, transform.position, dir, pierced);
+            CombatVFX.EndTrail(tipTrail); tipTrail = null;
 
             // ── 3. 煞住：往前滑一小段，槍慢慢收回來 ──
             Vector3 skidFrom = transform.position;
@@ -402,7 +405,7 @@ public sealed class SpearArts : MonoBehaviour
             }
 
             // ── 3. 往下插：整個人砸下去，槍插進敵人 ──
-            if (tip != null) CombatVFX.Trail(tip, new Color(1f, .92f, .75f), .2f);
+            if (tip != null) tipTrail = CombatVFX.Trail(tip, new Color(1f, .92f, .75f), .2f);
             GameAudio.Play("SFX/Gen/swing_whoosh_2", transform.position, 1f, .8f, .05f, 1f, 25f);
             Vector3 strikeFrom = transform.position;
             Vector3 landing = target.position - dir * (enemyRadius * .5f + .45f);
@@ -419,6 +422,7 @@ public sealed class SpearArts : MonoBehaviour
             }
             transform.position = landing;
             if (!hit) Impale(target, damageable);
+            CombatVFX.EndTrail(tipTrail); tipTrail = null;
 
             // ── 4. 落地震波 ──
             Vector3 groundPoint = landing - Vector3.up * groundOffset;

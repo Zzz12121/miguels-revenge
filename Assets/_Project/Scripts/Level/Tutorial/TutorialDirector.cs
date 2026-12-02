@@ -441,11 +441,12 @@ public sealed class TutorialDirector : MonoBehaviour
         float w = Mathf.Min(620f, Screen.width - hud - 20f), x = Mathf.Max(hud, (Screen.width - w) * .5f);
         float y = SkillAimCancellation.IsAiming ? 102f : 14f;   // 瞄準時讓開技能的提示（y 24~96）
         var panel = new Rect(x, y, w, 118f);
+        if (MenuSkin.Available) { DrawCloth(new Rect(x, y, w, 140f)); return; }   // 布的毛邊佔掉上下各十幾 px，布做高一點
         if (finished)
         {
             GameUI.Panel(panel, GameUI.Good);
             GUI.Label(new Rect(x, y + 14f, w, 36f), "教學完成", Text(26, GameUI.Good, true));
-            GUI.Label(new Rect(x, y + 56f, w, 26f), $"按 {(Pad ? InputBindings.PadName("start") : "Esc")} 打開選單，可以回主選單", Text(18, GameUI.TextColor, false));
+            GUI.Label(new Rect(x, y + 56f, w, 26f), FinishedHint, Text(18, GameUI.TextColor, false));
             return;
         }
         var s = steps[index];
@@ -454,8 +455,76 @@ public sealed class TutorialDirector : MonoBehaviour
         GUI.Label(new Rect(x, y + 8f, w, 22f), s.title, Text(18, completed ? GameUI.Good : GameUI.Accent, true));
         GUI.Label(new Rect(x + 10f, y + 32f, w - 20f, 36f), completed && !unreachable ? "完成！" : s.keys(), Text(22, completed ? GameUI.Good : Color.white, true));
         GUI.Label(new Rect(x + 10f, y + 68f, w - 20f, 22f), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Text(15, GameUI.TextColor, false));
-        GUI.Label(new Rect(x + 10f, y + 92f, w - 20f, 20f), Pad ? $"按住 {InputBindings.PadName("leftStickPress")}＋{InputBindings.PadName("rightStickPress")} 跳過" : "Enter 跳過",
-                  Text(12, GameUI.MutedColor, false));
+        GUI.Label(new Rect(x + 10f, y + 92f, w - 20f, 20f), SkipHint, Text(12, GameUI.MutedColor, false));
+    }
+
+    string FinishedHint => $"按 {(Pad ? InputBindings.PadName("start") : "Esc")} 打開選單，可以回主選單";
+    string SkipHint => Pad ? $"按住 {InputBindings.PadName("leftStickPress")}＋{InputBindings.PadName("rightStickPress")} 跳過" : "Enter 跳過";
+
+    /// <summary>
+    /// 跟選單、拿到物品的提示同一個風格（MenuSkin）：一塊破布（九宮格，毛邊不拉長）、墨色的標楷體、
+    /// 標題底下刷一筆朱紅；這一步完成時布染成朱紅（跟選單裡選到的布一樣）
+    /// </summary>
+    void DrawCloth(Rect panel)
+    {
+        var cloth = MenuSkin.Cloth;
+        clothStyle ??= new GUIStyle { border = new RectOffset(56, 56, 40, 40) };
+        clothStyle.normal.background = cloth.texture;
+        bool done = finished || completed;
+        Color ink = MenuSkin.Ink, faint = new Color(ink.r, ink.g, ink.b, .62f);
+        // 淡淡的影子，再疊上布
+        GUI.color = new Color(0f, 0f, 0f, .28f);
+        GUI.Box(new Rect(panel.x + 4f, panel.y + 5f, panel.width, panel.height), GUIContent.none, clothStyle);
+        GUI.color = done ? MenuSkin.ClothChosen : MenuSkin.ClothNormal;
+        GUI.Box(panel, GUIContent.none, clothStyle);
+        GUI.color = Color.white;
+
+        float x = panel.x, y = panel.y, w = panel.width;
+        if (finished)
+        {
+            Stroke(new Rect(x + w * .5f - 110f, y + 52f, 220f, 18f));
+            GUI.Label(new Rect(x, y + 26f, w, 36f), "教學完成", Ink(28, ink, true));
+            GUI.Label(new Rect(x, y + 76f, w, 26f), FinishedHint, Ink(18, ink, false));
+            return;
+        }
+        var s = steps[index];
+        GUI.Label(new Rect(x + 40f, y + 22f, w - 80f, 22f), $"{index + 1} / {steps.Count}", InkLeft(15, faint));
+        Stroke(new Rect(x + w * .5f - 70f, y + 30f, 140f, 12f));
+        GUI.Label(new Rect(x, y + 20f, w, 24f), s.title, Ink(20, done ? ink : MenuSkin.Cinnabar, true));
+        GUI.Label(new Rect(x + 10f, y + 45f, w - 20f, 36f), completed && !unreachable ? "完成！" : s.keys(), Ink(24, ink, true));
+        GUI.Label(new Rect(x + 10f, y + 79f, w - 20f, 22f), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Ink(16, ink, false));
+        GUI.Label(new Rect(x + 40f, y + 99f, w - 80f, 20f), SkipHint, Ink(13, faint, false));
+    }
+
+    /// <summary>標題底下那一筆朱紅（主畫面選到選項時後面那一筆）</summary>
+    static void Stroke(Rect r)
+    {
+        var brush = MenuSkin.BrushStroke;
+        if (brush == null) return;
+        GUI.color = new Color(MenuSkin.Cinnabar.r, MenuSkin.Cinnabar.g, MenuSkin.Cinnabar.b, .35f);
+        GUI.DrawTexture(r, brush, ScaleMode.StretchToFill);
+        GUI.color = Color.white;
+    }
+
+    [System.NonSerialized] GUIStyle clothStyle, inkStyle, inkLeft;
+
+    GUIStyle Ink(int size, Color color, bool bold)
+    {
+        inkStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow };
+        if (MenuSkin.Font != null) inkStyle.font = MenuSkin.Font;
+        inkStyle.fontSize = size;
+        inkStyle.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        inkStyle.normal.textColor = color;
+        return inkStyle;
+    }
+
+    GUIStyle InkLeft(int size, Color color)
+    {
+        inkLeft ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+        if (MenuSkin.Font != null) inkLeft.font = MenuSkin.Font;
+        inkLeft.fontSize = size;
+        inkLeft.normal.textColor = color;
+        return inkLeft;
     }
 
     static GUIStyle style, left;
