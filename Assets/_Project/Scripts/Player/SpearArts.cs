@@ -246,6 +246,13 @@ public sealed class SpearArts : MonoBehaviour
     static void Art(float weight, float pull, float extend, float raise, Vector3 dir) =>
         PlayerLoadout.ArtPose = new PlayerLoadout.SpearArtPose { weight = weight, pull = pull, extend = extend, raise = raise, dir = dir };
 
+    /// <summary>衝刺時槍上的電：一道電流順著槍桿（從槍尖往後 0.8 m），偶爾槍尖冒一道分岔的閃電</summary>
+    static void SpearLightning(Transform tip, Vector3 dir)
+    {
+        ElectricFx.Play(ElectricFx.Streak, tip.position - dir * .8f, 2.2f, Color.white, 40f, tip, dir);
+        if (Random.value < .45f) ElectricFx.Play(ElectricFx.Branch, tip.position, 1.1f, Color.white, 40f, tip, dir);
+    }
+
     Transform Tip => weapon != null && weapon.BladeTip != null ? weapon.BladeTip
         : animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : transform;
 
@@ -285,7 +292,8 @@ public sealed class SpearArts : MonoBehaviour
             Vector3 end = start + dir * Mathf.Clamp(flat + overshoot, 4f, maxDash);
             var pierced = new HashSet<IDamageable>();
             if (Tip != null) tipTrail = CombatVFX.Trail(Tip, new Color(.95f, .9f, .75f), .14f);
-            float nextFx = 0f;
+            if (Tip != null) ElectricFx.Play(ElectricFx.Burst, Tip.position, 1.3f, Color.white, 36f);
+            float nextFx = 0f, nextSpark = 0f;
             Vector3 prev = transform.position;
             for (float t = 0f; t < dashSeconds; t += Time.deltaTime)
             {
@@ -296,6 +304,7 @@ public sealed class SpearArts : MonoBehaviour
                 if (model != null) model.localPosition = modelPos + Vector3.down * (.14f * (1f - u));
                 Pierce(prev, transform.position, dir, pierced);
                 prev = transform.position;
+                if (t >= nextSpark && Tip != null) { nextSpark = t + .07f; SpearLightning(Tip, dir); }
                 if (t >= nextFx)
                 {
                     nextFx = t + .04f;
@@ -400,6 +409,7 @@ public sealed class SpearArts : MonoBehaviour
                 Art(1f, Mathf.Lerp(.5f, 1f, u), 0f, 1f, down);
                 if (pose != null) pose.arch = Mathf.Lerp(.5f, .8f, u);
                 if (tip != null) CombatVFX.Puff(tip.position, Random.onUnitSphere, new Color(1f, .85f, .55f, .7f), true);
+                if (tip != null && Time.frameCount % 5 == 0) ElectricFx.Play(ElectricFx.Branch, tip.position, 1.1f, Color.white, 40f, tip, Vector3.down);
                 PadRumble.Pulse(.2f + .4f * u, .1f + .3f * u, .06f);
                 yield return null;
             }
@@ -427,6 +437,14 @@ public sealed class SpearArts : MonoBehaviour
             // ── 4. 落地震波 ──
             Vector3 groundPoint = landing - Vector3.up * groundOffset;
             ShockwaveFx.Spawn(groundPoint + Vector3.up * .1f, shockRadius, .32f, .32f);
+            // 落雷：一道直的閃電打在槍插下去的地方，地上炸開一團電
+            ElectricFx.Play(ElectricFx.Bolt, groundPoint + Vector3.up * 1.7f, 3.6f, Color.white, 30f);
+            ElectricFx.Play(ElectricFx.Burst, groundPoint + Vector3.up * .4f, shockRadius * 1.1f, Color.white, 30f);
+            for (int i = 0; i < 3; i++)
+            {
+                var o = Quaternion.Euler(0f, i * 120f + Random.Range(-20f, 20f), 0f) * Vector3.forward;
+                ElectricFx.Play(ElectricFx.Branch, groundPoint + o * shockRadius * .45f + Vector3.up * .25f, 1.4f, Color.white, 34f, null, o);
+            }
             CombatVFX.Ring(groundPoint + Vector3.up * .05f, new Color(1f, .9f, .7f), shockRadius);
             for (int i = 0; i < 8; i++)
             {
