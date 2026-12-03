@@ -86,13 +86,13 @@ public class Checkpoint : MonoBehaviour
         if (inside && !playerInside) // 剛走進範圍
         {
             if (healOnTouch) playerHealth.HealFull();
-            Activate(activated ? "HP RESTORED" : "CHECKPOINT REACHED");
+            Activate(activated ? "生命已回復" : "抵達檢查點");
         }
         playerInside = inside;
     }
 
     /// <summary>把玩家的重生點設在這裡（第一次會亮起來並顯示訊息）</summary>
-    public void Activate() => Activate(activated ? null : "CHECKPOINT REACHED");
+    public void Activate() => Activate(activated ? null : "抵達檢查點");
 
     void Activate(string text)
     {

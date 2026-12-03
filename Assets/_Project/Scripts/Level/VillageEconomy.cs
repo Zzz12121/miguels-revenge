@@ -342,16 +342,26 @@ public sealed class TeaHouseShop : IDialogueShop
     public string Back() => null;
 }
 
-/// <summary>行商：外地來的造型（帽子、鞋子、鉤索），先選一類再選商品；買過的可以隨時換回來</summary>
+/// <summary>
+/// 行商：外地來的造型（帽子、鞋子、鉤索），先選一類再選商品；買過的可以隨時換回來。
+/// 身上有雙尾虎的虎皮、虎牙時多一類「賣虎皮、虎牙」：照收購價換錢（不拿去鐵匠鋪升級武器的話可以賣掉）
+/// </summary>
 public sealed class CosmeticShop : IDialogueShop
 {
-    int page = -1; // -1 = 選類別，0 ~ 2 = Wardrobe.Slot
+    int page = -1; // -1 = 選類別，0 ~ 2 = Wardrobe.Slot，3 = 賣虎皮、虎牙
     static readonly Wardrobe.Slot[] Slots = { Wardrobe.Slot.Hat, Wardrobe.Slot.Scarf, Wardrobe.Slot.Hook };
+    /// <summary>收購價（文）：虎皮一張、虎牙一顆</summary>
+    public const int PeltPrice = 80, FangPrice = 25;
+    const int SellPage = 3;
+
+    static int Pelts => VillageWallet.Get(TigerLoot.PeltKey);
+    static int Fangs => VillageWallet.Get(TigerLoot.FangKey);
+    static bool HasLoot => Pelts > 0 || Fangs > 0;
 
     public string HintLabel => "看看貨";
     public int Wallet => VillageWallet.Coins;
     public string LeaveLabel => page < 0 ? "離開" : "返回";
-    public int Count => page < 0 ? Slots.Length : Wardrobe.InSlot(Slots[page]).Count + 1;
+    public int Count => page < 0 ? Slots.Length + (HasLoot ? 1 : 0) : page == SellPage ? 3 : Wardrobe.InSlot(Slots[page]).Count + 1;
 
     public string Open()
     {
@@ -361,6 +371,17 @@ public sealed class CosmeticShop : IDialogueShop
 
     public ShopEntry Entry(int index)
     {
+        if (page < 0 && index >= Slots.Length)
+            return new ShopEntry("賣虎皮、虎牙", $"虎皮 {Pelts} 張　虎牙 {Fangs} 顆", true);
+        if (page == SellPage)
+        {
+            switch (index)
+            {
+                case 0: return new ShopEntry($"全部賣掉（虎皮 {Pelts}、虎牙 {Fangs}）", $"{Pelts * PeltPrice + Fangs * FangPrice} 文", HasLoot);
+                case 1: return new ShopEntry($"虎皮 ×{Pelts}", $"每張 {PeltPrice} 文", Pelts > 0);
+                default: return new ShopEntry($"虎牙 ×{Fangs}", $"每顆 {FangPrice} 文", Fangs > 0);
+            }
+        }
         if (page < 0)
         {
             var s = Slots[index];
@@ -377,6 +398,12 @@ public sealed class CosmeticShop : IDialogueShop
 
     public string Select(int index)
     {
+        if (page < 0 && index >= Slots.Length)
+        {
+            page = SellPage;
+            return "喔？雙尾虎的虎皮跟虎牙！這可是好東西，外地的大戶人家搶著要。要賣幾樣？——要是想拿去鐵匠鋪鍛刀，就先留著。";
+        }
+        if (page == SellPage) return SellLoot(index);
         if (page < 0)
         {
             page = index;
@@ -419,6 +446,23 @@ public sealed class CosmeticShop : IDialogueShop
         if (page < 0) return null;
         page = -1;
         return "還想看看什麼？";
+    }
+
+    /// <summary>賣虎皮、虎牙：0 = 全部、1 = 虎皮、2 = 虎牙</summary>
+    string SellLoot(int index)
+    {
+        int pelts = index == 2 ? 0 : Pelts, fangs = index == 1 ? 0 : Fangs;
+        if (pelts + fangs <= 0) return index == 1 ? "你身上沒有虎皮啊。" : index == 2 ? "你身上沒有虎牙啊。" : "你身上沒有虎皮、虎牙啊。";
+        int earned = pelts * PeltPrice + fangs * FangPrice;
+        VillageWallet.Add(TigerLoot.PeltKey, -pelts);
+        VillageWallet.Add(TigerLoot.FangKey, -fangs);
+        VillageWallet.Add(VillageWallet.CoinKey, earned);
+        var p = PlayerHealth.Find();
+        GameAudio.Play("SFX/RPG/handleCoins", p != null ? p.transform.position : Vector3.zero, 0.9f, 1f, 0.05f, 0.3f);
+        ItemToast.Show("錢", earned, $"持有 {VillageWallet.Coins} 文", "文");
+        if (!HasLoot) page = -1;
+        string what = pelts > 0 && fangs > 0 ? $"虎皮 {pelts} 張、虎牙 {fangs} 顆" : pelts > 0 ? $"虎皮 {pelts} 張" : $"虎牙 {fangs} 顆";
+        return $"{what}，一共 {earned} 文，成交！下回再打跑那隻老虎，記得再拿來給我。";
     }
 }
 

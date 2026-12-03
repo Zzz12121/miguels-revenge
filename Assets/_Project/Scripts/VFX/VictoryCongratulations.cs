@@ -14,6 +14,8 @@ using UnityEngine.UI;
 ///         全部用真實時間（unscaled），暫停也照樣在動：火焰會一直燒、光點一直飄、光柱慢慢明暗。
 ///   關掉：手把 ×（確認）、Enter / Space、滑鼠左鍵。關掉之後時間恢復，遊戲照原本的流程繼續（例如最後一關的通關畫面）。
 ///
+/// 破紙風格（選單的圖載得到時）：背景改成墨色、一張舊皮紙鋪在中間，標題是墨色的字，底下兩筆朱紅從中間往兩邊刷開，
+/// 右上角蓋一方朱印「勝」，往上飄的是紙灰和朱紅的火星；光柱、藍色火焰不畫。圖載不到時照原本的藍色火焰版本。
 /// 不用在場景裡放東西：自動監看場景裡所有 BossHealth（強敵的血量），哪一隻倒下就播。
 /// 播的時候會關掉血條上原本的「強敵已擊敗」小字，也會收掉同時出現的過關大標題（VictoryBanner）。
 /// </summary>
@@ -100,6 +102,10 @@ public sealed class VictoryCongratulations : MonoBehaviour
     readonly List<(RectTransform rt, Image img, float phase, float baseH, float speed)> flames = new List<(RectTransform, Image, float, float, float)>();
     readonly List<(RectTransform rt, Image img, Vector2 vel, float life, float age)> embers = new List<(RectTransform, Image, Vector2, float, float)>();
     float shownAt, savedTimeScale = 1f;
+    // 破紙風格：背景、標題、提示的顏色；鋪在中間的皮紙（一起淡入）
+    bool paper;
+    Color bgColor, titleColor, hintColor;
+    CanvasGroup paperGroup;
     bool frozen, closing;
     float nextEmber;
     static Sprite softCircle, shaftSprite, vignetteSprite, diamondSprite;
@@ -116,11 +122,84 @@ public sealed class VictoryCongratulations : MonoBehaviour
         group = canvas.gameObject.AddComponent<CanvasGroup>();
         group.blocksRaycasts = true;
         var root = canvas.transform;
+        paper = MenuSkin.Available;
+        bgColor = paper ? new Color(.07f, .05f, .03f, .72f) : new Color(Navy.r, Navy.g, Navy.b, .82f);
+        titleColor = paper ? MenuSkin.Ink : Color.white;
+        hintColor = paper ? MenuSkin.Ink : Color.white;
 
-        // 暗藍色背景（半透明：看得到後面的世界）+ 四周壓暗
-        dim = UIKit.Panel("Dim", root, new Color(Navy.r, Navy.g, Navy.b, 0f));
+        // 背景（半透明：看得到後面的世界）+ 四周壓暗
+        dim = UIKit.Panel("Dim", root, new Color(bgColor.r, bgColor.g, bgColor.b, 0f));
         var vignette = UIKit.Panel("Vignette", root, new Color(0f, 0f, 0f, .85f));
         vignette.sprite = vignetteSprite;
+        if (paper) BuildPaper(root, defeatedName);
+        else BuildFlames(root, defeatedName);
+
+        // 一開始的閃光（破紙：紙色）
+        flash = UIKit.Panel("Flash", root, new Color(1f, 1f, 1f, 0f));
+        flash.raycastTarget = false;
+
+        title.localScale = Vector3.one * 1.4f;
+        titleText.color = new Color(titleColor.r, titleColor.g, titleColor.b, 0f);
+        GameAudio.Play("SFX/victory_stinger", Vector3.zero, 1f, 1f, 0f, 0f);
+        PadRumble.Pulse(.6f, .4f, .5f);
+    }
+
+    /// <summary>
+    /// 破紙風格：一張舊皮紙鋪在中間（跟選項畫面同一張），墨色的「Congratulations!!」，底下兩筆朱紅從中間往兩邊刷開、
+    /// 中間一顆墨點，再下面墨色的「擊敗 〇〇」；右上角一方朱印「勝」
+    /// </summary>
+    void BuildPaper(Transform root, string defeatedName)
+    {
+        var holder = UIKit.Rect("Paper", root, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(1920f, 1080f));
+        paperGroup = holder.gameObject.AddComponent<CanvasGroup>();
+        paperGroup.alpha = 0f;
+        paperGroup.blocksRaycasts = false;
+        MenuSkin.WideParchment(holder, new Vector2(0f, 120f), 1500f);
+        UIKit.Seal(holder, "勝", new Vector2(640f, 300f), 110f);
+
+        titleText = UIKit.Label("Title", root, "Congratulations!!", 140, titleColor, new Vector2(0f, 250f), new Vector2(1800f, 220f), TextAnchor.MiddleCenter, FontStyle.Bold);
+        if (MenuSkin.Font != null) titleText.font = MenuSkin.Font;
+        var shadow = titleText.GetComponent<Shadow>();
+        if (shadow == null) shadow = titleText.gameObject.AddComponent<Shadow>();
+        shadow.effectColor = new Color(1f, .95f, .85f, .5f);
+        shadow.effectDistance = new Vector2(2f, -2f);
+        title = titleText.rectTransform;
+
+        // 兩筆朱紅：粗的一端在中間，往兩邊刷出去（左邊那筆左右翻過來）
+        var brush = MenuSkin.BrushStroke;
+        barLeft = Stroke(root, "BarLeft", brush, new Vector2(-10f, 105f), new Vector2(1f, .5f), true);
+        barRight = Stroke(root, "BarRight", brush, new Vector2(10f, 105f), new Vector2(0f, .5f), false);
+        var d = UIKit.Box("Diamond", root, new Vector2(0f, 105f), new Vector2(30f, 30f), MenuSkin.Ink);
+        d.sprite = diamondSprite;
+        diamond = d.rectTransform;
+        diamond.localScale = Vector3.zero;
+
+        subtitle = UIKit.Label("Subtitle", root, string.IsNullOrEmpty(defeatedName) ? "強敵已擊敗" : $"擊敗　{defeatedName}", 46,
+                               new Color(MenuSkin.Ink.r, MenuSkin.Ink.g, MenuSkin.Ink.b, 0f), new Vector2(0f, 20f), new Vector2(1400f, 70f), TextAnchor.MiddleCenter, FontStyle.Bold);
+        if (MenuSkin.Font != null) subtitle.font = MenuSkin.Font;
+        var subShadow = subtitle.GetComponent<Shadow>();
+        if (subShadow != null) subShadow.enabled = false;
+        hint = UIKit.Label("Hint", root, "", 32, new Color(hintColor.r, hintColor.g, hintColor.b, 0f), new Vector2(0f, -200f), new Vector2(1200f, 50f));
+        if (MenuSkin.Font != null) hint.font = MenuSkin.Font;
+        var hintShadow = hint.GetComponent<Shadow>();
+        if (hintShadow != null) hintShadow.enabled = false;
+    }
+
+    static RectTransform Stroke(Transform root, string name, Texture tex, Vector2 pos, Vector2 pivot, bool flip)
+    {
+        var rt = UIKit.Rect(name, root, new Vector2(.5f, .5f), new Vector2(.5f, .5f), pos, new Vector2(0f, 46f));
+        rt.pivot = pivot;
+        var img = rt.gameObject.AddComponent<RawImage>();
+        img.texture = tex != null ? tex : Texture2D.whiteTexture;
+        img.color = tex != null ? Color.white : MenuSkin.Cinnabar;
+        img.uvRect = flip ? new Rect(1f, 0f, -1f, 1f) : new Rect(0f, 0f, 1f, 1f);
+        img.raycastTarget = false;
+        return rt;
+    }
+
+    /// <summary>原本的版本：暗藍色背景、金色光柱、藍色火焰、白色粗體大字</summary>
+    void BuildFlames(Transform root, string defeatedName)
+    {
 
         // 金色光柱：四道，從上往下打
         float[] xs = { -620f, -170f, 290f, 700f };
@@ -178,15 +257,6 @@ public sealed class VictoryCongratulations : MonoBehaviour
         subtitle = UIKit.Label("Subtitle", root, string.IsNullOrEmpty(defeatedName) ? "強敵已擊敗" : $"擊敗　{defeatedName}", 40,
                                new Color(.85f, .93f, 1f, 0f), new Vector2(0f, 20f), new Vector2(1400f, 60f), TextAnchor.MiddleCenter, FontStyle.Bold);
         hint = UIKit.Label("Hint", root, "", 30, new Color(1f, 1f, 1f, 0f), new Vector2(0f, -330f), new Vector2(1200f, 50f));
-
-        // 一開始的白色閃光
-        flash = UIKit.Panel("Flash", root, new Color(1f, 1f, 1f, 0f));
-        flash.raycastTarget = false;
-
-        title.localScale = Vector3.one * 1.4f;
-        titleText.color = new Color(1f, 1f, 1f, 0f);
-        GameAudio.Play("SFX/victory_stinger", Vector3.zero, 1f, 1f, 0f, 0f);
-        PadRumble.Pulse(.6f, .4f, .5f);
     }
 
     void LateUpdate()
@@ -197,7 +267,8 @@ public sealed class VictoryCongratulations : MonoBehaviour
 
         // 背景 / 光柱
         float fade = closing ? 0f : 1f;
-        dim.color = new Color(Navy.r, Navy.g, Navy.b, Mathf.Lerp(dim.color.a, .82f * fade, 1f - Mathf.Exp(-6f * dt)));
+        dim.color = new Color(bgColor.r, bgColor.g, bgColor.b, Mathf.Lerp(dim.color.a, bgColor.a * fade, 1f - Mathf.Exp(-6f * dt)));
+        if (paperGroup != null) paperGroup.alpha = Mathf.Clamp01((t - .05f) / .4f);
         for (int i = 0; i < shafts.Count; i++)
         {
             float a = Mathf.Clamp01((t - .2f - i * .08f) / .8f) * (.3f + .1f * Mathf.Sin(t * 1.3f + i * 1.7f));
@@ -219,8 +290,11 @@ public sealed class VictoryCongratulations : MonoBehaviour
         if (t >= nextEmber && !closing)
         {
             nextEmber = t + .035f;
+            // 破紙：紙灰和朱紅的火星；原本：藍白光點
+            Color ember = paper ? (Random.value < .35f ? new Color(.8f, .25f, .12f) : new Color(.93f, .88f, .78f))
+                                : (Random.value < .3f ? Color.white : FlameBlue);
             var e = UIKit.Box("Ember", canvas.transform, new Vector2(Random.Range(-1000f, 1000f), Random.Range(-540f, -380f)),
-                              Vector2.one * Random.Range(4f, 11f), Random.value < .3f ? Color.white : FlameBlue);
+                              Vector2.one * Random.Range(4f, 11f), ember);
             e.sprite = softCircle; e.raycastTarget = false;
             e.rectTransform.SetSiblingIndex(flames.Count + shafts.Count + 2);
             embers.Add((e.rectTransform, e, new Vector2(Random.Range(-25f, 25f), Random.Range(90f, 260f)), Random.Range(1.8f, 3.6f), 0f));
@@ -237,19 +311,21 @@ public sealed class VictoryCongratulations : MonoBehaviour
         }
 
         // 白色閃光
-        flash.color = new Color(1f, 1f, 1f, t < .25f ? 0f : Mathf.Clamp01(.55f - (t - .25f) * 2.2f));
+        flash.color = paper ? new Color(1f, .96f, .88f, t < .25f ? 0f : Mathf.Clamp01(.4f - (t - .25f) * 2.2f))
+                            : new Color(1f, 1f, 1f, t < .25f ? 0f : Mathf.Clamp01(.55f - (t - .25f) * 2.2f));
 
         // 標題砸下來（稍微回彈）
         float ut = Mathf.Clamp01((t - .25f) / .35f);
         float back = 1f + 2.2f * Mathf.Pow(ut - 1f, 3f) + 1.2f * Mathf.Pow(ut - 1f, 2f);   // ease out back
         title.localScale = Vector3.one * Mathf.Lerp(1.4f, 1f, back);
-        titleText.color = new Color(1f, 1f, 1f, ut);
+        titleText.color = new Color(titleColor.r, titleColor.g, titleColor.b, ut);
 
         // 橫條從中間往兩邊長出來
         float ub = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - .5f) / .45f));
         float half = 690f * ub;
-        barLeft.sizeDelta = new Vector2(half, 46f);
-        barRight.sizeDelta = new Vector2(half, 46f);
+        float barH = paper ? 70f : 46f;
+        barLeft.sizeDelta = new Vector2(half, barH);
+        barRight.sizeDelta = new Vector2(half, barH);
         diamond.localScale = Vector3.one * Mathf.Clamp01((t - .55f) / .2f);
         diamond.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
@@ -269,7 +345,7 @@ public sealed class VictoryCongratulations : MonoBehaviour
         {
             bool pad = PadInput.UsingPadRecently;
             hint.text = pad ? $"按 {InputBindings.PathName("<Gamepad>/buttonSouth")} 繼續" : "按 Enter 繼續";
-            hint.color = new Color(1f, 1f, 1f, .45f + .35f * Mathf.Sin((t - HintAfter) * 3f));
+            hint.color = new Color(hintColor.r, hintColor.g, hintColor.b, .45f + .35f * Mathf.Sin((t - HintAfter) * 3f));
             var kb = Keyboard.current; var mouse = Mouse.current;
             if (PadInput.ConfirmPressed || (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
                 || (mouse != null && mouse.leftButton.wasPressedThisFrame))

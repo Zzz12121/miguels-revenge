@@ -324,14 +324,9 @@ public class PlayerPerks : MonoBehaviour
     {
         if (GameUI.OverlayOpen) return;
 
-        // 血條、精力條下方的小狀態列
-        float x = 20f, y = 62f;
-        var style = new GUIStyle(GameUI.Small) { fontStyle = FontStyle.Bold };
-        void Line(string text, Color color)
-        {
-            GameUI.Shadowed(new Rect(x, y, 340f, 22f), text, style, color);
-            y += 22f;
-        }
+        // 能力的小狀態列（護盾就緒、深淵復仇冷卻……）：畫在右上角「能」圖示的下面（DrawPerkList），靠右對齊
+        statusLines.Clear();
+        void Line(string text, Color color) => statusLines.Add((text, color));
 
         if (Has(Perk.Shield))
         {
@@ -370,36 +365,136 @@ public class PlayerPerks : MonoBehaviour
         GUI.color = Color.white;
     }
 
-    /// <summary>右上角（小地圖下方）：已獲得的能力，簡短文字</summary>
+    // 已獲得能力：右上角一顆圓形的小圖示（跟小地圖一樣是圓的），按 I 或點圖示在底下攤開一張破紙清單
+    readonly List<(string text, Color color)> statusLines = new List<(string, Color)>();
+    GUIStyle statusStyle;
+    bool perkListOpen;
+    float perkListT;
+    int perkToggleFrame = -1;
+    GUIStyle perkIconText, perkBadge, perkRow, perkHint;
+    static Texture2D perkDisc, perkDiscShadow;
+
+    /// <summary>
+    /// 右上角（小地圖下方）：一顆圓形的小圖示——紙色的圓、墨色的邊、中間一個「能」字，右下角朱紅小圓寫著幾項能力。
+    /// 平常只有這顆圖示；按 I（或滑鼠看得到時點它）在圖示底下攤開一張破紙，列出已獲得的能力，再按一次收起來。
+    /// </summary>
     void DrawPerkList()
     {
-        if (string.IsNullOrEmpty(BasicUpgrade) && perks.Count == 0) return;
-
         var rows = new List<(string text, Color color)>();
         if (!string.IsNullOrEmpty(BasicUpgrade)) rows.Add(($"{PathName(UpgradePath)}之種　{BasicUpgrade}", GameUI.Good));
+        // 跟僧侶修行學到的另外兩種基礎能力
+        foreach (var basic in MonkLessonMenu.LearnedBasics()) rows.Add(($"修行　{MonkLessonMenu.BasicText(basic)}", GameUI.Good));
+        if (rows.Count == 0 && perks.Count == 0) return;
         foreach (var p in perks)
         {
             var o = Describe(p);
             rows.Add(($"{o.title}　{o.brief}", GameUI.TextColor));
         }
 
-        // 小地圖是 1920x1080 參考解析度、寬高各半縮放的 Canvas，右上角約 340 像素高
-        float uiScale = Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
-        const float w = 320f, rowH = 22f, margin = 24f;
-        var panel = new Rect(Screen.width - w - margin, 340f * uiScale + 8f, w, 36f + rows.Count * rowH);
-        GameUI.Panel(panel);
-
-        var title = new GUIStyle(GameUI.Small) { fontStyle = FontStyle.Bold };
-        GUI.color = GameUI.Accent;
-        GUI.Label(new Rect(panel.x + 12f, panel.y + 6f, w - 24f, 24f), "已獲得能力", title);
-        float y = panel.y + 30f;
-        foreach (var (text, color) in rows)
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null && kb.iKey.wasPressedThisFrame && perkToggleFrame != Time.frameCount && !GameUI.OverlayOpen)
         {
-            GUI.color = color;
-            GUI.Label(new Rect(panel.x + 12f, y, w - 24f, rowH), text, GameUI.Small);
-            y += rowH;
+            perkToggleFrame = Time.frameCount;
+            perkListOpen = !perkListOpen;
         }
+        if (Event.current.type == EventType.Repaint)
+            perkListT = Mathf.MoveTowards(perkListT, perkListOpen ? 1f : 0f, Time.unscaledDeltaTime * 4f);
+        float k = Mathf.SmoothStep(0f, 1f, perkListT);
+
+        // 圖示：小地圖下方、靠右
+        float uiScale = Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
+        const float icon = 64f, margin = 30f;
+        var r = new Rect(Screen.width - margin - icon, 340f * uiScale + 14f, icon, icon);
+        EnsurePerkDisc();
+        var prev = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.35f);
+        GUI.DrawTexture(new Rect(r.x + 3f, r.y + 4f, icon, icon), perkDiscShadow);
+        GUI.color = perkListOpen ? new Color(1f, 0.9f, 0.82f) : Color.white;
+        GUI.DrawTexture(r, perkDisc);
+
+        perkIconText ??= new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        perkBadge ??= new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        perkHint ??= new GUIStyle(GUI.skin.label) { fontSize = 13, alignment = TextAnchor.MiddleCenter };
+        if (MenuSkin.Font != null) perkIconText.font = perkBadge.font = perkHint.font = MenuSkin.Font;
+        perkIconText.normal.textColor = MenuSkin.Ink;
         GUI.color = Color.white;
+        GUI.Label(new Rect(r.x, r.y + 1f, icon, icon), "能", perkIconText);
+
+        // 右下角朱紅小圓：幾項能力
+        var badge = new Rect(r.xMax - 22f, r.yMax - 22f, 24f, 24f);
+        GUI.color = MenuSkin.Cinnabar;
+        GUI.DrawTexture(badge, perkDiscShadow);
+        perkBadge.normal.textColor = new Color(1f, 0.94f, 0.86f);
+        GUI.color = Color.white;
+        GUI.Label(badge, rows.Count.ToString(), perkBadge);
+        // 底下的按鍵提示
+        perkHint.normal.textColor = new Color(1f, 0.96f, 0.88f, 0.75f);
+        GUI.Label(new Rect(r.x - 20f, r.yMax + 2f, icon + 40f, 18f), perkListOpen ? "I 收起" : "I 能力", perkHint);
+
+        // 能力的狀態（護盾就緒、冷卻幾秒……）：圖示底下，靠右一行一行
+        float statusY = r.yMax + 24f;
+        statusStyle ??= new GUIStyle(GameUI.Small) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+        GUI.color = Color.white;
+        foreach (var (text, color) in statusLines)
+        {
+            GameUI.Shadowed(new Rect(Screen.width - margin - 340f, statusY, 340f, 22f), text, statusStyle, color);
+            statusY += 22f;
+        }
+
+        // 攤開的清單：狀態底下、靠右，一張破紙往下展開
+        if (k > 0.01f)
+        {
+            const float w = 300f, rowH = 22f;
+            float fullH = rows.Count * rowH + 30f;
+            var paper = new Rect(Screen.width - margin - w, statusY + (statusLines.Count > 0 ? 6f : 0f), w, Mathf.Max(24f, fullH * k));
+            using (GameUI.PaperPanel(paper, false, k))
+            {
+                GUI.BeginClip(paper);
+                float y = 15f;
+                perkRow ??= new GUIStyle(GameUI.Small) { fontSize = 15, clipping = TextClipping.Clip };
+                foreach (var (text, color) in rows)
+                {
+                    GUI.color = new Color(color.r, color.g, color.b, k);
+                    GUI.Label(new Rect(16f, y, w - 32f, rowH), text, perkRow);
+                    y += rowH;
+                }
+                GUI.EndClip();
+            }
+        }
+
+        // 滑鼠看得到的時候（選單、對話）點圖示也可以展開
+        if (Cursor.visible && GUI.Button(r, GUIContent.none, GUIStyle.none)) perkListOpen = !perkListOpen;
+        GUI.color = prev;
+    }
+
+    /// <summary>圖示的圓：紙色、有一點斑駁，外圈一道墨色的邊；另外一張純白的圓當影子 / 小圓章</summary>
+    static void EnsurePerkDisc()
+    {
+        if (perkDisc != null && perkDiscShadow != null) return;
+        const int S = 128;
+        perkDisc = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        perkDiscShadow = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        var a = new Color32[S * S];
+        var b = new Color32[S * S];
+        Color paper = new Color(0.94f, 0.89f, 0.77f), ink = new Color(0.17f, 0.11f, 0.065f);
+        for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++)
+            {
+                float d = new Vector2(x - S * 0.5f + 0.5f, y - S * 0.5f + 0.5f).magnitude / (S * 0.5f);
+                float edge = Mathf.Clamp01((1f - d) * S * 0.5f);   // 邊緣抗鋸齒
+                float n = Mathf.PerlinNoise(x * 0.08f, y * 0.08f);
+                Color c = paper * (0.9f + 0.1f * n);
+                // 外圈墨色的邊（粗細有一點不均，像毛筆畫的）
+                float ring = Mathf.InverseLerp(0.8f, 0.86f, d + 0.02f * (n - 0.5f));
+                c = Color.Lerp(c, ink, ring);
+                c.a = edge;
+                a[y * S + x] = c;
+                b[y * S + x] = new Color(1f, 1f, 1f, edge);
+            }
+        perkDisc.SetPixels32(a);
+        perkDisc.Apply();
+        perkDiscShadow.SetPixels32(b);
+        perkDiscShadow.Apply();
     }
 
     static string PathName(Path p) => p == Path.Speed ? "疾風" : p == Path.Power ? "力量" : p == Path.Health ? "生命" : "能力";

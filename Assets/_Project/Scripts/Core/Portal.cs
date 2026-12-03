@@ -143,18 +143,12 @@ public class Portal : MonoBehaviour
             if (since < 3f && !GameUI.OverlayOpen) GameUI.Banner("傳送門已開啟", openColor, Mathf.Clamp01((3f - since) / 0.5f));
             return;
         }
-        var style = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-
-        if (Time.time - openedTime < 3f)
-        {
-            GUI.color = openColor;
-            GUI.Label(new Rect(0, Screen.height * 0.3f, Screen.width, 40f), "傳送門已開啟", style);
-        }
+        // 破紙條提示（跟其他提示同一個風格）
+        if (Time.time - openedTime < 3f) GameUI.PaperLine(Screen.height * 0.3f, "傳送門已開啟", openColor);
 
         if (Busy || !PlayerInRange()) return;
-        GUI.color = IsOpen ? Color.white : new Color(1f, 0.6f, 0.5f);
         string text = IsOpen ? $"按 {interactKey} 進入傳送門 → {TargetTitle()}" : "傳送門尚未啟動";
-        GUI.Label(new Rect(0, Screen.height * 0.62f, Screen.width, 40f), text, style);
+        GameUI.PaperLine(Screen.height * 0.62f, text, IsOpen ? Color.white : new Color(1f, 0.6f, 0.5f));
         GUI.color = Color.white;
     }
 

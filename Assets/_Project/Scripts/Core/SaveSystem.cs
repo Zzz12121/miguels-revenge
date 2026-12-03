@@ -16,6 +16,48 @@ public class SaveData
     public StoryProgress story;
     /// <summary>這次為什麼存檔（「來到漁村」「和村長說完話」「打倒了雙尾虎」「手動存檔」……），主畫面選存檔時顯示</summary>
     public string lastEvent;
+    /// <summary>存檔時玩家站在哪裡（最後一次站穩在地上的位置、面向）：讀檔時回到這裡；舊存檔沒有（false）就從那一關的起點開始</summary>
+    public bool hasPosition;
+    public Vector3 position;
+    public float yaw;
+}
+
+/// <summary>
+/// 記下玩家最後一次站穩在地上的位置和面向（存檔用）：跳到一半、掉下去、被擊飛的時候存檔，記的是最後站穩的那個地方，
+/// 讀檔時不會出現在半空中。換場景時清掉（剛進場景、還沒落地就存的檔，讀檔時從那一關的起點開始）。
+/// </summary>
+public sealed class SaveSpot : MonoBehaviour
+{
+    public static bool Has { get; private set; }
+    public static Vector3 Position { get; private set; }
+    public static float Yaw { get; private set; }
+    static SaveSpot host;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { host = null; Has = false; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Bootstrap()
+    {
+        if (host != null) return;
+        host = new GameObject("SaveSpot").AddComponent<SaveSpot>();
+        host.gameObject.hideFlags = HideFlags.HideInHierarchy;
+        DontDestroyOnLoad(host.gameObject);
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (s, m) => { if (m == UnityEngine.SceneManagement.LoadSceneMode.Single) Has = false; };
+    }
+
+    void Update()
+    {
+        var p = PlayerHealth.Find();
+        if (p == null || p.IsDead) return;
+        var cc = p.GetComponent<CharacterController>();
+        if (cc == null || !cc.enabled) return;   // 演出中（被搬動、沉進符印）不算
+        var motor = p.GetComponent<ThirdPersonController>();
+        if (motor != null && !motor.IsGrounded) return;
+        Position = p.transform.position;
+        Yaw = p.transform.eulerAngles.y;
+        Has = true;
+    }
 }
 
 /// <summary>
@@ -33,6 +75,11 @@ public class StoryProgress
     public bool centipedeDefeated;
     /// <summary>打倒遊墨行者（玄清道人，河鎮）、百足駭骨（霧海孤島）幾次；在村裡修行過幾次（BossRematch）</summary>
     public int elderWins, centipedeWins, lessonsLearned;
+    /// <summary>
+    /// 一輪 = 道場的道士（打到他逃走）→ 霧海孤島的百足 → 畫中河鎮的道士，照順序打完才算（BossRematch）。
+    /// cycles = 打完幾輪；cycleStep = 這一輪打到哪裡（0 = 該去道場、1 = 道士逃了，該去孤島、2 = 百足倒了，該進畫裡）
+    /// </summary>
+    public int cycles, cycleStep;
     /// <summary>武器（PlayerLoadout）：手上的、切到弓之前的近戰武器、有沒有弓、剩幾支箭</summary>
     public int weapon;
     public int lastMelee;
@@ -68,6 +115,7 @@ public class StoryProgress
             openingSeen = Current.openingSeen,
             centipedeDefeated = Current.centipedeDefeated,
             elderWins = Current.elderWins, centipedeWins = Current.centipedeWins, lessonsLearned = Current.lessonsLearned,
+            cycles = Current.cycles, cycleStep = Current.cycleStep,
             weapon = (int)PlayerLoadout.Current,
             lastMelee = (int)PlayerLoadout.LastMelee,
             bowUnlocked = PlayerLoadout.BowUnlocked,
@@ -86,6 +134,9 @@ public class StoryProgress
         {
             openingSeen = s.openingSeen, centipedeDefeated = s.centipedeDefeated, defeats = s.defeats,
             elderWins = s.elderWins, centipedeWins = s.centipedeWins, lessonsLearned = s.lessonsLearned,
+            // 舊存檔沒有「輪」：道士、百足都打倒過的，當成打完那麼多輪
+            cycles = s.cycles > 0 ? s.cycles : Mathf.Min(s.elderWins, Mathf.Max(s.centipedeWins, s.centipedeDefeated ? 1 : 0)),
+            cycleStep = Mathf.Clamp(s.cycleStep, 0, 2),
             flags = s.flags != null ? new List<string>(s.flags) : new List<string>(),
         };
         VillageProgress.GateUnlocked = s.gateUnlocked;
@@ -104,7 +155,7 @@ public class StoryProgress
 /// <summary>
 /// 存檔讀寫（JSON 檔，放在 Application.persistentDataPath）。有三個存檔欄位（save_1.json ~ save_3.json）：
 /// 主畫面左上選一個欄位才能開始遊戲（ActiveSlot），之後自動存檔、暫停選單的存檔 / 讀檔都是這個欄位。
-/// 讀檔時會從存檔那一關的起點開始，帶著存檔時的血量、能力、背包和劇情進度。
+/// 讀檔時回到存檔時站的地方（SaveSpot；舊存檔沒有位置的從那一關的起點開始），帶著存檔時的血量、能力、背包和劇情進度。
 /// 舊版只有一個 save.json：第一次用到時搬進存檔一。
 /// </summary>
 public static class SaveSystem
@@ -180,5 +231,8 @@ public static class SaveSystem
     {
         try { if (HasSlot(slot)) File.Delete(SlotPath(slot)); }
         catch (System.Exception e) { Debug.LogWarning($"[SaveSystem] 刪除存檔 {slot + 1} 失敗：{e.Message}"); }
+        // 這一欄的戰鬥紀錄也一起刪掉（每個存檔各一份）
+        try { string log = CombatLog.PathFor(slot); if (File.Exists(log)) File.Delete(log); }
+        catch (System.Exception e) { Debug.LogWarning($"[SaveSystem] 刪除存檔 {slot + 1} 的戰鬥紀錄失敗：{e.Message}"); }
     }
 }

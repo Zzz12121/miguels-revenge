@@ -32,6 +32,29 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
     float damage;
     Vector3 pursuitPosition,pursuitDirection;
     float nextContact,passUntil;
+    // 畫中世界的墨龍：不再一直追著玩家咬，而是「繞圈 → 鎖定（前搖）→ 直線衝刺」輪流來。
+    // 同一時間只有一隻在衝；鎖定那一刻記下玩家的位置，衝的方向就不再改，往側邊閃就躲得掉
+    /// <summary>每隻龍兩次衝刺之間隔多久（畫中世界設：龍的數量 × 每隻錯開的秒數，讓全部的龍一隻接一隻輪流）</summary>
+    [System.NonSerialized] public float chargeInterval=12.5f;
+    const float AimSeconds=1.1f,ChargeSpeedScale=1.6f,OrbitRadius=15f,PassBeyond=12f;
+    int chargeState;          // 0 繞圈、1 鎖定前搖、2 衝刺
+    float chargeT,nextChargeAt;
+    Vector3 chargeTarget,chargeDir;
+    bool ChargeMode=>paintingWorld && !giant;
+    /// <summary>同一個畫中世界：下一隻龍最早什麼時候可以開始鎖定（兩次衝刺至少隔 MinChargeGap 秒，不會兩隻一起衝）</summary>
+    static readonly System.Collections.Generic.Dictionary<CalligraphyPaintingWorld,float> chargeSlot=new();
+    const float MinChargeGap=2.4f;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetChargeSlots()=>chargeSlot.Clear();
+    bool TakeChargeSlot()
+    {
+        chargeSlot.TryGetValue(paintingWorld,out float free);
+        if(Time.time<free)return false;
+        chargeSlot[paintingWorld]=Time.time+MinChargeGap;
+        return true;
+    }
+    /// <summary>現在這一下碰到會不會痛：畫中世界的龍只有在衝刺的時候才會</summary>
+    bool ChargeHurts=>!ChargeMode || chargeState==2;
     public bool IsHoming=>!giant;
     public Vector3 TrackedPosition=>target;
     public float BodyScale=>scale;
@@ -112,7 +135,51 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
             if(warning)for(int i=0;i<warning.positionCount;i++)warning.SetPosition(i,warning.GetPosition(i)+shift);
         }
         diving=true;travel=0;
+        // 第一次衝：也要排隊（排不到就先繞圈）
+        if(ChargeMode){if(TakeChargeSlot()){chargeState=1;chargeT=0;}else{chargeState=0;chargeT=0;nextChargeAt=age;}}
     }
+    /// <summary>
+    /// 畫中世界的墨龍一幀：
+    ///   繞圈：在玩家四周 15 m 外繞（碰到不會痛），等輪到自己
+    ///   鎖定：放慢、頭轉向玩家（1.1 秒的前搖），最後一刻記下玩家的位置
+    ///   衝刺：沿著鎖定的方向直線衝過去、衝過頭 12 m 才回去繞圈（中途不轉彎）
+    /// </summary>
+    void ChargeStep(float dt)
+    {
+        Vector3 pl=player.transform.position+Vector3.up;
+        chargeT+=dt;
+        Vector3 desired;
+        float sp=speed,turn=2.3f;
+        switch(chargeState)
+        {
+            case 0:
+            {
+                Vector3 off=pursuitPosition-pl;off.y=0;
+                if(off.sqrMagnitude<.01f)off=-pursuitDirection;
+                Vector3 orbit=pl+Quaternion.AngleAxis(40,Vector3.up)*off.normalized*OrbitRadius+Vector3.up*4;
+                desired=(orbit-pursuitPosition).normalized;
+                if(age>=nextChargeAt && TakeChargeSlot()){chargeState=1;chargeT=0;CalligraphyAudio.DragonDive(pursuitPosition,false);}
+                break;
+            }
+            case 1:
+                desired=(pl-pursuitPosition).normalized;
+                sp=speed*.3f;turn=5f;
+                if(chargeT>=AimSeconds)
+                {
+                    chargeTarget=pl;chargeDir=(chargeTarget-pursuitPosition).normalized;
+                    pursuitDirection=chargeDir;chargeState=2;chargeT=0;damaged=false;
+                }
+                break;
+            default:
+                desired=chargeDir;sp=speed*ChargeSpeedScale;turn=0;
+                if(Vector3.Dot(pursuitPosition-chargeTarget,chargeDir)>PassBeyond || chargeT>4f)
+                {chargeState=0;chargeT=0;nextChargeAt=age+chargeInterval;}
+                break;
+        }
+        if(turn>0)pursuitDirection=Vector3.RotateTowards(pursuitDirection,desired,turn*dt,0).normalized;
+        pursuitPosition+=pursuitDirection*sp*dt;
+    }
+
     Vector3 Path(float t)
     {
         if(t<0)
@@ -136,7 +203,8 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
         if(!giant && player)
         {
             target=player.transform.position+Vector3.up;
-            if(diving)
+            if(diving && ChargeMode)ChargeStep(Time.deltaTime);
+            else if(diving)
             {
                 Vector3 desired=(target-pursuitPosition).normalized;
                 if(Time.time>=passUntil)pursuitDirection=Vector3.RotateTowards(pursuitDirection,desired,2.3f*Time.deltaTime,0).normalized;
@@ -225,7 +293,7 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
         {
             emitClock=.28f;ink.Emit(centers[18],-axis*2,.6f*scale,1.8f);
         }
-        if(diving && !damaged && player && CanDamage)
+        if(diving && !damaged && player && CanDamage && ChargeHurts)
         {
             Vector3 p=player.transform.position+Vector3.up;
             Vector3 segment=centers[0]-previous;

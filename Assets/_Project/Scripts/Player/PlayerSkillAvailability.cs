@@ -37,7 +37,7 @@ public sealed class PlayerSkillAvailability : MonoBehaviour
         if(!NoticeVisible)return;
         int depth=GUI.depth;GUI.depth=-1400;
         float width=Mathf.Min(560,Screen.width-24);var rect=new Rect((Screen.width-width)*.5f,Screen.height*.23f,width,56);
-        GameUI.Panel(rect,GameUI.Bad);GUI.Label(rect,PaintingMessage,GameUI.Center);GUI.depth=depth;
+        using(GameUI.PaperPanel(rect))GUI.Label(rect,PaintingMessage,GameUI.Center);GUI.depth=depth;
     }
     void OnDestroy(){if(instance==this)instance=null;}
 }

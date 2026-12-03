@@ -265,7 +265,7 @@ public sealed class BenchSeat : MonoBehaviour
         if (!sitting || leaving || GameUI.OverlayOpen || weight < 0.95f) return;
         GUI.depth = -1150;
         var r = new Rect((Screen.width - 320f) * 0.5f, Screen.height * 0.72f, 320f, 44f);
-        GameUI.Panel(r, GameUI.MutedColor);
+        using var paper = GameUI.PaperPanel(r);   // 破紙提示框（字自動變墨色）
         GUI.color = GameUI.TextColor;
         GUI.Label(new Rect(r.x + 16f, r.y, r.width - 140f, r.height), "坐著歇一會……", GameUI.Small);
         string key = InteractPrompt.KeyName;

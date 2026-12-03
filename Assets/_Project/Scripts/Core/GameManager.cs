@@ -207,7 +207,28 @@ public class GameManager : MonoBehaviour
             player = state,
             story = StoryProgress.Capture(),
             lastEvent = string.IsNullOrEmpty(reason) ? "存檔" : reason,
+            hasPosition = SaveSpot.Has,
+            position = SaveSpot.Position,
+            yaw = SaveSpot.Yaw,
         });
+    }
+
+    // 讀檔：載入那一關之後把玩家放回存檔時站的地方
+    string savedSpotScene;
+    Vector3 savedSpot;
+    float savedYaw;
+
+    void PlaceAtSavedSpot()
+    {
+        var p = PlayerState.FindPlayer();
+        if (p == null) return;
+        var cc = p.GetComponent<CharacterController>();
+        if (cc != null) cc.enabled = false;
+        p.transform.SetPositionAndRotation(savedSpot + Vector3.up * 0.05f, Quaternion.Euler(0f, savedYaw, 0f));
+        if (cc != null) cc.enabled = true;
+        p.GetComponent<ThirdPersonController>()?.ResetMotion();
+        var cam = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : null;
+        if (cam != null) cam.SnapToTarget();
     }
 
     /// <summary>
@@ -229,7 +250,7 @@ public class GameManager : MonoBehaviour
         return data != null && FindLevel(data.sceneName) != null ? data.sceneName : StoryStartScene;
     }
 
-    /// <summary>讀檔：回到存檔那一關的起點，帶著存檔時的命、時間和玩家狀態</summary>
+    /// <summary>讀檔：回到存檔那一關、存檔時站的地方（舊存檔：那一關的起點），帶著存檔時的命、時間和玩家狀態</summary>
     public bool LoadSavedGame()
     {
         if (IsLoading) return false;
@@ -240,6 +261,9 @@ public class GameManager : MonoBehaviour
         levelEntryState = data.player;
         StoryProgress.Apply(data.story);
         VillageOpening.Pending = false;
+        savedSpotScene = data.hasPosition ? data.sceneName : null;
+        savedSpot = data.position;
+        savedYaw = data.yaw;
         LoadScene(data.sceneName, false);
         return true;
     }
@@ -336,6 +360,11 @@ public class GameManager : MonoBehaviour
             Debug.LogError($"[GameManager] 場景「{sceneName}」不在 Build Settings 裡，請執行選單 GeminiGrowUp > 設定關卡流程");
             return;
         }
+        // 換場景都用主畫面「開始遊戲」的載入畫面（舊宣紙＋破布進度條，StoryLoadingScreen）；
+        // 主畫面已經自己開了的、回主畫面、往後面關卡走（有自己的轉場動畫）的不用
+        bool travel = carryPlayer && CurrentLevelIndex >= 0 && IndexOf(sceneName) > CurrentLevelIndex;
+        if (HoldSceneActivation == null && !travel && sceneName != mainMenuScene && !InMainMenu)
+            StoryLoadingScreen.Begin(this, sceneName);
         StartCoroutine(LoadRoutine(sceneName, carryPlayer));
     }
 
@@ -411,6 +440,9 @@ public class GameManager : MonoBehaviour
             if (levelEntryState != null) levelEntryState.Apply(player);
             else levelEntryState = PlayerState.Capture(player);
             if (sceneName == StoryStartScene) storyStartState = PlayerState.Capture(player);
+            // 讀檔：回到存檔時站的地方（只有這一次；之後重新挑戰、換場景照原本的出生點）
+            if (savedSpotScene == sceneName) PlaceAtSavedSpot();
+            savedSpotScene = null;
             if (autoSaveOnLevelStart)
             {
                 var arrived = FindLevel(sceneName);

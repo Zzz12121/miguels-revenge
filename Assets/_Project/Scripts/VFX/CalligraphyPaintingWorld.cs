@@ -428,7 +428,7 @@ public sealed class CalligraphyPaintingWorld : MonoBehaviour
                 float a=i*Mathf.PI*2/count;
                 Vector3 from=target+new Vector3(Mathf.Cos(a)*34.5f,7.5f+i%3*3,Mathf.Sin(a)*34.5f)*sizeMultiplier;
                 var go=new GameObject("Painting dragon "+(i+1));go.transform.SetParent(transform,false);
-                var dragon=go.AddComponent<CalligraphyInkDragon>();dragon.Initialize(ink,player,from,target,boss.paintingDragonScale,1+i*2.5f,false,boss.paintingDragonDamage,paintingOwner:this);dragons.Add(dragon);
+                var dragon=go.AddComponent<CalligraphyInkDragon>();dragon.Initialize(ink,player,from,target,boss.paintingDragonScale,1+i*2.5f,false,boss.paintingDragonDamage,paintingOwner:this);dragon.chargeInterval=Mathf.Max(5f,count*2.5f);dragons.Add(dragon);
             }
         }
         // Wait for a fully opaque outside frame, then remove the painting without a final pop.

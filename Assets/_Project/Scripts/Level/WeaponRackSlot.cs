@@ -74,7 +74,7 @@ public class WeaponRackSlot : MonoBehaviour
         float a = Mathf.Clamp01((cardRange - dist) / 1.5f); // 走近時淡入
         var prev = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, a);
-        GameUI.Panel(box);
+        using var paper = GameUI.PaperPanel(box);   // 破紙提示框（字自動變墨色）
         float x = box.x + 10f;
         if (bowIcon != null)
         {

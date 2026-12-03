@@ -402,23 +402,7 @@ public class PlayerHealth : MonoBehaviour
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         }
 
-        if (IsDead && (gm == null || !gm.IsOverlayOpen))
-        {
-            GUI.color = new Color(0f, 0f, 0f, 0.5f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            var style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 48, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
-            };
-            GUI.Label(new Rect(0, 0, Screen.width, Screen.height), $"你死了（{deathReason}）", style);
-            if (gm != null && gm.Lives > 0)
-            {
-                style.fontSize = 24;
-                style.fontStyle = FontStyle.Normal;
-                GUI.Label(new Rect(0, 70, Screen.width, Screen.height), $"剩餘生命 {gm.Lives}，即將在檢查點復活…", style);
-            }
-        }
+        // 倒下時的畫面改由 DeathScreen 畫（宣紙「遭到擊倒」、撕紙、統一的載入畫面），這裡不再畫「你死了」
         GUI.color = Color.white;
     }
 }

@@ -58,6 +58,92 @@ public static class GameUI
         GUI.color = prev;
     }
 
+    // ---------------------------------------------------------------- 破紙（遊戲裡跳出來的提示）
+
+    static GUIStyle paperBox;
+    static bool paperActive;
+    /// <summary>破紙上的字：原本的亮色字（TextColor、Accent…）乘上這個顏色就變成墨色（GUI.contentColor）</summary>
+    public static readonly Color PaperTint = new Color(0.19f, 0.12f, 0.075f);
+    /// <summary>現在是不是畫在破紙上（PaperPanel 的範圍裡）：Shadowed 不畫黑影、Key 多一圈墨框</summary>
+    public static bool OnPaperNow => paperActive;
+
+    /// <summary>
+    /// 一塊破布（跟選單、拿到物品的提示同一套 MenuSkin 的布：九宮格，毛邊不拉長）。
+    /// 框比較矮時整塊縮小畫，毛邊才不會比框還粗。chosen = 染成朱紅的布（完成、重要）。
+    /// 選單的圖載不到時退回原本的深色面板，回傳 false。
+    /// </summary>
+    public static bool Paper(Rect r, bool chosen = false, float alpha = 1f)
+    {
+        var cloth = MenuSkin.Cloth;
+        if (cloth == null) { Panel(r); return false; }
+        paperBox ??= new GUIStyle { border = new RectOffset(56, 56, 40, 40) };
+        paperBox.normal.background = cloth.texture;
+        float k = Mathf.Clamp(r.height / 120f, 0.35f, 1f);
+        var matrix = GUI.matrix;
+        var prev = GUI.color;
+        GUIUtility.ScaleAroundPivot(new Vector2(k, k), r.position);
+        // 布的毛邊是透明的：往外多畫一圈，字才不會壓在毛邊上
+        var big = new Rect(r.x - 20f, r.y - 16f, r.width / k + 40f, r.height / k + 32f);
+        GUI.color = new Color(0f, 0f, 0f, 0.28f * alpha);
+        GUI.Box(new Rect(big.x + 4f, big.y + 5f, big.width, big.height), GUIContent.none, paperBox);
+        var tint = chosen ? MenuSkin.ClothChosen : MenuSkin.ClothNormal;
+        GUI.color = new Color(tint.r, tint.g, tint.b, tint.a * alpha);
+        GUI.Box(big, GUIContent.none, paperBox);
+        GUI.matrix = matrix;
+        GUI.color = prev;
+        return true;
+    }
+
+    /// <summary>畫面中間一行提示（沒有用 InteractPrompt 的舊提示）：破紙條＋墨色的字；圖載不到時是原本的白字加陰影</summary>
+    public static void PaperLine(float y, string text, Color color, int fontSize = 22)
+    {
+        var style = new GUIStyle(GUI.skin.label) { fontSize = fontSize, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        float lineH = Mathf.Max(40f, fontSize * 1.6f);
+        var line = new Rect(0f, y, Screen.width, lineH);
+        if (MenuSkin.Cloth == null) { Shadowed(line, text, style, color); return; }
+        if (MenuSkin.Font != null) style.font = MenuSkin.Font;
+        float w = style.CalcSize(new GUIContent(text)).x;
+        Paper(new Rect((Screen.width - w) * 0.5f - lineH * 0.75f, y - 4f, w + lineH * 1.5f, lineH + 8f));
+        var prev = GUI.color;
+        GUI.color = color.r + color.g + color.b > 2.7f ? Ink : OnPaper(color);   // 白字 → 墨色，有顏色的 → 同色系的深色
+        GUI.Label(line, text, style);
+        GUI.color = prev;
+    }
+
+    /// <summary>
+    /// 原本畫深色面板、上面寫亮色字的提示框，換成破紙＋墨色的標楷體：把 GameUI.Panel(r) 換成
+    /// <c>using var paper = GameUI.PaperPanel(r);</c>，後面寫字的程式不用改——
+    /// 範圍裡的字會乘上 PaperTint（GUI.contentColor）變成墨色、字型換成選單的標楷體，離開範圍時還原。
+    /// </summary>
+    public static PaperScope PaperPanel(Rect r, bool chosen = false, float alpha = 1f) => new PaperScope(r, chosen, alpha);
+
+    public readonly struct PaperScope : System.IDisposable
+    {
+        readonly bool active, wasActive;
+        readonly Color content;
+        readonly Font font;
+
+        public PaperScope(Rect r, bool chosen, float alpha)
+        {
+            active = Paper(r, chosen, alpha);
+            wasActive = paperActive;
+            content = GUI.contentColor;
+            font = GUI.skin.font;
+            if (!active) return;
+            GUI.contentColor = PaperTint;
+            if (MenuSkin.Font != null) GUI.skin.font = MenuSkin.Font;
+            paperActive = true;
+        }
+
+        public void Dispose()
+        {
+            if (!active) return;
+            GUI.contentColor = content;
+            GUI.skin.font = font;
+            paperActive = wasActive;
+        }
+    }
+
     // ---------------------------------------------------------------- 卷軸（對話框）
 
     /// <summary>卷軸紙上的字：深墨色（紙是淺色的牛皮紙，白字看不清楚）</summary>
@@ -245,7 +331,7 @@ public static class GameUI
     public static void Key(Rect r, string key, float alpha = 1f, bool onPaper = false)
     {
         var prev = GUI.color;
-        if (onPaper)
+        if (onPaper || paperActive)
         {
             GUI.color = new Color(Ink.r, Ink.g, Ink.b, 0.8f * alpha);
             GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), Texture2D.whiteTexture);
@@ -261,8 +347,11 @@ public static class GameUI
     public static void Shadowed(Rect r, string text, GUIStyle style, Color color)
     {
         var prev = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, 0.8f * color.a);
-        GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, style);
+        if (!paperActive)   // 破紙上不畫黑影
+        {
+            GUI.color = new Color(0f, 0f, 0f, 0.8f * color.a);
+            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, style);
+        }
         GUI.color = color;
         GUI.Label(r, text, style);
         GUI.color = prev;
@@ -283,6 +372,20 @@ public static class GameUI
     public static void Banner(string text, Color color, float alpha = 1f)
     {
         var style = new GUIStyle(Title) { fontSize = 28 };
+        if (MenuSkin.Cloth != null)
+        {
+            // 破紙條：一塊布，上面墨色的字（原本的顏色換成紙上看得清楚的深色）
+            if (MenuSkin.Font != null) style.font = MenuSkin.Font;
+            var size = style.CalcSize(new GUIContent(text));
+            float y = Screen.height * 0.32f;
+            Paper(new Rect((Screen.width - size.x) * 0.5f - 44f, y - 10f, size.x + 88f, 64f), false, alpha);
+            var ink = OnPaper(color);
+            var prevColor = GUI.color;
+            GUI.color = new Color(ink.r, ink.g, ink.b, alpha);
+            GUI.Label(new Rect(0f, y, Screen.width, 44f), text, style);
+            GUI.color = prevColor;
+            return;
+        }
         Shadowed(new Rect(0f, Screen.height * 0.32f, Screen.width, 44f), text, style, new Color(color.r, color.g, color.b, alpha));
     }
 
@@ -397,6 +500,7 @@ public class InteractPrompt : MonoBehaviour
     {
         if (focusedOwner == null || string.IsNullOrEmpty(focusedText) || GameUI.OverlayOpen) return;
         var style = new GUIStyle(GameUI.Center) { fontSize = 19, alignment = TextAnchor.MiddleLeft };
+        if (MenuSkin.Font != null) style.font = MenuSkin.Font;   // 破紙上的標楷體（先換好字型，寬度才量得準）
         var size = style.CalcSize(new GUIContent(focusedText));
         string keyName = KeyName;
         float keyBoxW = Mathf.Max(26f, GameUI.Small.CalcSize(new GUIContent(keyName)).x + 12f);
@@ -404,14 +508,14 @@ public class InteractPrompt : MonoBehaviour
         float w = size.x + keyW + 40f, h = 44f;
         var r = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.72f, w, h);
 
-        GameUI.Panel(r, focusedEnabled ? GameUI.Accent : GameUI.MutedColor);
+        using var paper = GameUI.PaperPanel(r);
         float x = r.x + 16f;
         if (focusedEnabled)
         {
             GameUI.Key(new Rect(x, r.y + 9f, keyBoxW, 26f), keyName);
             x += keyW + 4f;
         }
-        GUI.color = focusedEnabled ? GameUI.TextColor : GameUI.MutedColor;
+        GUI.color = focusedEnabled ? GameUI.TextColor : new Color(GameUI.TextColor.r, GameUI.TextColor.g, GameUI.TextColor.b, 0.5f);
         GUI.Label(new Rect(x, r.y, size.x + 8f, h), focusedText, style);
         GUI.color = Color.white;
     }

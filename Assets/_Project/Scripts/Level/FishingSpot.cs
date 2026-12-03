@@ -824,7 +824,7 @@ public sealed class FishingSpot : MonoBehaviour
     /// <summary>畫面下方的小框：「等魚上鉤……　[E] 收竿」</summary>
     void Hint(Rect r, string text)
     {
-        GameUI.Panel(r, GameUI.MutedColor);
+        using var paper = GameUI.PaperPanel(r);   // 破紙提示框（字自動變墨色）
         GUI.color = GameUI.TextColor;
         GUI.Label(new Rect(r.x + 16f, r.y, r.width - 140f, r.height), text, GameUI.Small);
         string key = InteractPrompt.KeyName;

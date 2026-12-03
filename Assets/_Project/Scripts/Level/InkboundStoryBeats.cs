@@ -9,6 +9,8 @@ using UnityEngine.SceneManagement;
 ///      那晚根本沒有什麼黑衣人，全是他的畫變出來的假象，「遺體」也只是一幅畫——他不過是不想再待在村子罷了；
 ///      可是畫裡的墨最近不聽使喚，外面似乎有更大的危機。講完接著開打（InkboundTownEncounter.BeginFight）。
 /// 兩段都只播一次（StoryProgress 的旗標，跟著存檔）；死掉重來不會再播。
+/// 第 2 輪起（BossRematch.Cycles ≥ 1）每次走近他都會講話：這一輪第一次講黑龍往事的下一段（BossCycleStory.Town），
+/// 同一輪死掉重來講短的兩句。
 /// </summary>
 public sealed class InkboundStoryBeats : MonoBehaviour
 {
@@ -19,7 +21,10 @@ public sealed class InkboundStoryBeats : MonoBehaviour
     static readonly Color ElderColor = new Color(0.78f, 0.8f, 0.86f);
     static bool hooked;
     InkboundTownEncounter encounter;
-    bool talking;
+    bool talking, toldThisVisit;
+    int cycles;
+    /// <summary>這一輪的故事聽過了沒（第 1 輪就是原本的 ElderFlag）</summary>
+    string StoryFlag => cycles == 0 ? ElderFlag : ElderFlag + "." + cycles;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => hooked = false;
@@ -46,6 +51,7 @@ public sealed class InkboundStoryBeats : MonoBehaviour
     IEnumerator Start()
     {
         encounter = FindAnyObjectByType<InkboundTownEncounter>();
+        cycles = BossRematch.Cycles;
         if (!StoryProgress.Has(ArrivalFlag)) yield return Arrival();
     }
 
@@ -71,8 +77,9 @@ public sealed class InkboundStoryBeats : MonoBehaviour
 
     void Update()
     {
-        if (talking || encounter == null || encounter.elder == null || StoryProgress.Has(ElderFlag)) return;
-        if (encounter.FightStarted) { StoryProgress.Set(ElderFlag); return; }   // 先動手打起來了：不打斷
+        if (talking || toldThisVisit || encounter == null || encounter.elder == null) return;
+        if (cycles == 0 && StoryProgress.Has(ElderFlag)) return;
+        if (encounter.FightStarted) { StoryProgress.Set(StoryFlag); toldThisVisit = true; return; }   // 先動手打起來了：不打斷
         var player = PlayerHealth.Find();
         if (player == null || player.IsDead || StoryDialogue.Active || GameUI.OverlayOpen) return;
         if (!StoryProgress.Has(ArrivalFlag)) return;                              // 先讓到達的那句講完
@@ -93,7 +100,13 @@ public sealed class InkboundStoryBeats : MonoBehaviour
         if (face.sqrMagnitude > 0.01f) elder.rotation = Quaternion.LookRotation(face);
 
         bool done = false;
-        StoryDialogue.Play(new[]
+        toldThisVisit = true;
+        if (cycles > 0)
+        {
+            var says = BossCycleStory.Town(cycles, StoryProgress.Has(StoryFlag));
+            StoryDialogue.Play(BossCycleStory.Lines(says, player.transform, elder, BossCycleStory.TownElder), () => done = true);
+        }
+        else StoryDialogue.Play(new[]
         {
             Him(elder, "……竟然追到畫裡來了。"),
             Me(player, "你就是玄清道人吧？村裡的人說，你跟百足鬥到天亮，遺體被一群黑衣人搶走了。"),
@@ -110,8 +123,9 @@ public sealed class InkboundStoryBeats : MonoBehaviour
         }, () => done = true);
         while (!done) yield return null;
 
-        StoryProgress.Set(ElderFlag);
-        AutoSave.Request("聽遊墨行者說出真相");
+        bool first = !StoryProgress.Has(StoryFlag);
+        StoryProgress.Set(StoryFlag);
+        if (first) AutoSave.Request(cycles == 0 ? "聽遊墨行者說出真相" : "聽遊墨行者說海上黑龍的往事");
         talking = false;
         if (encounter != null)
         {

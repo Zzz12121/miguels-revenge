@@ -347,7 +347,7 @@ public class ShrineTrial : MonoBehaviour
         titleStyle.normal.textColor = lineStyle.normal.textColor = hintStyle.normal.textColor = Color.white;
 
         var box = new Rect(16f, 150f, 230f, PortalOpened ? 50f : 132f);
-        GameUI.Panel(box);
+        using var paper = GameUI.PaperPanel(box);   // 破紙提示框（字自動變墨色）
         GUI.color = GameUI.Accent;
         GUI.Label(new Rect(box.x + 10f, box.y + 4f, box.width - 20f, 20f), "祠堂的試煉", titleStyle);
 
