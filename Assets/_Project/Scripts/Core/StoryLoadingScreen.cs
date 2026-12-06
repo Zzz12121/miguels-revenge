@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 主畫面按「開始遊戲」之後、真正進到漁村之前的載入畫面：主畫面的舊宣紙底，下方一長條破布當進度條，進度的部分染成朱紅
+/// 主畫面按「開始遊戲」之後、真正進到漁村之前的載入畫面（遊戲裡換場景也用這個，GameManager.LoadScene 自動打開）：主畫面的舊宣紙底，下方一長條破布當進度條，進度的部分染成朱紅
 /// （跟選項、暫停選單同一套風格，MenuSkin；圖載不到時是一片墨黑加一條細的朱紅進度條）。
 /// 進度條偶爾會倒退一截（像載到一半又重來一點），停一下再繼續往前；跑到 100% 才切換到漁村。
 ///
@@ -63,6 +63,28 @@ public sealed class StoryLoadingScreen : MonoBehaviour
         }
     }
 
+    // 要去的場景真的載入了（SceneManager.sceneLoaded）。不能只看現在的場景名字：重新載入同一個場景（孤島倒下重來）時一開始就一樣
+    bool arrived;
+    void OnEnable() => SceneManager.sceneLoaded += Loaded;
+    void OnDisable() => SceneManager.sceneLoaded -= Loaded;
+    void Loaded(Scene s, LoadSceneMode m) { if (m == LoadSceneMode.Single && s.name == targetScene) arrived = true; }
+
+    /// <summary>
+    /// 不換場景、只是在原地等一件事（倒下後在暫居地 / 檢查點重生，DeathScreen 用）：同一個載入畫面，
+    /// done() 變成 true 之前進度條最多跑到 90%，之後跑完、淡掉
+    /// </summary>
+    public static StoryLoadingScreen ShowUntil(System.Func<bool> done)
+    {
+        var go = new GameObject("StoryLoadingScreen (local)");
+        DontDestroyOnLoad(go);
+        var s = go.AddComponent<StoryLoadingScreen>();
+        s.localDone = done;
+        s.targetScene = SceneManager.GetActiveScene().name;
+        return s;
+    }
+
+    System.Func<bool> localDone;
+
     /// <summary>給 GameManager.HoldSceneActivation：進度條跑到底、停一下，就可以切換到漁村</summary>
     bool Ready() => this == null || (readyAt >= 0f && Time.unscaledTime - readyAt > 0.25f);
 
@@ -70,8 +92,7 @@ public sealed class StoryLoadingScreen : MonoBehaviour
     {
         float now = Time.unscaledTime, dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f), e = now - startedAt;
         // 實際的載入進度：還在主畫面時看 GameManager；已經切到漁村了就是 100%
-        bool arrived = SceneManager.GetActiveScene().name == targetScene;
-        float real = arrived ? 1f : gm != null && gm.IsLoading ? gm.LoadProgress : 0f;
+        float real = localDone != null ? (localDone() ? 1f : 0.85f) : arrived ? 1f : gm != null && gm.IsLoading ? gm.LoadProgress : 0f;
 
         if (retreatT >= 0f)
         {
@@ -110,7 +131,14 @@ public sealed class StoryLoadingScreen : MonoBehaviour
         flash = Mathf.MoveTowards(flash, 0f, dt * 2.5f);
 
         if (readyAt < 0f && shown >= 0.999f && setbacks.Count == 0 && retreatT < 0f) readyAt = now;
-        // 進到漁村、新場景開始淡入：一起淡掉
+        // 進到漁村、新場景開始淡入：一起淡掉（原地等的：進度條跑完就淡掉）
+        if (localDone != null)
+        {
+            if (readyAt >= 0f && leaveAt < 0f && now - readyAt > 0.25f) leaveAt = now;
+            if (leaveAt >= 0f && now - leaveAt > FadeOut) Destroy(gameObject);
+            if (e > 30f) Destroy(gameObject);   // 保險
+            return;
+        }
         if (arrived && leaveAt < 0f) leaveAt = now;
         if (leaveAt >= 0f && now - leaveAt > FadeOut) Destroy(gameObject);
         // 保險：GameManager 不見了、或沒有在載入（開始遊戲被擋下來）

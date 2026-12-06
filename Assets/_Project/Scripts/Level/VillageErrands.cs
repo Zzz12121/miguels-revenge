@@ -386,7 +386,7 @@ public class ErrandRun : MonoBehaviour
             y += (shrine.PortalOpened ? 50f : 132f) + 8f;
 
         var box = new Rect(16f, y, 230f, 88f);
-        GameUI.Panel(box);
+        using var paper = GameUI.PaperPanel(box);   // 破紙提示框（字自動變墨色）
         GUI.color = GameUI.Accent;
         GUI.Label(new Rect(box.x + 10f, box.y + 4f, box.width - 20f, 20f), "跑腿", titleStyle);
         string text = picked ? $"把包裹交給海邊那排最西邊的房子門口，穿{ReceiverLook}衣服的人"

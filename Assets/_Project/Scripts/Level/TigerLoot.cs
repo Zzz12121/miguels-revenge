@@ -53,7 +53,7 @@ public class LootPickup : MonoBehaviour
     {
         VillageWallet.Add(resourceKey, amount);
         GameAudio.Play("SFX/RPG/dropLeather", transform.position, 0.8f, 1.1f, 0.05f, 0.3f);
-        ItemToast.Show(displayName, amount, "可以拿去鐵匠鋪升級武器");
+        ItemToast.Show(displayName, amount, "拿去鐵匠鋪升級武器，或賣給行商");
         Destroy(gameObject);
     }
 }

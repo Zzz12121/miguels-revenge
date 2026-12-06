@@ -62,6 +62,8 @@ public class VillageReturn : MonoBehaviour
     float overlay, overlayTarget;
     string overlayTitle, overlaySub;
     bool carrying;
+    /// <summary>倒下後要換場景（抬回村子 / 孤島從吊橋重來）：DeathScreen 等換場景的載入畫面，不自己開</summary>
+    public static bool Carrying => host != null && host.carrying;
 
     void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
     void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -124,16 +126,31 @@ public class VillageReturn : MonoBehaviour
     {
         carrying = true;
         wakePending = true;
-        yield return new WaitForSecondsRealtime(1.3f);
-        overlayTitle = "你倒下了……";
-        overlaySub = "村民把你抬回了村子";
+        // 倒下的畫面（DeathScreen：紙撕開、全黑）播完才開始載入；它蓋著的時候不用再寫字
+        yield return WaitDeathScreen();
+        overlayTitle = overlaySub = null;   // 倒下的提示由 DeathScreen 畫，這裡只是一片黑
         overlayTarget = 1f;
         while (overlay < 0.999f) yield return null;
         yield return new WaitForSecondsRealtime(0.6f);
         var gm = GameManager.Instance;
         GameManager.NextArrivalEvent = "倒下後被抬回漁村";
-        if (gm != null) gm.LoadLevel(VillageScene);
+        if (gm != null) { gm.LoadLevel(VillageScene); ShowLoadingScreen(); }
         else SceneManager.LoadScene(VillageScene);
+    }
+
+    /// <summary>等倒下的畫面撕完紙、全黑（沒有的話照原本等 1.3 秒）</summary>
+    static IEnumerator WaitDeathScreen()
+    {
+        float t0 = Time.unscaledTime;
+        yield return null;
+        while (Time.unscaledTime - t0 < 1.3f || (DeathScreen.Playing && !DeathScreen.Torn && Time.unscaledTime - t0 < 8f)) yield return null;
+    }
+
+    /// <summary>換場景時底下是載入畫面（StoryLoadingScreen）：黑幕收起來讓它露出來</summary>
+    void ShowLoadingScreen()
+    {
+        overlayTitle = overlaySub = null;
+        overlayTarget = 0f;
     }
 
     /// <summary>霧海孤島倒下：畫面暗下來 → 重新載入 ForestIsland（玩家回到進島時的狀態，出生點在吊橋上）</summary>
@@ -141,14 +158,13 @@ public class VillageReturn : MonoBehaviour
     {
         carrying = true;
         bridgeRestartPending = true;
-        yield return new WaitForSecondsRealtime(1.3f);
-        overlayTitle = "你倒下了……";
-        overlaySub = "從吊橋上重新來過";
+        yield return WaitDeathScreen();
+        overlayTitle = overlaySub = null;
         overlayTarget = 1f;
         while (overlay < 0.999f) yield return null;
         yield return new WaitForSecondsRealtime(0.5f);
         var gm = GameManager.Instance;
-        if (gm != null) gm.ReloadLevel();
+        if (gm != null) { gm.ReloadLevel(); ShowLoadingScreen(); }
         else SceneManager.LoadScene(BridgeRestartScene);
     }
 
@@ -156,7 +172,7 @@ public class VillageReturn : MonoBehaviour
     IEnumerator WakeOnBridge()
     {
         bridgeRestartPending = false;
-        overlay = overlayTarget = 1f;
+        if (GameManager.Instance == null) overlay = overlayTarget = 1f;   // 有 GameManager 時載入畫面蓋著
         yield return null;
         yield return null;   // 等新場景的 Start 跑完（玩家狀態套用完）
         while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
@@ -175,7 +191,7 @@ public class VillageReturn : MonoBehaviour
     IEnumerator WakeInVillage()
     {
         wakePending = false;
-        overlay = overlayTarget = 1f;
+        if (GameManager.Instance == null) overlay = overlayTarget = 1f;   // 有 GameManager 時載入畫面蓋著
         yield return null;
         yield return null; // 等新場景的 Start 跑完（暫居地設好 wakePoint）
         var p = PlayerHealth.Find();

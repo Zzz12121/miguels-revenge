@@ -34,9 +34,11 @@ public class CentipedeCredits : MonoBehaviour
     const float HoldSeconds = 5f;      // 完整片尾與通關資訊留足閱讀時間
 
     static bool hooked;
+    /// <summary>河鎮的老者倒下之後、片尾之前要先演的（BossRematch：打完第 3 輪，道士決定帶大家出海）。用一次就清掉</summary>
+    public static System.Func<IEnumerator> BeforeTownCredits;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => hooked = false;
+    static void ResetStatics() { hooked = false; BeforeTownCredits = null; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -107,6 +109,13 @@ public class CentipedeCredits : MonoBehaviour
     {
         if (started) return;
         started = true;
+        StartCoroutine(BurrowThenPortal());
+    }
+
+    /// <summary>百足鑽進地底、散成灰（CentipedeBurrow），之後地上才浮出道士的符印（ForestInkboundPortal）</summary>
+    IEnumerator BurrowThenPortal()
+    {
+        yield return CentipedeBurrow.Run(boss);
         ForestInkboundPortal.BeginAfterDefeat(boss);
     }
 
@@ -120,6 +129,9 @@ public class CentipedeCredits : MonoBehaviour
     IEnumerator Roll()
     {
         for (float t = 0f; t < AfterDefeat; t += Time.deltaTime) yield return null;
+        var before = BeforeTownCredits;
+        BeforeTownCredits = null;
+        if (before != null) { var e = before(); if (e != null) yield return e; }
 
         // Restore the original blue-flame victory presentation for the final elder.
         // The centipede portal still bypasses it; only this ending waits for confirmation.

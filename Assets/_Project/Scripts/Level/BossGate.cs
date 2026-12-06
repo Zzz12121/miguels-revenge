@@ -177,9 +177,8 @@ public class BossGate : MonoBehaviour
     void OnGUI()
     {
         if (state != GateState.Closed || !PlayerCanInteract()) return;
-        var style = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         GUI.color = Color.white;
-        GUI.Label(new Rect(0, Screen.height * 0.62f, Screen.width, 40f), $"按 {interactKey} 推開大門", style);
+        GameUI.PaperLine(Screen.height * 0.62f, $"按 {interactKey} 推開大門", Color.white);   // 破紙條提示
     }
 
     void OnDrawGizmos()

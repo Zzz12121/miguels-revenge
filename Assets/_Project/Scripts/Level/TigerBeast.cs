@@ -10,6 +10,8 @@ using UnityEngine;
 ///   玩家死了：在原地趴下，不追、不走開；玩家再走近才又起來。
 ///   被打中 fleeHits 下以後再吼一聲，轉身逃回竹林深處的巢穴（fleeTarget），原地留下一張虎皮和一對虎牙（TigerLoot，拿去鐵匠鋪升級武器）；
 ///   回到巢穴就趴在窩裡休息（Den），不再起來打。
+///   每打倒道士一輪（BossRematch.Cycles）只出現一次：這一輪已經打跑過了，進村子時牠就趴在巢穴裡（不掉東西、打不到），
+///   等下一輪才又回到空地上（StoryProgress 的旗標 tiger.cycle.N，跟著存檔）。
 /// 不會死。模型是 Tripo 的四足骨架（沒有動畫），所有動作都是在 LateUpdate 用程式擺骨頭：
 /// 每幀先把骨頭放回原本的姿勢，再依狀態疊上走路 / 奔跑的步伐、趴下、吼叫、飛撲、揮爪。
 /// </summary>
@@ -113,7 +115,17 @@ public class TigerBeast : MonoBehaviour, IDamageable
         restFor = Random.Range(restTime.x, restTime.y) * 0.5f;   // 第一次早一點起來走走
         lastPos = transform.position;
         lastYaw = transform.eulerAngles.y;
+        // 這一輪已經打跑過了：直接趴在巢穴裡
+        if (StoryProgress.Has(CycleFlag))
+        {
+            transform.position = new Vector3(fleeTarget.x, Ground(fleeTarget), fleeTarget.z);
+            lastPos = transform.position;
+            SetState(State.Den);
+        }
     }
+
+    /// <summary>這一輪（打倒道士幾輪）打跑過雙尾虎了</summary>
+    public static string CycleFlag => "tiger.cycle." + BossRematch.Cycles;
 
     void FindBones()
     {
@@ -356,6 +368,7 @@ public class TigerBeast : MonoBehaviour, IDamageable
     void StartFlee()
     {
         SetState(State.Fleeing);
+        StoryProgress.Set(CycleFlag);
         GameAudio.Play("SFX/dragon_roar", transform.position, 1f, 0.72f, 0f, 1f, 80f);
         ThirdPersonCamera.ShakeMain(0.2f, 0.8f);
         // 原地留下虎皮、虎牙（舊的草藥不再出現）

@@ -152,6 +152,15 @@ public class AutoSave : MonoBehaviour
         float a = Mathf.Clamp01(since / 0.25f) * Mathf.Clamp01((2.6f - since) / 0.6f);
         string text = $"已自動存檔　{shownReason}";
         var r = new Rect(0f, Screen.height - 64f, Screen.width - 36f, 26f);
+        if (MenuSkin.Cloth != null)
+        {
+            // 一小塊破紙，上面墨色的字（跟其他提示同一個風格）
+            float tw = style.CalcSize(new GUIContent(text)).x;
+            GameUI.Paper(new Rect(r.xMax - tw - 22f, r.y - 8f, tw + 40f, r.height + 16f), false, a);
+            style.normal.textColor = new Color(MenuSkin.Ink.r, MenuSkin.Ink.g, MenuSkin.Ink.b, 0.95f * a);
+            GUI.Label(r, text, style);
+            return;
+        }
         style.normal.textColor = new Color(0f, 0f, 0f, 0.6f * a);
         GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), text, style);
         style.normal.textColor = new Color(1f, 0.94f, 0.82f, 0.9f * a);

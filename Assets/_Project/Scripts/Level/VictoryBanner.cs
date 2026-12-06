@@ -9,6 +9,8 @@ using UnityEngine;
 ///   VictoryBanner.SlowMotion(0.25f, 0.9f);                     // 擊殺瞬間的慢動作（可以不用）
 ///
 /// 全部用「真實時間」計時，所以慢動作或暫停都不會影響標題的節奏。
+/// 破紙風格（選單的圖載得到時）：暗色橫帶換成一條從中間往兩邊展開的破布，標題是墨色的標楷體，
+/// 標題和副標題之間一筆朱紅，右邊蓋一方朱印（大標題「勝」、小標題「戰」）；圖載不到時照原本的暗帶金字。
 /// </summary>
 public class VictoryBanner : MonoBehaviour
 {
@@ -133,6 +135,7 @@ public class VictoryBanner : MonoBehaviour
         float cy = h * centerY;
         Matrix4x4 oldMatrix = GUI.matrix;
         Color oldColor = GUI.color;
+        if (MenuSkin.Cloth != null) { DrawPaper(t, total, alpha, w, h, cy); GUI.matrix = oldMatrix; GUI.color = oldColor; return; }
 
         // 一開始整個畫面閃一下
         if (flash > 0f && t < 0.5f)
@@ -201,6 +204,88 @@ public class VictoryBanner : MonoBehaviour
     }
 
     static float EaseOut(float k) => 1f - (1f - k) * (1f - k) * (1f - k);
+
+    GUIStyle sealStyle;
+
+    /// <summary>破紙風格：一條破布從中間往兩邊展開，墨色的標題砸下來，底下一筆朱紅、再下面副標題，右邊一方朱印</summary>
+    void DrawPaper(float t, float total, float alpha, float w, float h, float cy)
+    {
+        var m0 = GUI.matrix;
+        var font = MenuSkin.Font;
+        if (font != null && titleStyle.font != font)
+        {
+            titleStyle.font = subStyle.font = font;
+            layoutW = 0;   // 換了字型：重新量寬度
+        }
+        if (layoutW != Screen.width || layoutH != Screen.height) MeasureTitle(w, h);
+        Color ink = MenuSkin.Ink;
+
+        // 一開始閃一下紙色
+        if (flash > 0f && t < 0.5f)
+        {
+            GUI.color = new Color(1f, 0.96f, 0.88f, flash * 0.7f * (1f - t / 0.5f));
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), Texture2D.whiteTexture);
+        }
+
+        // 破布條：從中間往兩邊展開
+        float open = EaseOut(Mathf.Clamp01(t / (fadeIn * 0.9f)));
+        float fullW = Mathf.Min(Mathf.Max(titleWidth * 1.3f + 200f * size, w * 0.42f * size), w * 0.96f);
+        float stripH = h * (subtitle.Length > 0 ? 0.27f : 0.2f) * size;
+        float stripW = Mathf.Max(stripH * 1.2f, fullW * open);
+        var strip = new Rect((w - stripW) * 0.5f, cy - stripH * 0.52f, stripW, stripH + (subtitle.Length > 0 ? h * 0.05f * size : 0f));
+        GameUI.Paper(strip, false, alpha);
+
+        // 朱紅一筆（標題底下，跟著布一起刷開）
+        float lineGap = h * 0.075f * size;
+        var brush = MenuSkin.BrushStroke;
+        if (brush != null)
+        {
+            float bw = Mathf.Min(titleWidth * 1.1f, stripW * 0.8f), bh = Mathf.Max(10f, h * 0.035f * size);
+            GUI.color = new Color(1f, 1f, 1f, 0.85f * alpha);
+            GUI.DrawTexture(new Rect(w * 0.5f - bw * 0.5f, cy + lineGap - bh * 0.5f, bw * open, bh), brush);
+        }
+
+        // 標題：一開始比較大，縮到定位後繼續很慢地放大；墨色，底下淡淡一層紙色（墨滲進紙裡）
+        float scale = Mathf.Lerp(1.18f, 1f, EaseOut(Mathf.Clamp01(t / fadeIn))) + 0.04f * Mathf.Clamp01(t / total);
+        GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), new Vector2(w * 0.5f, cy));
+        titleStyle.fontSize = titleFontSize;
+        var titleRect = new Rect(0f, cy - h * 0.1f, w, h * 0.2f);
+        GUI.color = new Color(1f, 0.95f, 0.85f, 0.4f * alpha);
+        GUI.Label(new Rect(titleRect.x + 2f, titleRect.y + 2f, titleRect.width, titleRect.height), title, titleStyle);
+        GUI.color = new Color(ink.r, ink.g, ink.b, alpha);
+        GUI.Label(titleRect, title, titleStyle);
+        GUI.matrix = m0;
+
+        // 副標題：晚一點出現
+        if (subtitle.Length > 0)
+        {
+            float subAlpha = alpha * Mathf.SmoothStep(0f, 1f, (t - fadeIn * 0.6f) / (fadeIn * 0.7f));
+            subStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(h * 0.028f * Mathf.Lerp(0.6f, 1f, size)));
+            var subRect = new Rect(0f, cy + lineGap + h * 0.02f * size, w, h * 0.05f * size);
+            GUI.color = new Color(ink.r, ink.g, ink.b, 0.82f * subAlpha);
+            GUI.Label(subRect, subtitle, subStyle);
+        }
+
+        // 朱印：布的右上角，布展開之後蓋上去
+        float stamp = Mathf.Clamp01((t - fadeIn * 0.7f) / 0.25f);
+        if (stamp > 0f)
+        {
+            float s = Mathf.Max(28f, h * 0.075f * size) * Mathf.Lerp(1.5f, 1f, stamp);
+            var c = new Vector2(strip.xMax - s * 0.55f, strip.y + s * 0.6f);
+            GUIUtility.RotateAroundPivot(-6f, c);
+            var r = new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s);
+            Color red = MenuSkin.Cinnabar;
+            GUI.color = new Color(red.r, red.g, red.b, 0.9f * alpha * stamp);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            sealStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            if (font != null) sealStyle.font = font;
+            sealStyle.fontSize = Mathf.RoundToInt(s * 0.62f);
+            sealStyle.normal.textColor = Color.white;
+            GUI.color = new Color(1f, 0.93f, 0.85f, alpha * stamp);
+            GUI.Label(r, size >= 1f ? "勝" : "戰", sealStyle);
+            GUI.matrix = m0;
+        }
+    }
 
     /// <summary>算出標題的字級和寬度。標題比畫面的 86% 還寬就把字縮小到剛好</summary>
     void MeasureTitle(float w, float h)

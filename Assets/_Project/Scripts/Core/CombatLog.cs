@@ -28,7 +28,9 @@ public class CombatRecord
 ///   - 結束：7 秒都沒有再交手（對手全倒 = 勝利，不然 = 脫離）、玩家倒下（敗北）、換場景
 ///   - 記下：時間、地點、對手、結果、花了多久、命中幾下、造成 / 受到多少傷害、打倒幾個
 /// 木樁人偶、僧侶過招算「練習」。打到火把、石頭、樹這些東西不算戰鬥。
-/// 紀錄存在 Application.persistentDataPath/combat_history.json（最多留 200 場），關掉遊戲再開還在；
+/// 紀錄每個存檔欄位各存一份：Application.persistentDataPath/combat_history_1.json ~ _3.json（最多留 200 場），關掉遊戲再開還在；
+/// 換存檔欄位時重新讀那一欄的；沒選欄位（編輯器直接從漁村按 Play）用 combat_history.json。舊版共用的那一份第一次讀存檔一時搬過去。
+/// 刪除存檔時一起刪掉（SaveSystem.DeleteSlot）。
 /// batchmode（自動測試）只記在記憶體裡，不寫檔。暫居地的戰鬥紀錄簿（CombatHistoryBook）會把它們列出來。
 /// </summary>
 public class CombatLog : MonoBehaviour
@@ -56,10 +58,13 @@ public class CombatLog : MonoBehaviour
     /// <summary>最近一次敗北（這次開遊戲以來；沒有就是 null）</summary>
     public static CombatRecord LastDefeat { get; private set; }
 
-    static string FilePath => Path.Combine(Application.persistentDataPath, "combat_history.json");
+    static string FilePath => PathFor(SaveSystem.ActiveSlot);
+    /// <summary>那一個存檔欄位的戰鬥紀錄檔（slot &lt; 0 = 沒選欄位）</summary>
+    public static string PathFor(int slot) => Path.Combine(Application.persistentDataPath, slot >= 0 ? $"combat_history_{slot + 1}.json" : "combat_history.json");
+    static string loadedPath;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { data = null; host = null; Recorded = null; LastDefeat = null; }
+    static void ResetStatics() { data = null; loadedPath = null; host = null; Recorded = null; LastDefeat = null; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -71,12 +76,19 @@ public class CombatLog : MonoBehaviour
 
     static void Load()
     {
-        if (data != null) return;
+        // 換了存檔欄位：重新讀那一欄的紀錄
+        string path = FilePath;
+        if (data != null && loadedPath == path) return;
+        if (data != null && loadedPath != null && loadedPath != path) LastDefeat = null;
+        loadedPath = path;
         data = new Data();
         if (Application.isBatchMode) return;
         try
         {
-            if (File.Exists(FilePath)) data = JsonUtility.FromJson<Data>(File.ReadAllText(FilePath)) ?? new Data();
+            // 舊版所有存檔共用一份：第一次讀存檔一的時候搬過去（跟舊的 save.json 一樣當成存檔一的）
+            string legacy = PathFor(-1);
+            if (SaveSystem.ActiveSlot == 0 && !File.Exists(path) && File.Exists(legacy)) File.Copy(legacy, path);
+            if (File.Exists(path)) data = JsonUtility.FromJson<Data>(File.ReadAllText(path)) ?? new Data();
         }
         catch (System.Exception e) { Debug.LogWarning($"[CombatLog] 讀不到戰鬥紀錄：{e.Message}"); data = new Data(); }
         if (data.records == null) data.records = new List<CombatRecord>();
@@ -85,7 +97,7 @@ public class CombatLog : MonoBehaviour
     static void Save()
     {
         if (Application.isBatchMode || data == null) return;
-        try { File.WriteAllText(FilePath, JsonUtility.ToJson(data, true)); }
+        try { File.WriteAllText(loadedPath ?? FilePath, JsonUtility.ToJson(data, true)); }
         catch (System.Exception e) { Debug.LogWarning($"[CombatLog] 存不了戰鬥紀錄：{e.Message}"); }
     }
 

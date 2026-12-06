@@ -145,7 +145,9 @@ public class BossHealth : MonoBehaviour, IDamageable
         GUI.color = new Color(0.7f, 0.08f, 0.08f);
         GUI.DrawTexture(new Rect(x, y, w * (Health / maxHealth), h), Texture2D.whiteTexture);
 
-        if (IsDead && ShowDefeatLabel)
+        if (IsDead && ShowDefeatLabel && MenuSkin.Cloth != null)
+            GameUI.PaperLine(Screen.height * 0.3f, "強敵已擊敗", new Color(1f, 0.85f, 0.4f), 52);   // 破紙條（跟其他提示同一個風格）
+        else if (IsDead && ShowDefeatLabel)
         {
             GUI.color = new Color(1f, 0.85f, 0.4f);
             var style = new GUIStyle(GUI.skin.label) { fontSize = 52, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };

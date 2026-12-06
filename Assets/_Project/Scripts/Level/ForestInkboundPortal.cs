@@ -107,8 +107,13 @@ public sealed class ForestInkboundPortal : MonoBehaviour
             var p=PlayerHealth.Find();
             if(!p||p.IsDead||GameManager.Instance&&GameManager.Instance.IsLoading)return;
             Vector3 delta=p.transform.position-PortalPosition;delta.y=0;
-            if(delta.sqrMagnitude<=triggerRadius*triggerRadius&&Mathf.Abs(p.FeetY-PortalPosition.y)<.7f)
-                StartCoroutine(SinkAndTravel(p));
+            // 地上浮出的是道士的符印：走近時由玩家自己決定要不要進去（互動鍵），不會一踩上去就被吸進去
+            float distance=delta.magnitude;
+            if(distance<=triggerRadius+1.5f&&Mathf.Abs(p.FeetY-PortalPosition.y)<1.2f)
+            {
+                InteractPrompt.Offer(this,distance,"進入道士的符印查看");
+                if(InteractPrompt.Pressed(this))StartCoroutine(SinkAndTravel(p));
+            }
         }
     }
     void Acquire(PlayerHealth p)

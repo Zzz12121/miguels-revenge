@@ -60,3 +60,6 @@ __pycache__/
 /Assets/DynamicBone.meta
 /Assets/_Project/Resources/VFX/
 /Assets/_Project/Resources/VFX.meta
+#   Heroic Fantasy Creatures - Black Dragon（兩個 Boss 都打倒後在村莊海上飛的黑龍，VillageBlackDragon）：模型、飛行動畫、材質、貼圖放在 Assets/_Project/Resources/Creatures/BlackDragon
+/Assets/_Project/Resources/Creatures/
+/Assets/_Project/Resources/Creatures.meta

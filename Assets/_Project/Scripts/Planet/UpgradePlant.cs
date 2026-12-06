@@ -228,6 +228,15 @@ public class UpgradePlant : MonoBehaviour
         }
     }
 
+    /// <summary>一個選項：破紙上是一小塊布（滑鼠移上去染成朱紅）；沒有破紙時是原本的框</summary>
+    static bool OptionCard(Rect r)
+    {
+        if (!GameUI.OnPaperNow) return GameUI.Option(r);
+        bool hover = r.Contains(Event.current.mousePosition);
+        GameUI.Paper(r, hover);
+        return GUI.Button(r, GUIContent.none, GUIStyle.none);
+    }
+
     void OnGUI()
     {
         if (!menuOpen) return; // 互動提示由 InteractPrompt 統一畫
@@ -247,7 +256,8 @@ public class UpgradePlant : MonoBehaviour
         float h = advanced ? 220f : 170f;
         float panelW = w * 3f + gap * 2f + 60f, panelH = h + 150f;
         var panel = new Rect((Screen.width - panelW) * 0.5f, (Screen.height - panelH) * 0.5f, panelW, panelH);
-        GameUI.Panel(panel);
+        // 破紙風格：一大塊破布，三個選項各是一小塊布（滑鼠移上去染成朱紅），字是墨色的標楷體
+        using var paper = GameUI.PaperPanel(panel);
         GUI.color = GameUI.Accent;
         GUI.Label(new Rect(panel.x, panel.y + 18f, panel.width, 44f), advanced ? "選擇一項進階能力" : "選擇一項能力升級", GameUI.Title);
         if (advanced)
@@ -277,7 +287,7 @@ public class UpgradePlant : MonoBehaviour
         for (int i = 0; i < titles.Length; i++)
         {
             var r = new Rect(x0 + i * (w + gap), y0, w, h);
-            if (GameUI.Option(r)) chosen = i;
+            if (OptionCard(r)) chosen = i;
             GameUI.Key(new Rect(r.x + (w - 26f) * 0.5f, r.y + 12f, 26f, 26f), (i + 1).ToString());
             GUI.color = GameUI.Accent;
             GUI.Label(new Rect(r.x, r.y + 48f, r.width, 36f), titles[i], nameStyle);

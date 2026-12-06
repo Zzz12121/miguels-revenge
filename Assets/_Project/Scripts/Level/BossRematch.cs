@@ -5,31 +5,52 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 兩個 Boss（遊墨行者＝玄清道人：道場 → 畫中河鎮；百足駭骨：霧海孤島）打倒之後的村莊與再戰（自動執行，不用改場景）：
-///   - 記下各打倒幾次（StoryProgress.elderWins / centipedeWins，跟著存檔）
-///   - 只打倒其中一個回到村子：跟村長、女鐵匠、藥師、僧侶說話，他們會提醒還有事要做（每次回村每人講一次）
-///   - 打倒道士之後，村長家後院的門直接通往霧海孤島（DojoGate 換目的地）
-///   - 兩個都打倒過：大家說「好像一切都結束了，卻還是很不安」；後院的門照舊通往道場（道場的山路也通往孤島），可以一直再戰，
-///     每多打倒一次，那個 Boss 下次生命 +30%、打到玩家的傷害 +15%（PlayerHealth.IncomingDamageScale，只在 Boss 的場景）
-///   - 兩個都打倒過之後可以找僧侶修行：沙漠能力植物的同一套選項（UpgradePlant 的選單），
-///     每打倒一次 Boss 多一次修行（兩個第一次打倒 = 2 次）
+/// 打倒 Boss 的「輪」與再戰（自動執行，不用改場景）：
+///   - 一輪 = 道場的道士（打到他逃進畫裡）→ 霧海孤島的百足 → 畫中河鎮的道士，照這個順序打完才算一輪
+///     （StoryProgress.cycles / cycleStep，跟著存檔）。道場那幅畫會藏起來（InkboundTownEntranceBridge），
+///     要先去孤島打百足，百足鑽進地底後地上浮出道士的符印，從那裡進畫裡
+///   - 每次跟道士對決，他多講一段海上黑龍的往事（BossCycleStory）；打完第 3 輪，他決定帶大家去打最後一戰
+///   - 打倒畫中的道士、片尾之後回到村子：在暫居地醒來
+///   - 一輪打到一半：孤島上有檢查點和一艘船（IslandCycle），可以先坐船回村子整頓；
+///     這時村長家後院的門直接通往孤島的檢查點
+///   - 還沒打完第一輪就回到村子：村長、女鐵匠、藥師、僧侶提醒下一步；打完過一輪：大家說好像都結束了卻還是不安；
+///     打完第 3 輪：女書生、藥師、僧侶、老漁夫、女鐵匠、村長說準備好出海了（這幾句每一輪只講一次，跟著存檔）；
+///     五個人都找過一遍就到海邊集合，打最後一戰的第一場（FinalGathering）
+///   - 村民的閒聊、分享道人往事的對話庫（VillageChatter）
+///   - 每打完一輪，三場 Boss 下次生命 +30%、打到玩家的傷害 +15%（PlayerHealth.IncomingDamageScale，只在 Boss 的場景）
+///   - 打完過一輪之後可以找僧侶修行：沙漠能力植物的同一套選項（UpgradePlant 的選單），每打完一輪多兩次修行
 /// </summary>
 public static class BossRematch
 {
     public const string DojoScene = "DojoArena_ArchitecturePreview", IslandScene = "ForestIsland";
     public const float HealthPerWin = 0.3f, DamagePerWin = 0.15f;
+    /// <summary>打完這麼多輪，道士決定帶大家去打最後一戰</summary>
+    public const int FinalCycles = 3;
+    /// <summary>這一輪摸過孤島的檢查點：死掉重來、從村子過去都從那裡開始（換下一輪時清掉）</summary>
+    public const string IslandCheckpointFlag = "island.checkpoint";
 
+    /// <summary>打完幾輪</summary>
+    public static int Cycles => StoryProgress.Current.cycles;
+    /// <summary>這一輪打到哪裡：0 = 該去道場、1 = 道士逃了，該去孤島、2 = 百足倒了，該進畫裡</summary>
+    public static int Step => StoryProgress.Current.cycleStep;
     public static int ElderWins => StoryProgress.Current.elderWins;
-    /// <summary>舊存檔只有 centipedeDefeated：當成打倒過一次</summary>
     public static int CentipedeWins => Mathf.Max(StoryProgress.Current.centipedeWins, StoryProgress.Current.centipedeDefeated ? 1 : 0);
-    public static bool ElderDown => ElderWins > 0;
-    public static bool CentipedeDown => CentipedeWins > 0;
-    public static bool BothDown => ElderDown && CentipedeDown;
-    public static int LessonsAvailable => BothDown ? Mathf.Max(0, ElderWins + CentipedeWins - StoryProgress.Current.lessonsLearned) : 0;
-    public static float HealthScale(int wins) => 1f + HealthPerWin * wins;
-    public static float DamageScale(int wins) => 1f + DamagePerWin * wins;
+    /// <summary>打完過一輪（道士、百足都打倒過）</summary>
+    public static bool BothDown => Cycles > 0;
+    public static bool ReadyForFinal => Cycles >= FinalCycles;
+    public static int LessonsAvailable => BothDown ? Mathf.Max(0, Cycles * 2 - StoryProgress.Current.lessonsLearned) : 0;
+    public static float HealthScale(int cycles) => 1f + HealthPerWin * cycles;
+    public static float DamageScale(int cycles) => 1f + DamagePerWin * cycles;
+
+    /// <summary>上一個場景（從村子進孤島、在孤島重新載入：都從檢查點開始）</summary>
+    public static string PreviousScene { get; private set; }
+    /// <summary>打倒畫中的道士：回到村子時在暫居地醒來；這次有沒有算一輪（沒照順序打不算）</summary>
+    public static bool WakeAtResidence, WakeCycleCounted;
+    /// <summary>從孤島坐船回來：在棧橋上岸</summary>
+    public static bool ArriveAtPier;
 
     static bool hooked;
+    static string currentScene;
     static readonly HashSet<string> spoken = new HashSet<string>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -37,6 +58,8 @@ public static class BossRematch
     {
         hooked = false;
         spoken.Clear();
+        PreviousScene = currentScene = null;
+        WakeAtResidence = WakeCycleCounted = ArriveAtPier = false;
         PlayerHealth.IncomingDamageScale = 1f;
     }
 
@@ -53,12 +76,45 @@ public static class BossRematch
 
     static void OnScene(Scene s)
     {
+        PreviousScene = currentScene;
+        currentScene = s.name;
         PlayerHealth.IncomingDamageScale = 1f;
         if (s.name == VillageReturn.VillageScene) spoken.Clear();
         if (s.name != VillageReturn.VillageScene && s.name != DojoScene && s.name != IslandScene && s.name != InkboundTownJourney.Scene) return;
         var go = new GameObject("BossRematch");
         SceneManager.MoveGameObjectToScene(go, s);
         go.AddComponent<BossRematchScene>().Setup(s.name);
+    }
+
+    /// <summary>道士逃進畫裡（道場）：這一輪往下走</summary>
+    public static void ElderFled()
+    {
+        if (Step != 0) return;
+        StoryProgress.Current.cycleStep = 1;
+        AutoSave.Request("玄清道人逃進畫裡");
+    }
+
+    /// <summary>百足倒下（孤島）</summary>
+    public static void CentipedeBeaten()
+    {
+        StoryProgress.Current.centipedeWins = CentipedeWins + 1;
+        if (Step == 1) StoryProgress.Current.cycleStep = 2;
+    }
+
+    /// <summary>畫中的道士倒下：照順序打過來的話算一輪。回傳有沒有算</summary>
+    public static bool TownElderBeaten()
+    {
+        StoryProgress.Current.elderWins++;
+        bool counted = Step == 2;
+        if (counted)
+        {
+            StoryProgress.Current.cycles++;
+            StoryProgress.Current.cycleStep = 0;
+            StoryProgress.Current.flags?.Remove(IslandCheckpointFlag);
+        }
+        WakeAtResidence = true;
+        WakeCycleCounted = counted;
+        return counted;
     }
 
     // ---------------------------------------------------------------- 村民的台詞
@@ -69,18 +125,27 @@ public static class BossRematch
     public static string[] VillageLines(MerchantNPC npc)
     {
         if (npc == null || SceneManager.GetActiveScene().name != VillageReturn.VillageScene) return null;
-        int state = BothDown ? 3 : ElderDown ? 1 : CentipedeDown ? 2 : 0;
+        int state = ReadyForFinal ? 4 : BothDown ? 3 : Step;
         if (state == 0) return null;
         string name = npc.speakerName;
         string key = state + ":" + name;
         if (spoken.Contains(key)) return null;
-        var lines = state == 3 ? Uneasy(name) : System.Array.IndexOf(ReminderNpcs, name) >= 0 ? Reminder(state, name) : null;
+        // 打完過一輪之後的這幾句：每一輪只講一次（記在存檔裡，下次進村子不會重講）
+        string savedKey = "vl." + Cycles + "." + state + "." + name;
+        if (state >= 3 && StoryProgress.Has(savedKey)) return null;
+        if (state == 4 && FinalGathering.Won) return null;
+        string[] lines = state == 4 ? BossCycleStory.Final(name) ?? Uneasy(name)
+                       : state == 3 ? Uneasy(name)
+                       : System.Array.IndexOf(ReminderNpcs, name) >= 0 ? Reminder(state, name) : null;
         if (lines == null) return null;
         spoken.Add(key);
+        if (state >= 3) StoryProgress.Set(savedKey);
+        // 跟道人切磋過的五個人：記下來，都找過一遍就去海邊集合
+        if (state == 4 && System.Array.IndexOf(FinalGathering.Partners, name) >= 0) StoryProgress.Set(FinalGathering.MetFlag(name));
         return lines;
     }
 
-    /// <summary>只打倒一個：1 = 道士倒了、百足還在；2 = 百足倒了、道士還在</summary>
+    /// <summary>第一輪打到一半回到村子：1 = 道士逃進畫裡、該去孤島；2 = 百足倒了、該進畫裡找道士</summary>
     static string[] Reminder(int state, string name)
     {
         bool islandLeft = state == 1;
@@ -88,20 +153,20 @@ public static class BossRematch
         {
             case "村長":
                 return islandLeft
-                    ? new[] { "你從畫裡回來了……道人的事，總算有個交代。", "可是霧海孤島那頭的百足還沒除掉。後院那扇門，現在直接通往孤島了——去吧。" }
-                    : new[] { "百足除掉了？了不起……", "可是那個躲起來的道人，事情還沒了結。從後院的門去道場吧，他的下落就在那裡。" };
+                    ? new[] { "道人逃進畫裡，連畫都不見了？……", "他留下的墨跡往霧海孤島去了。後院那扇門，現在直接通往孤島——去吧。" }
+                    : new[] { "百足鑽進地底下，地上浮出道人的符印？", "那就是他躲著的地方了。後院的門通往孤島，從符印進去找他吧。" };
             case "女鐵匠":
                 return islandLeft
-                    ? new[] { "聽說霧海孤島還有一隻百足駭骨，殼硬得跟鐵一樣。", "傢伙要是不合手，出發前來換一把。" }
+                    ? new[] { "聽說霧海孤島有一隻百足駭骨，殼硬得跟鐵一樣。", "傢伙要是不合手，出發前來換一把。" }
                     : new[] { "百足的殼再硬也被你砍開了。", "可畫裡那個老頭還在，別鬆懈。刀要是鈍了，拿來給我磨。" };
             case "藥師":
                 return islandLeft
-                    ? new[] { "霧海孤島那頭還有一場硬仗……藥帶夠了嗎？", "別逞強，打不過就回來，我幫你配藥。" }
-                    : new[] { "傷養好了就去吧，那位道人還在等你。", "藥帶夠了嗎？沒有的話拿草藥來換。" };
+                    ? new[] { "霧海孤島那頭還有一場硬仗……藥帶夠了嗎？", "別逞強，打不過就坐船回來，我幫你配藥。" }
+                    : new[] { "傷養好了就去吧，那位道人還在畫裡等你。", "藥帶夠了嗎？沒有的話拿草藥來換。" };
             default: // 僧侶
                 return islandLeft
-                    ? new[] { "阿彌陀佛。道人的心結雖然解開了，霧海孤島的百足還在作亂。", "施主，路還沒走完。" }
-                    : new[] { "阿彌陀佛。百足已除，可道人還沒找到。", "施主，去道場吧，答案在那裡。" };
+                    ? new[] { "阿彌陀佛。道人躲進畫裡，畫卻收起來了……", "施主，先去孤島吧。他留下的路，就在那裡。" }
+                    : new[] { "阿彌陀佛。百足已除，道人的符印也現了。", "施主，去吧，答案在畫裡。" };
         }
     }
 
@@ -125,7 +190,7 @@ public static class BossRematch
                 return new[]
                 {
                     "表面上風平浪靜，可是誦經的時候，總覺得有什麼在看著這座山。",
-                    "施主，心裡若不踏實，就來修行吧——貧僧可以教你一些東西。打倒一次那些妖物，就能多修行一次。",
+                    "施主，心裡若不踏實，就來修行吧——貧僧可以教你一些東西。每把道人、百足、道人打過一輪，就能多修行兩次。",
                 };
             case "守祠的師父":
                 return new[] { "道人的事了結了，祠堂的香火卻燒得特別急。", "……天地之間，好像還有什麼沒安定下來。" };
@@ -147,13 +212,11 @@ public static class BossRematch
     static readonly MethodInfo PlantInit = typeof(UpgradePlant).GetMethod("InitPlayerReferences", BindingFlags.Instance | BindingFlags.NonPublic);
     static readonly MethodInfo PlantOpen = typeof(UpgradePlant).GetMethod("OpenMenu", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>還有東西可以學：還沒選路線（基礎三選一），或這條路線的進階能力還沒拿完</summary>
+    /// <summary>還有東西可以學：還沒選路線（基礎三選一）、這條路線的進階能力還沒拿完，或另外兩種基礎能力還沒學完（MonkLessonMenu）</summary>
     public static bool CanLearn()
     {
         var hp = PlayerHealth.Find();
-        var perks = hp != null ? PlayerPerks.For(hp.gameObject) : null;
-        if (perks == null) return false;
-        return perks.UpgradePath == PlayerPerks.Path.None || perks.RollOptions(perks.UpgradePath, 6).Length > 0;
+        return hp != null && MonkLessonMenu.CanLearn(PlayerPerks.For(hp.gameObject));
     }
 
     /// <summary>打開沙漠能力植物的同一個選單（第一次是基礎三選一、之後從路線裡抽進階能力）；選完那個物件會自己刪掉</summary>
@@ -172,85 +235,121 @@ public static class BossRematch
     }
 }
 
-/// <summary>BossRematch 在各場景要做的事：數打倒幾次、Boss 變強、村子裡換門的目的地和僧侶的修行</summary>
+/// <summary>BossRematch 在各場景要做的事：這一輪往下走、Boss 變強、道士講的故事、村子裡換門的目的地、醒來的位置和僧侶的修行</summary>
 public sealed class BossRematchScene : MonoBehaviour
 {
     string scene;
-    int startElder, startCentipede;
+    int cycles;
     BossHealth townHealth;
-    SkeletonCentipedeBossAI centipede;
     bool counted;
     MerchantNPC monk;
+    DojoElderEscape escape;
+    DojoMasterBoss dojoBoss;
+    bool escapeHinted;
+    float escapeDoneAt = -1f;
 
     static readonly Color BannerColor = new Color(1f, 0.55f, 0.4f);
+    string DojoStoryFlag => "dojo.story." + cycles;
 
     public void Setup(string sceneName)
     {
         scene = sceneName;
-        startElder = BossRematch.ElderWins;
-        startCentipede = BossRematch.CentipedeWins;
-        // 在 sceneLoaded 裡（Boss 的 Start 之前）調好生命
-        if (scene == BossRematch.DojoScene) ScaleDojoElder();
+        cycles = BossRematch.Cycles;
+        // 在 sceneLoaded 裡（Boss、開場動畫的 Start 之前）調好生命、換好台詞
+        if (scene == BossRematch.DojoScene) SetupDojo();
         else if (scene == InkboundTownJourney.Scene) ScaleTownElder();
-        else if (scene == BossRematch.IslandScene) ScaleCentipede();
+        else if (scene == BossRematch.IslandScene) gameObject.AddComponent<IslandCycle>().Setup(cycles);
     }
 
-    void ScaleDojoElder()
+    // ---------------------------------------------------------------- 道場
+
+    void SetupDojo()
     {
-        var boss = FindAnyObjectByType<DojoMasterBoss>();
-        if (boss == null) return;
-        PlayerHealth.IncomingDamageScale = BossRematch.DamageScale(startElder);
-        if (startElder <= 0) return;
-        boss.maxHealth *= BossRematch.HealthScale(startElder);
-        var hp = boss.GetComponent<BossHealth>();
-        if (hp != null) { hp.maxHealth = boss.maxHealth; hp.ResetHealth(); }
-        Announce("玄清道人", startElder);
+        dojoBoss = FindAnyObjectByType<DojoMasterBoss>();
+        escape = FindAnyObjectByType<DojoElderEscape>();
+        if (dojoBoss == null) return;
+        PlayerHealth.IncomingDamageScale = BossRematch.DamageScale(cycles);
+        dojoBoss.OnFightStarted += DojoFightStarted;
+        if (cycles > 0)
+        {
+            dojoBoss.maxHealth *= BossRematch.HealthScale(cycles);
+            var hp = dojoBoss.GetComponent<BossHealth>();
+            if (hp != null) { hp.maxHealth = dojoBoss.maxHealth; hp.ResetHealth(); }
+            Announce(BossCycleStory.Elder, cycles);
+        }
+
+        // 開場動畫的對話：第 1 輪是第一次見面，第 2 輪起換成道士講黑龍的往事
+        var says = BossCycleStory.Dojo(cycles, StoryProgress.Has(DojoStoryFlag));
+        var cut = FindAnyObjectByType<DojoOpeningCutscene>();
+        if (cut != null && says != null)
+        {
+            var lines = new DojoOpeningCutscene.DialogueLine[says.Length];
+            for (int i = 0; i < says.Length; i++) lines[i] = new DojoOpeningCutscene.DialogueLine(says[i].player, says[i].text);
+            cut.lines = lines;
+            cut.placeholderDialogue = false;
+            // 第一次見面還不知道他是誰：名字照開場動畫的（老師父）；之後是玄清道人
+            if (cycles > 0)
+            {
+                cut.masterName = BossCycleStory.Elder;
+                cut.masterColor = BossCycleStory.ElderColor;
+            }
+        }
     }
+
+    void DojoFightStarted() => StoryProgress.Set(DojoStoryFlag);
+
+    void Update()
+    {
+        if (scene != BossRematch.DojoScene || escape == null) return;
+        // 打到一半道士逃進畫裡：這一輪往下走（畫捲起來藏好，要去孤島）
+        if (escape.Started) BossRematch.ElderFled();
+        if (escape.Completed && escapeDoneAt < 0f) escapeDoneAt = Time.time;
+        if (!escapeHinted && escapeDoneAt >= 0f && Time.time - escapeDoneAt > 1.5f && !StoryDialogue.Active && !GameUI.OverlayOpen
+            && !InkboundTownEntranceBridge.AnyRevealed)
+        {
+            var p = PlayerHealth.Find();
+            if (p == null || p.IsDead) return;
+            var motor = p.GetComponent<ThirdPersonController>();
+            if (motor != null && !motor.inputEnabled) return;
+            escapeHinted = true;
+            StoryDialogue.Play(BossCycleStory.Monologue(BossCycleStory.AfterEscape, p.transform));
+        }
+    }
+
+    // ---------------------------------------------------------------- 畫中河鎮
 
     void ScaleTownElder()
     {
         var encounter = FindAnyObjectByType<InkboundTownEncounter>();
         if (encounter == null || encounter.elder == null) return;
-        PlayerHealth.IncomingDamageScale = BossRematch.DamageScale(startElder);
-        // 從道場的畫走進來：生命從道場帶過來（已經變強過）；從孤島的符陣掉進來：這裡才變強
-        if (startElder <= 0 || InkboundTownJourney.Pending) return;
-        encounter.elder.maxHealth *= BossRematch.HealthScale(startElder);
-        Announce("遊墨行者", startElder);
+        PlayerHealth.IncomingDamageScale = BossRematch.DamageScale(cycles);
+        // 從道場的畫走進來：生命從道場帶過來（已經變強過）；從孤島的符印進來：這裡才變強
+        if (cycles <= 0 || InkboundTownJourney.Pending) return;
+        encounter.elder.maxHealth *= BossRematch.HealthScale(cycles);
+        Announce(BossCycleStory.TownElder, cycles);
     }
 
-    void ScaleCentipede()
-    {
-        foreach (var b in FindObjectsByType<SkeletonCentipedeBossAI>(FindObjectsInactive.Include))
-        {
-            if (b.IsClone) continue;
-            centipede = b;
-            centipede.OnDefeated += CentipedeDefeated;
-            PlayerHealth.IncomingDamageScale = BossRematch.DamageScale(startCentipede);
-            if (startCentipede > 0)
-            {
-                var hp = b.GetComponent<BossHealth>();
-                if (hp != null) { hp.maxHealth *= BossRematch.HealthScale(startCentipede); hp.ResetHealth(); }
-                Announce("百足駭骨", startCentipede);
-            }
-            break;
-        }
-    }
-
-    static void Announce(string boss, int wins) =>
-        VictoryBanner.ShowSmall($"再戰　{boss}", $"第 {wins + 1} 次交手　生命 ×{BossRematch.HealthScale(wins):0.0#}　傷害 ×{BossRematch.DamageScale(wins):0.0#}", BannerColor);
-
-    void CentipedeDefeated()
-    {
-        if (counted) return;
-        counted = true;
-        StoryProgress.Current.centipedeWins = startCentipede + 1;
-    }
+    public static void Announce(string boss, int cycles) =>
+        VictoryBanner.ShowSmall($"再戰　{boss}", $"第 {cycles + 1} 輪　生命 ×{BossRematch.HealthScale(cycles):0.0#}　傷害 ×{BossRematch.DamageScale(cycles):0.0#}", BannerColor);
 
     void TownDefeated()
     {
         if (counted) return;
         counted = true;
-        StoryProgress.Current.elderWins = startElder + 1;
+        bool cycle = BossRematch.TownElderBeaten();
+        // 剛打完第 3 輪：片尾之前，道士決定帶大家去打最後一戰
+        if (cycle && BossRematch.Cycles == BossRematch.FinalCycles) CentipedeCredits.BeforeTownCredits = Decision;
+    }
+
+    IEnumerator Decision()
+    {
+        var p = PlayerHealth.Find();
+        var encounter = FindAnyObjectByType<InkboundTownEncounter>();
+        Transform elder = encounter != null && encounter.elder != null ? encounter.elder.transform : null;
+        bool done = false;
+        StoryDialogue.Play(BossCycleStory.Lines(BossCycleStory.Decision(), p != null ? p.transform : null, elder, BossCycleStory.TownElder), () => done = true);
+        while (!done) yield return null;
+        AutoSave.Request("玄清道人決定帶大家出海");
     }
 
     IEnumerator Start()
@@ -282,8 +381,12 @@ public sealed class BossRematchScene : MonoBehaviour
 
     void SetupVillage()
     {
-        // 打倒道士、百足還在：後院的門直接通往霧海孤島
-        if (BossRematch.ElderDown && !BossRematch.CentipedeDown)
+        // 打完過一輪：海上有一條黑龍在盤旋（沒有匯入模型就沒有）
+        // （在海邊打倒黑龍之後就沒有了）
+        if (BossRematch.BothDown && !FinalGathering.Won) VillageBlackDragon.Spawn();
+
+        // 一輪打到一半：後院的門直接通往孤島的檢查點（IslandCycle 看上一個場景是村子，就把玩家放到檢查點）
+        if (BossRematch.Step >= 1)
         {
             var gate = FindAnyObjectByType<DojoGate>();
             if (gate != null)
@@ -295,11 +398,58 @@ public sealed class BossRematchScene : MonoBehaviour
             }
         }
 
+        if (BossRematch.WakeAtResidence) StartCoroutine(WakeAtResidence());
+        else if (BossRematch.ArriveAtPier) StartCoroutine(ArriveAtPier());
+
         foreach (var npc in FindObjectsByType<MerchantNPC>(FindObjectsInactive.Include))
             if (npc.speakerName == "僧侶") { monk = npc; break; }
-        if (monk == null) return;
-        var original = monk.choiceProvider;
-        monk.choiceProvider = () => original?.Invoke() ?? LessonChoice();
+        if (monk != null)
+        {
+            var original = monk.choiceProvider;
+            monk.choiceProvider = () => original?.Invoke() ?? LessonChoice();
+        }
+
+        // 村民的閒聊 / 分享道人往事（接在修行的選項後面）、最後一戰前的海邊集合
+        VillageChatter.Install();
+        FinalGathering.Install();
+    }
+
+    /// <summary>打倒畫中的道士、片尾之後回到村子：在暫居地醒來，自言自語一兩句</summary>
+    IEnumerator WakeAtResidence()
+    {
+        bool cycle = BossRematch.WakeCycleCounted;
+        BossRematch.WakeAtResidence = BossRematch.WakeCycleCounted = false;
+        var p = PlayerHealth.Find();
+        var home = FindFirstObjectByType<Residence>();
+        if (p != null && home != null && home.wakePoint != null) Residence.MovePlayer(p, home.wakePoint);
+        while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
+        yield return new WaitForSeconds(0.8f);
+        while (StoryDialogue.Active) yield return null;
+        p = PlayerHealth.Find();
+        if (p != null) StoryDialogue.Play(BossCycleStory.Monologue(BossCycleStory.Wake(BossRematch.Cycles, cycle), p.transform));
+    }
+
+    /// <summary>從孤島坐船回來：在棧橋的末端上岸</summary>
+    IEnumerator ArriveAtPier()
+    {
+        BossRematch.ArriveAtPier = false;
+        var p = PlayerHealth.Find();
+        var pier = GameObject.Find("Pier_End") ?? GameObject.Find("Pier");
+        if (p == null || pier == null) yield break;
+        Vector3 at = pier.transform.position;
+        // 棧橋的末端往岸邊（北邊）走一點，站在橋面上
+        var marker = new GameObject("PierArrival").transform;
+        marker.position = at + Vector3.forward * 3f + Vector3.up * 3f;
+        if (Physics.Raycast(marker.position, Vector3.down, out var hit, 10f, ~0, QueryTriggerInteraction.Ignore))
+            marker.position = hit.point + Vector3.up * 1.05f;
+        marker.rotation = Quaternion.LookRotation(Vector3.forward);
+        Residence.MovePlayer(p, marker);
+        Destroy(marker.gameObject);
+        while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
+        yield return new WaitForSeconds(0.6f);
+        p = PlayerHealth.Find();
+        if (p != null && !StoryDialogue.Active)
+            StoryDialogue.Play(BossCycleStory.Monologue(new[] { "回到漁村了。", "整頓好了，就從村長家後院的門回孤島吧。" }, p.transform));
     }
 
     DialogueChoice LessonChoice()
@@ -314,25 +464,27 @@ public sealed class BossRematchScene : MonoBehaviour
             {
                 if (i != 0) return new[] { "也好。心裡準備好了，再來找貧僧。" };
                 StartCoroutine(LessonAfterTalk());
-                return new[] { "閉上眼，靜下心……選一條路吧。" };
+                return new[] { "隨貧僧到祠堂來。靜坐、對樁、讀經——心、手、眼都要練。" };
             },
         };
     }
 
+    /// <summary>修行：帶進祠堂演一段靜坐、對樁、讀經（MonkLessonCutscene），最後選一項能力</summary>
     IEnumerator LessonAfterTalk()
     {
         while (monk != null && monk.InConversation) yield return null;
         yield return null;
-        var lesson = BossRematch.OpenLesson();
-        if (lesson == null) yield break;
-        while (lesson != null) yield return null;   // 選完 UpgradePlant 會把自己刪掉
+        bool done = false, chose = false;
+        MonkLessonCutscene.Play(ok => { chose = ok; done = true; });
+        while (!done) yield return null;
+        if (!chose) yield break;
         StoryProgress.Current.lessonsLearned++;
         AutoSave.Request("跟僧侶修行");
     }
 
     void OnDestroy()
     {
-        if (centipede != null) centipede.OnDefeated -= CentipedeDefeated;
+        if (dojoBoss != null) dojoBoss.OnFightStarted -= DojoFightStarted;
         if (townHealth != null) townHealth.OnDied -= TownDefeated;
     }
 }
