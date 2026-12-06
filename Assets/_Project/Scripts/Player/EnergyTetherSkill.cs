@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 /// 第一次左鍵鎖定；第二次可在畫面任意位置按住拖甩，放開投擲。
 /// 外觀（look）：Rope = 麻繩 + 三爪鉤爪（TetherRopeVisual），先從右手丟出鉤爪、勾住了才開始拉；Energy = 原本的紅藍能量光束。
 /// 精力：每拉一次（拉自己、拉目標、甩出去）照距離扣精力，貼著目標 minStaminaCost、最遠射程 maxStaminaCost；
-/// 精力不夠就拉不動（精力條閃一下）。拉的時候武器收起來（PlayerLoadout.Holster，立刻收），拉完再拔出來。
+/// 施放失敗會提示原因，保留一秒緩速後自動取消。拉的時候武器收起來（PlayerLoadout.Holster，立刻收），拉完再拔出來。
 /// 輔助瞄準：游標只差一點點（assistRadius 像素以內）沒對準時自動吸過去——旁邊有拉得動的東西 / 敵人就吸到它身上，
 /// 游標指著空氣就吸到最近的表面（準星直接畫在吸過去的位置）。
 /// </summary>
@@ -38,6 +38,9 @@ public sealed class EnergyTetherSkill : MonoBehaviour
     bool dragging;
     string feedback;
     float feedbackUntil;
+    const float FailureFeedbackSeconds = 1f;
+    bool failurePending;
+    float failureEndsAt;
     TetherThrownMotion activeMotion;
     bool pullingPlayerControls, playerInputBeforePull;
 
@@ -136,23 +139,36 @@ public sealed class EnergyTetherSkill : MonoBehaviour
 
     void Update()
     {
+        // This deadline uses real time and runs before ordinary aim/input guards, so
+        // neither repeated scrolling nor a disappearing camera can leave the clock slow.
+        if (failurePending)
+        {
+            if (Time.realtimeSinceStartup >= failureEndsAt || (health && health.IsDead)) CancelForExternalTransition();
+            return;
+        }
         if(RangeInputSettings.InputBlocked)return;
-        if(CalligraphyPaintingWorld.BlocksTether)
-        {if(aiming || executing)CancelForExternalTransition();return;}
         if (Time.timeScale <= 0f) return;
         if (aimCamera == null) ResolveCameraAndHands();
         Mouse mouse = Mouse.current;
-        if (aimCamera == null) return;
         // 滑鼠中鍵 / 手把 RB 開始瞄準
         bool begin = InputBindings.Pressed(GameAction.Tether); // 預設 滑鼠中鍵 / 手把 RB
-
-        if (!aiming && !executing && heldChunk == null && Cursor.lockState == CursorLockMode.Locked &&
-            begin && Time.unscaledTime >= nextUseTime && (health == null || !health.IsDead) &&
-            (movement == null || !movement.ActionsLocked))
+        if(CalligraphyPaintingWorld.BlocksTether)
         {
-            if (StaminaAllowsAiming()) BeginAiming(false); // 連最近的一下都拉不動：不進入瞄準
+            if(aiming || executing)CancelForExternalTransition();
+            if(begin && (health == null || !health.IsDead)) FailAiming(PlayerSkillAvailability.PaintingMessage);
             return;
         }
+
+        if (!aiming && !executing && heldChunk == null && Cursor.lockState == CursorLockMode.Locked &&
+            begin && (health == null || !health.IsDead))
+        {
+            if (movement != null && movement.ActionsLocked) { FailAiming("目前動作中，無法使用牽引"); return; }
+            if (Time.unscaledTime < nextUseTime) { FailAiming("牽引技能冷卻中"); return; }
+            if (aimCamera == null) { FailAiming("目前無法瞄準"); return; }
+            if (StaminaAllowsAiming()) BeginAiming(false);
+            return;
+        }
+        if (aimCamera == null) { if (aiming) FailAiming("目前無法瞄準"); return; }
 
         if (heldChunk != null) UpdateHeldChunkPosition();
         if (!aiming) return;
@@ -161,8 +177,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
             orbitCamera.PanFromScreenEdge(PadInput.PointerPosition, Time.unscaledDeltaTime);
 
         hovered = FindAimPoint(PadInput.PointerPosition);
-        if (selectionLocked && CancelIfOutOfRange(locked)) return;
-        if (selectionLocked && !ValidPoint(locked)) { selectionLocked=false; dragging=false; }
+        if (selectionLocked && !ValidateActionPoint(locked, false)) return;
         UpdateReticle(selectionLocked ? locked : hovered, selectionLocked || ValidPoint(hovered));
         // 準心對到敵人：整隻變紅（跟技能瞄準一樣；沒對到時 VoidRendAimHighlight 會自己清掉）
         Transform aimEnemy = AimEnemy(selectionLocked ? locked : hovered);
@@ -175,7 +190,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         }
         if (!dragging && Time.unscaledTime - aimingStartedAt >= aimingDuration)
         {
-            CancelAiming();
+            FailAiming("瞄準逾時，牽引已取消");
             return;
         }
 
@@ -187,8 +202,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         {
             if (!selectionLocked)
             {
-                if (CancelIfOutOfRange(hovered)) return;
-                if (!ValidPoint(hovered)) { Notify("請瞄準實際物件，不能鎖定空氣"); return; }
+                if (!ValidateActionPoint(hovered, false)) return;
                 locked = hovered;
                 selectionLocked = true;
                 CalligraphyAudio.TetherLock(transform.position);
@@ -201,14 +215,13 @@ public sealed class EnergyTetherSkill : MonoBehaviour
             }
             if (aimingThrowDestination)
             {
-                if (CancelIfOutOfRange(hovered)) return;
-                if (!ValidPoint(hovered)) return;
+                if (!ValidateActionPoint(hovered, false)) return;
                 Vector3 destination = hovered.Point;
                 EndAiming(false);
                 ThrowHeldChunk(destination);
                 return;
             }
-            if (IsStaticAnchor(locked)) { Notify("無法拖動此目標"); return; }
+            if (!ValidateActionPoint(locked, true)) return;
             dragging=true; dragStart=dragLast=PadInput.PointerPosition; dragVelocity=Vector2.zero;
             dragDisplacement=Vector2.zero;
             dragPeakSpeed=0f;
@@ -236,7 +249,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
             Vector2 gesture=dragDisplacement;
             if (gesture.magnitude>=8f)
             {
-                if (IsStaticAnchor(locked)) { Notify("無法拖動此目標"); return; }
+                if (!ValidateActionPoint(locked, true)) return;
                 AimPoint thrownPoint=locked;
                 float force=Mathf.Lerp(minimumThrowSpeed,maximumThrowSpeed,Mathf.Clamp01(dragPeakSpeed/mouseSpeedForMaximumForce));
                 // Screen-relative swipe only: never re-raycast a destination or require
@@ -260,18 +273,19 @@ public sealed class EnergyTetherSkill : MonoBehaviour
                 StartCoroutine(ThrowTarget(thrownPoint,direction*Mathf.Lerp(minimumThrowSpeed,maximumThrowSpeed,.5f)));
                 return;
             }
-            Notify("按住左鍵移動滑鼠，再放開甩出");
+            FailAiming("未能甩出目標：請按住左鍵移動滑鼠後再放開");
+            return;
         }
 
-        if (!selectionLocked) return;
         float scroll = mouse != null && InputBindings.KeyboardEnabled ? mouse.scroll.ReadValue().y : 0f;
         // 手把：牽引鍵（預設 R1）= 滾輪往上（拉自己過去）、拉弓瞄準鍵（預設 L2）= 滾輪往下（把目標拉過來）
         // （R2 是瞄準確認 / 甩出，不能再拿來拉目標）
         if (InputBindings.PadPressed(GameAction.Tether)) scroll = 1f;
         else if (InputBindings.PadPressed(GameAction.BowAim)) scroll = -1f;
         if (Mathf.Abs(scroll) < .01f) return;
+        if (!selectionLocked) { FailAiming("請先鎖定牽引目標"); return; }
         AimPoint chosen = locked;
-        if (scroll < 0 && IsStaticAnchor(chosen)) { Notify("無法拖動此目標"); return; }
+        if (!ValidateActionPoint(chosen, scroll < 0)) return;
         if (!PayStamina(chosen)) return;
         bool pullSelf = scroll > 0f;
         EndAiming(false);
@@ -299,9 +313,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         bool pullTarget = !pullSelf && InputBindings.PadPressed(GameAction.BowAim);
         bool grab = !pullSelf && !pullTarget && InputBindings.PadPressed(GameAction.AimConfirm);
         if (!pullSelf && !pullTarget && !grab) return false;
-        if (CancelIfOutOfRange(hovered)) return true;
-        if (!ValidPoint(hovered)) { Notify("請把準心對準實際物件"); return true; }
-        if ((pullTarget || grab) && IsStaticAnchor(hovered)) { Notify("無法拖動此目標"); return true; }
+        if (!ValidateActionPoint(hovered, pullTarget || grab)) return true;
         locked = hovered;
         if (grab)
         {
@@ -319,9 +331,9 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         return true;
     }
 
-    void BeginAiming(bool throwDestination)
+    void BeginAiming(bool throwDestination, bool feedbackOnly = false)
     {
-        if (!PlayerSkillAvailability.TryUse()) return;
+        if (!feedbackOnly && !PlayerSkillAvailability.TryUse()) { FailAiming(PlayerSkillAvailability.PaintingMessage); return; }
         if (aiming || executing || Time.timeScale <= 0f || !SkillAimCancellation.Register(CancelAiming)) return;
         aiming = true;
         aimingThrowDestination = throwDestination;
@@ -336,7 +348,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         if (movement != null)
         {
             movement.inputEnabled = false;
-            movement.ResetMotion();
+            if (!feedbackOnly) movement.ResetMotion();
         }
         Time.timeScale = aimingTimeScale;
         Time.fixedDeltaTime = Mathf.Max(.0001f, savedFixedDelta * aimingTimeScale / Mathf.Max(.0001f, savedTimeScale));
@@ -350,9 +362,13 @@ public sealed class EnergyTetherSkill : MonoBehaviour
     {
         if (!aiming) return;
         aiming = false;
+        failurePending = false;
+        failureEndsAt = 0f;
         SkillAimCancellation.Release(CancelAiming);
         aimingThrowDestination = false;
         selectionLocked = false;
+        padThrow = false;
+        hovered = locked = default;
         Time.timeScale = savedTimeScale;
         dragging=false;
         Time.fixedDeltaTime = savedFixedDelta;
@@ -360,6 +376,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         Cursor.visible = savedCursorVisible;
         if (movement != null) movement.inputEnabled = savedInputEnabled;
         UpdateReticle(default, false);
+        VoidRendAimHighlight.Clear();
         if (restoreHeldChunk) ReleaseHeldChunk(false, Vector3.zero);
     }
 
@@ -437,30 +454,61 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         };
     }
 
-    bool ValidPoint(AimPoint p) => p.hitSomething && p.collider != null && p.collider.enabled &&
+    bool ValidPoint(AimPoint p, bool allowHeldTarget = false) => p.hitSomething && p.collider != null &&
+        (p.collider.enabled || (allowHeldTarget && activeMotion && p.collider.transform.IsChildOf(activeMotion.transform))) &&
         p.collider.gameObject.activeInHierarchy && Vector3.Distance(transform.position,p.Point)<=maximumRange;
+    bool ValidateActionPoint(AimPoint point, bool moveTarget, bool allowHeldTarget = false)
+    {
+        if (CancelIfOutOfRange(point)) return false;
+        if (!ValidPoint(point, allowHeldTarget))
+        { FailAiming(point.hitSomething ? "目標已失效，無法使用牽引" : "請瞄準實際物件，不能鎖定空氣"); return false; }
+        var damageable = point.collider.GetComponentInParent<IDamageable>();
+        if (damageable != null && (damageable.IsDead || BossHealth.IsUntouchable(damageable)))
+        { FailAiming(damageable.IsDead ? "目標已死亡，無法使用牽引" : "目前無法牽引此目標"); return false; }
+        if (moveTarget && IsStaticAnchor(point)) { FailAiming("無法拖動此目標"); return false; }
+        return true;
+    }
     bool CancelIfOutOfRange(AimPoint point)
     {
         if (!point.hitSomething || point.collider == null ||
             Vector3.Distance(transform.position,point.Point)<=maximumRange) return false;
-        Notify("距離過遠");
-        CancelAiming();
+        FailAiming("距離過遠");
         return true;
     }
     void Notify(string message) { feedback=message; feedbackUntil=Time.unscaledTime+2f; }
+
+    void FailAiming(string message)
+    {
+        if (failurePending) return; // Repeated invalid input must not extend the one-second delay.
+        if (activeMotion) { activeMotion.Interrupt(); activeMotion = null; }
+        if (heldChunk) ReleaseHeldChunk(false, Vector3.zero);
+        if (pullingPlayerControls && movement) movement.inputEnabled = playerInputBeforePull;
+        pullingPlayerControls = false;
+        executing = false;
+        PlayerLoadout.Unholster(this);
+        if (!aiming) BeginAiming(false, true);
+        Notify(message);
+        if (!aiming) return; // Another targeting owner or pause retains its own clock.
+        failurePending = true;
+        failureEndsAt = Time.realtimeSinceStartup + FailureFeedbackSeconds;
+        feedbackUntil = Time.unscaledTime + FailureFeedbackSeconds;
+        dragging = false;
+        UpdateReticle(default, false);
+        VoidRendAimHighlight.Clear();
+    }
 
     /// <summary>拉到 point 這一下要花的精力（佔上限的比例）：照距離在 minStaminaCost ~ maxStaminaCost 之間</summary>
     public float StaminaCostFor(Vector3 point) =>
         Mathf.Lerp(minStaminaCost, maxStaminaCost, Mathf.Clamp01(Vector3.Distance(transform.position, point) / Mathf.Max(1f, maximumRange)));
 
-    /// <summary>扣這一下的精力；不夠就不扣、精力條閃一下、繼續瞄準（可以改瞄近一點的目標）</summary>
+    /// <summary>扣這一下的精力；不足時不扣除，提示一秒後取消瞄準。</summary>
     bool PayStamina(AimPoint point)
     {
         if (stamina == null) stamina = GetComponent<PlayerStamina>();
         if (stamina == null) return true;
         float cost = StaminaCostFor(point.Point);
         if (stamina.TrySpendRatio(cost)) return true;
-        Notify($"精力不足：這一下要 {cost * 100f:0}% 精力");
+        FailAiming($"精力不足：這一下要 {cost * 100f:0}% 精力");
         return false;
     }
 
@@ -469,7 +517,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         if (stamina == null) stamina = GetComponent<PlayerStamina>();
         if (stamina == null || stamina.CanAfford(minStaminaCost)) return true;
         stamina.FlashDenied();
-        Notify("精力不足，休息一下再用拉索");
+        FailAiming("精力不足，休息一下再用拉索");
         return false;
     }
 
@@ -477,7 +525,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
     /// 丟出鉤爪（Rope 外觀）：從右手飛到 target（目標會動就跟著），飛的時候繩子鬆鬆的甩動，勾住後很快拉直。
     /// Energy 外觀直接跳過（光束是瞬間連上的）。
     /// </summary>
-    IEnumerator ThrowHook(System.Func<Vector3> target)
+    IEnumerator ThrowHook(System.Func<Vector3> target, System.Func<bool> targetValid = null)
     {
         hookBiteDir = Vector3.zero;
         if (look != TetherLook.Rope || rope == null) yield break;
@@ -488,6 +536,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         float arc = Mathf.Min(1.5f, distance * .06f);
         for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
         {
+            if (targetValid != null && !targetValid()) yield break;
             float u = Mathf.Clamp01(t / duration);
             Vector3 head = Vector3.Lerp(start, target(), u) + Vector3.up * (Mathf.Sin(u * Mathf.PI) * arc);
             if ((head - prev).sqrMagnitude > 1e-6f) hookBiteDir = (head - prev).normalized;
@@ -500,6 +549,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         const float tighten = .08f;
         for (float t = 0f; t < tighten; t += Time.unscaledDeltaTime)
         {
+            if (targetValid != null && !targetValid()) yield break;
             rope.Show(target(), hookBiteDir, .3f * (1f - t / tighten));
             yield return null;
         }
@@ -508,15 +558,18 @@ public sealed class EnergyTetherSkill : MonoBehaviour
     IEnumerator ThrowTarget(AimPoint point, Vector3 velocity)
     {
         Transform root=ResolveTargetRoot(point);
-        if (!root || !ValidPoint(point)) yield break;
-        if (CalligraphyAttackContext.Evades(root, CalligraphyAttackContext.NewCast(), 5)) { SetBeams(false); yield break; }
+        if (!ValidateActionPoint(point, true)) yield break;
+        if (!root) { FailAiming("無法拖動此目標"); yield break; }
+        if (CalligraphyAttackContext.Evades(root, CalligraphyAttackContext.NewCast(), 5)) { FailAiming("目標已閃避牽引"); yield break; }
         executing=true;
         activeMotion=root.GetComponent<TetherThrownMotion>() ?? root.gameObject.AddComponent<TetherThrownMotion>();
         activeMotion.Hold();
         PlayerLoadout.Holster(this, true); // 拉的時候不拿武器
-        yield return ThrowHook(() => point.Point);
+        yield return ThrowHook(() => point.Point, () => ValidPoint(point, true));
+        if (!ValidateActionPoint(point, true, true)) yield break;
         // Brief tension build; do not teleport the target to the destination.
-        for(float t=0;t<.1f;t+=Time.deltaTime) { if (!root) break; UpdateBeams(point.Point); yield return null; }
+        for(float t=0;t<.1f;t+=Time.deltaTime)
+        { if (!ValidateActionPoint(point, true, true)) yield break; UpdateBeams(point.Point); yield return null; }
         if (activeMotion) activeMotion.Release(velocity,true);
         activeMotion=null; SetBeams(false); executing=false;
         PlayerLoadout.Unholster(this);
@@ -539,15 +592,16 @@ public sealed class EnergyTetherSkill : MonoBehaviour
 
     IEnumerator PullPlayer(AimPoint targetPoint)
     {
-        if (!ValidPoint(targetPoint)) yield break;
-        if (CalligraphyAttackContext.Evades(ResolveTargetRoot(targetPoint), CalligraphyAttackContext.NewCast(), 5)) { SetBeams(false); yield break; }
+        if (!ValidateActionPoint(targetPoint, false)) yield break;
+        if (CalligraphyAttackContext.Evades(ResolveTargetRoot(targetPoint), CalligraphyAttackContext.NewCast(), 5)) { FailAiming("目標已閃避牽引"); yield break; }
         executing = true;
         nextUseTime = Time.unscaledTime + skillCooldown;
         bool previousInput = movement == null || movement.inputEnabled;
         playerInputBeforePull=previousInput; pullingPlayerControls=true;
         if (movement != null) { movement.inputEnabled = false; movement.ResetMotion(); }
         PlayerLoadout.Holster(this, true); // 拉的時候不拿武器
-        yield return ThrowHook(() => targetPoint.Point); // 先丟出鉤爪，勾住了才拉
+        yield return ThrowHook(() => targetPoint.Point, () => ValidPoint(targetPoint)); // 先丟出鉤爪，勾住了才拉
+        if (!ValidateActionPoint(targetPoint, false)) yield break;
         Vector3 start = transform.position;
         Vector3 normal = targetPoint.Normal.sqrMagnitude > .001f ? targetPoint.Normal : Vector3.up;
         float stop = 1.05f;
@@ -560,11 +614,21 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         float distance = Vector3.Distance(start, destination);
         float duration = Mathf.Clamp(distance / playerPullSpeed, .16f, 1.35f);
         SetBeams(true);
+        float blockedSeconds = 0f;
         for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
         {
+            if (!ValidateActionPoint(targetPoint, false)) yield break;
             float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / duration));
             Vector3 desired = Vector3.Lerp(start, destination, u) + Vector3.up * (Mathf.Sin(u * Mathf.PI) * Mathf.Min(1.4f, distance * .08f));
+            Vector3 before = transform.position;
             MovePlayer(desired - transform.position);
+            Vector3 wanted = desired-before, moved = transform.position-before;
+            bool blocked = Vector3.ProjectOnPlane(wanted,Vector3.up).magnitude > .08f
+                ? Vector3.ProjectOnPlane(moved,Vector3.up).magnitude < .01f
+                : wanted.magnitude > .08f && moved.magnitude < .01f;
+            blockedSeconds = blocked
+                ? blockedSeconds + Time.unscaledDeltaTime : 0f;
+            if (blockedSeconds >= .15f) { FailAiming("前方有障礙，無法牽引到目的地"); yield break; }
             FaceFlat(destination - transform.position);
             UpdateBeams(targetPoint.Point);
             yield return null;
@@ -579,8 +643,9 @@ public sealed class EnergyTetherSkill : MonoBehaviour
     IEnumerator PullTarget(AimPoint targetPoint)
     {
         Transform targetRoot = ResolveTargetRoot(targetPoint);
-        if (targetRoot == null || !ValidPoint(targetPoint)) yield break;
-        if (CalligraphyAttackContext.Evades(targetRoot, CalligraphyAttackContext.NewCast(), 5)) { SetBeams(false); yield break; }
+        if (!ValidateActionPoint(targetPoint, true)) yield break;
+        if (targetRoot == null) { FailAiming("無法拖動此目標"); yield break; }
+        if (CalligraphyAttackContext.Evades(targetRoot, CalligraphyAttackContext.NewCast(), 5)) { FailAiming("目標已閃避牽引"); yield break; }
         executing = true;
         nextUseTime = Time.unscaledTime + skillCooldown;
         Rigidbody rb = targetRoot.GetComponent<Rigidbody>();
@@ -589,8 +654,8 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         activeMotion.Hold();
         PlayerLoadout.Holster(this, true); // 拉的時候不拿武器
         Vector3 hookLocal = targetRoot.InverseTransformPoint(targetPoint.Point); // 鉤爪勾在目標身上的位置
-        yield return ThrowHook(() => targetRoot ? targetRoot.TransformPoint(hookLocal) : targetPoint.Point);
-        if (!targetRoot) { executing=false; SetBeams(false); PlayerLoadout.Unholster(this); yield break; }
+        yield return ThrowHook(() => targetRoot ? targetRoot.TransformPoint(hookLocal) : targetPoint.Point, () => ValidPoint(targetPoint, true));
+        if (!ValidateActionPoint(targetPoint, true, true)) yield break;
 
         Vector3 start = targetRoot.position;
         Vector3 destination = transform.position + transform.forward * objectHoverDistance + Vector3.up * 1.15f;
@@ -598,7 +663,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         SetBeams(true);
         for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
         {
-            if (!targetRoot) { executing=false; SetBeams(false); PlayerLoadout.Unholster(this); yield break; }
+            if (!ValidateActionPoint(targetPoint, true, true)) yield break;
             float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / duration));
             targetRoot.position = Vector3.Lerp(start, destination, u);
             UpdateBeams(look == TetherLook.Rope ? targetRoot.TransformPoint(hookLocal) : targetRoot.position);
@@ -628,7 +693,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
 
     void ThrowHeldChunk(Vector3 destination)
     {
-        if (heldChunk == null) return;
+        if (heldChunk == null) { FailAiming("目標已失效，無法投擲"); return; }
         Vector3 origin = heldChunk.position;
         Vector3 direction = (destination - origin).normalized;
         float speed = heldChunkMarker != null ? heldChunkMarker.throwSpeed : 24f;
@@ -815,9 +880,14 @@ public sealed class EnergyTetherSkill : MonoBehaviour
 
     void OnGUI()
     {
-        if (Time.unscaledTime<feedbackUntil)
-            GUI.Box(new Rect(Screen.width*.5f-180,Screen.height*.45f,360,40),feedback);
-        if (!aiming) return;
+        if (failurePending || Time.unscaledTime<feedbackUntil)
+        {
+            float width = Mathf.Min(640f, Screen.width - 24f);
+            var rect = new Rect((Screen.width-width)*.5f, Screen.height*.4f, width, 64f);
+            using (GameUI.PaperPanel(rect))
+                GUI.Label(rect, feedback, new GUIStyle(GameUI.Center) { wordWrap = true });
+        }
+        if (!aiming || failurePending) return;
         PadInput.DrawPointer();
         GUIStyle style = new GUIStyle(GUI.skin.box)
         {

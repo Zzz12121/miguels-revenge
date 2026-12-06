@@ -1,5 +1,11 @@
 # Codex project context
 
+## 2026-12-06 tether failure feedback and automatic cancellation
+
+- `EnergyTetherSkill` routes rejected mouse/gamepad actions through `FailAiming`: visible reason plus one real second at the existing aiming slow-motion scale, then the existing cancellation path restores the previous time scale, fixed timestep, cursor, player input and targeting registration. Further input is ignored during that second and cannot restart its deadline. Fixed anchors still support pulling the player toward them; pulling/throwing the fixed anchor is rejected.
+- Covered failures include insufficient stamina before aiming or at the distance-based payment, no lock/empty air, invalid/dead/untouchable/out-of-range targets, fixed targets, cooldown/action lock, missing camera, invalid throw gesture, aim timeout, target evasion/disappearance and a blocked player pull. Interrupted target motion is released immediately through its own `Interrupt`, including suspended controllers; deliberately disabled held CharacterControllers remain valid during successful target pulls. Pause/external cancellation/disable can terminate feedback early without later resuming a paused world. Feedback-only entry preserves existing player motion.
+- `Docs/Validation/TetherFailureChecks.cs` runs an isolated live rig, including actual wheel input, one-second timing (observed ~1.01s including frame scheduling), repeated failure input, stamina preservation, prior clock restoration, pause/disable cleanup, moving-target interruption, blocked pull, successful self/target pulls and actual Game-view prompt capture. Compilation and checks passed; Unity Console reported no errors. Local evidence is in `output/tether-failure/`. The verification editor was launched separately in hidden batch mode; no production scene/prefab wiring was changed.
+
 ## 2026-11-27 town elder finale and combat pacing
 
 - `InkboundTownEncounter` now dispatches skill 9 once at total HP <=25%, independently of the regular 0–8 street skill choices, sight and normal recovery. Retry resets that trigger. The dojo's existing 50% escape is retained; the ultimate belongs to the continuing town encounter.
