@@ -70,7 +70,7 @@ public sealed class TutorialDirector : MonoBehaviour
 
     // 離開時還原
     WeaponLoadout savedWeapon, savedMelee;
-    bool savedBow, gaugeTouched;
+    bool savedBow, gaugeTouched, loadoutRestored;
     int savedArrows;
 
     public int StepIndex => index;
@@ -140,7 +140,14 @@ public sealed class TutorialDirector : MonoBehaviour
         if (player != null) player.SetPracticeProtection(this, false);
         var gm = GameManager.Instance;
         if (gm != null && registration != null) gm.storyLevels = gm.storyLevels.Where(l => l != registration).ToArray();
+        RestoreLoadout();
+    }
+
+    void RestoreLoadout()
+    {
         if (steps.Count == 0) return;   // 沒有真的開始過
+        if (loadoutRestored) return;
+        loadoutRestored = true;
         PlayerLoadout.RestoreSaved(savedWeapon, savedMelee, savedBow, savedArrows);
         if (gaugeTouched) SkillGauge.Consume(null);
     }
@@ -370,7 +377,15 @@ public sealed class TutorialDirector : MonoBehaviour
         wasPlaying = skill != null && skill.IsPlaying;
         lastPos = player.transform.position;
         lastYaw = cam != null ? cam.transform.eulerAngles.y : 0f;
-        if (index >= steps.Count) { finished = true; return; }
+        if (index >= steps.Count)
+        {
+            finished = true;
+            // 先清掉教學的臨時武器與技能條，避免卸載教學時蓋回快速模式的新遊戲設定。
+            RestoreLoadout();
+            GameManager.Instance?.ShowTutorialCompletion();
+            return;
+        }
+        loadoutRestored = false;
         var s = steps[index];
         // 目前的操作方式按不到（例如「只用手把」但手把沒綁）：只顯示說明，看幾秒就換下一項
         unreachable = s.needs.Any(a => !Reachable(a));

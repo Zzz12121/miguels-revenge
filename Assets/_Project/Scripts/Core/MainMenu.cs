@@ -23,6 +23,12 @@ using UnityEngine.UI;
 /// </summary>
 public class MainMenu : MonoBehaviour
 {
+    /// <summary>教學結束選擇正式遊戲時，下一次進主畫面直接打開存檔選擇；只消耗一次。</summary>
+    public static bool SelectSaveOnArrival { get; set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetArrival() => SelectSaveOnArrival = false;
+
     public Color backgroundColor = new Color(0.88f, 0.83f, 0.72f);
 
     const string Art = "MainMenu/";
@@ -111,6 +117,12 @@ public class MainMenu : MonoBehaviour
         EnsureCamera();
         Build();
         t0 = Time.unscaledTime;
+        if (SelectSaveOnArrival)
+        {
+            SelectSaveOnArrival = false;
+            t0 -= 4f; // 存檔選擇直接可用，不重播主畫面的標題進場。
+            OpenPanel();
+        }
         if (GameManager.Instance != null) GameManager.Instance.PlaySceneMusic();
     }
 

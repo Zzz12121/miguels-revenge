@@ -146,7 +146,8 @@ public class DojoGate : MonoBehaviour
         entering = true;
         GameAudio.Play("SFX/RPG/doorOpen_1", transform.position, 1f, 1.4f, 0f, 1f, 50f);
         if (controller != null) controller.inputEnabled = false;
-        DojoGateArrival.Pending = sceneName == DojoGateArrival.DojoScene; // 到了道場直接站到大門前、推門接開場演出
+        if (sceneName == DojoGateArrival.DojoScene) DojoGateArrival.Prepare(); // 到了道場直接站到大門前、推門接開場演出
+        else DojoGateArrival.Pending = false;
         PaintingSlideshow.Play(slides, () => gm.LoadLevel(sceneName), () =>
         {
             // 載入失敗（場景不在 Build Settings 之類）：恢復操作，可以再試一次

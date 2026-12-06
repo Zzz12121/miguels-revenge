@@ -1,5 +1,11 @@
 # Codex project context
 
+## 2026-12-06 tutorial completion choices
+
+- Finishing the last tutorial step opens the existing paper/cloth modal with three choices: 返回主畫面, 正式開始遊戲, 快速遊戲模式. Gameplay is paused and existing mouse/keyboard/gamepad UI navigation is reused.
+- Formal play loads MainMenu with a one-shot request to open its existing save-slot picker immediately. Returning normally clears that request. Quick play resets in-memory story/player entry state, keeps `SaveSystem.ActiveSlot = -1`, unlocks the village gate and calls `DojoGateArrival.Prepare(openGate: false)` before loading the dojo. Arrival only positions the player outside the gate within interaction range; the gate stays closed and the player must press the normal interaction key to start the opening. Normal village travel retains its automatic push; save files are untouched.
+- Tutorial loadout restoration now happens once at completion, before either route initializes its own state, so scene unload cannot overwrite quick-game defaults. `Docs/Validation/TutorialCompletionChecks.cs` covers the final-step timer, three buttons, pause/navigation, ordinary menu return, direct save selection and one-shot consumption, fresh unsaved quick-game state, closed gate/idle opening after arrival and opening triggered only by manual push. Compilation and Console had no errors; Game-view evidence is in `output/tutorial-completion/`.
+
 ## 2026-12-06 tether failure feedback and automatic cancellation
 
 - `EnergyTetherSkill` routes rejected mouse/gamepad actions through `FailAiming`: visible reason plus one real second at the existing aiming slow-motion scale, then the existing cancellation path restores the previous time scale, fixed timestep, cursor, player input and targeting registration. Further input is ignored during that second and cannot restart its deadline. Fixed anchors still support pulling the player toward them; pulling/throwing the fixed anchor is rejected.

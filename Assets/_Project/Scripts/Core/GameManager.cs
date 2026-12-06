@@ -294,6 +294,15 @@ public class GameManager : MonoBehaviour
     public void GoToMainMenu()
     {
         if (IsLoading) return;
+        MainMenu.SelectSaveOnArrival = false;
+        LoadScene(mainMenuScene, false);
+    }
+
+    /// <summary>教學完成後正式開始：沿用主畫面的三個存檔欄，由玩家選擇新遊戲或繼續。</summary>
+    public void GoToSaveSelection()
+    {
+        if (IsLoading || !Application.CanStreamedLevelBeLoaded(mainMenuScene)) return;
+        MainMenu.SelectSaveOnArrival = true;
         LoadScene(mainMenuScene, false);
     }
 
@@ -538,6 +547,36 @@ public class GameManager : MonoBehaviour
         PlayTime = 0f;
         levelEntryState = null;
         LoadScene(TutorialDirector.SceneName, false);
+    }
+
+    /// <summary>快速遊戲：全新、不寫存檔的進度，抵達道場門前，由玩家自行推門。</summary>
+    public void StartQuickGame()
+    {
+        if (IsLoading || !Application.CanStreamedLevelBeLoaded(DojoGateArrival.DojoScene)) return;
+        SaveSystem.ActiveSlot = -1;
+        Lives = maxLives;
+        PlayTime = 0f;
+        levelEntryState = null;
+        storyStartState = null;
+        savedSpotScene = null;
+        NextArrivalEvent = null;
+        StoryProgress.ResetForNewGame();
+        StoryProgress.Current.openingSeen = true;
+        VillageProgress.GateUnlocked = true;
+        VillageOpening.Pending = false;
+        DojoGateArrival.Prepare(openGate: false);
+        LoadScene(DojoGateArrival.DojoScene, false);
+    }
+
+    /// <summary>教學完成後停止戰鬥，使用現有紙布選單與鍵盤／手把導覽。</summary>
+    public void ShowTutorialCompletion()
+    {
+        if (IsLoading || IsOverlayOpen) return;
+        UIKit.Washi = true;
+        OpenOverlay("教學完成", MenuSkin.Ink, "選擇接下來的旅程",
+            ("返回主畫面", GoToMainMenu),
+            ("正式開始遊戲", GoToSaveSelection),
+            ("快速遊戲模式", StartQuickGame));
     }
 
     /// <summary>漁村主線的「重新開始」：不管在漁村還是道場，都回到漁村，帶著最近一次進漁村時的狀態</summary>

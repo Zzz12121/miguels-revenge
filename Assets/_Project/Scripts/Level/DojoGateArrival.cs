@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 /// 從漁村村長家後院的大門（DojoGate）穿過去到道場時，不用再從入口走一段路：
 /// 新場景一載好就把玩家放到道場大門（DojoCourtyardGate）外、面對著門，轉場的古畫播完、遊戲恢復時自動推開大門，
 /// 直接接上道場的開場演出（DojoOpeningCutscene：推門特寫 → 老師父喝茶 → ……）。
+/// 快速模式只使用相同落點，留給玩家自行按鍵推門。
 /// 只有從村子的大門過來才會這樣（DojoGate.Enter 設 Pending）；讀檔、從別的地方進道場照原本的。不改演出本身。
 /// </summary>
 public class DojoGateArrival : MonoBehaviour
@@ -13,11 +14,19 @@ public class DojoGateArrival : MonoBehaviour
     public const string DojoScene = "DojoArena_ArchitecturePreview";
     /// <summary>剛穿過村子的大門、正在換到道場</summary>
     public static bool Pending;
+    static bool openGateOnArrival = true;
+    bool autoOpenGate = true;
+
+    public static void Prepare(bool openGate = true)
+    {
+        Pending = true;
+        openGateOnArrival = openGate;
+    }
     [Tooltip("玩家站在門外多遠 (m)：要在大門能互動的距離（DojoCourtyardGate.interactDistance）以內")]
     public float standDistance = 2.6f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => Pending = false;
+    static void ResetStatics() { Pending = false; openGateOnArrival = true; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
@@ -29,9 +38,11 @@ public class DojoGateArrival : MonoBehaviour
     static void OnLoaded(Scene scene, LoadSceneMode mode)
     {
         if (!Pending) return;
-        if (scene.name != DojoScene) { Pending = false; return; }
+        bool openGate = openGateOnArrival;
         Pending = false;
-        new GameObject("DojoGateArrival").AddComponent<DojoGateArrival>();
+        openGateOnArrival = true;
+        if (scene.name != DojoScene) return;
+        new GameObject("DojoGateArrival").AddComponent<DojoGateArrival>().autoOpenGate = openGate;
     }
 
     IEnumerator Start()
@@ -57,6 +68,8 @@ public class DojoGateArrival : MonoBehaviour
         if (cc != null && was) cc.enabled = true;
         var cam = FindAnyObjectByType<ThirdPersonCamera>();
         if (cam != null) cam.SnapToTarget();
+
+        if (!autoOpenGate) { Destroy(gameObject); yield break; }
 
         // 轉場的古畫播完、遊戲恢復了才推門（大門在時間停住時不能互動）
         while (PaintingSlideshow.Active || Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.IsLoading)) yield return null;
