@@ -649,14 +649,14 @@ public sealed class DojoOpeningCutscene : MonoBehaviour
         if (vcam != null) Destroy(vcam.gameObject);
         vcam = null;
         if (flying) flying = false; // 已經飛到玩家鏡頭的位置，直接交接，不用再重設
-        else if (tpc != null && player != null)
+        else if (tpc != null && player != null && master != null)
         {
             Vector3 look = Flat(master.position - player.transform.position);
             if (look.sqrMagnitude > 0.01f) tpc.yaw = Quaternion.LookRotation(look).eulerAngles.y;
             tpc.pitch = 8f;
             tpc.SnapToTarget();
         }
-        if (masterColliders != null && !(master.GetComponent<DojoCalligraphyEncounter>()?.Transformed??false))
+        if (master != null && masterColliders != null && !(master.GetComponent<DojoCalligraphyEncounter>()?.Transformed??false))
             foreach (var c in masterColliders) if (c != null) c.enabled = true;
         if (gate != null) gate.enabled = true;
         SetPlayerLocked(false);

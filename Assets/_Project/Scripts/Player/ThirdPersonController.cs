@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 第三人稱角色移動（類似原神 / 艾爾登法環的自由移動）
-/// - WASD / 方向鍵：相對鏡頭方向移動，角色自動轉向移動方向
+/// - WASD：相對鏡頭方向移動，角色自動轉向移動方向
 /// - 左 Shift：衝刺
 /// - 空白鍵：跳躍（含 Coyote Time 與跳躍緩衝，手感較好）
 /// 需要搭配 CharacterController。
@@ -932,10 +932,10 @@ public class ThirdPersonController : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null && InputBindings.KeyboardEnabled)
         {
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) input.y += 1f;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) input.y -= 1f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) input.x += 1f;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) input.x -= 1f;
+            if (kb.wKey.isPressed) input.y += 1f;
+            if (kb.sKey.isPressed) input.y -= 1f;
+            if (kb.dKey.isPressed) input.x += 1f;
+            if (kb.aKey.isPressed) input.x -= 1f;
 
             if (RangeInputSettings.IsRange(this))
             {

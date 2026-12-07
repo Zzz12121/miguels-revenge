@@ -569,14 +569,45 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>教學完成後停止戰鬥，使用現有紙布選單與鍵盤／手把導覽。</summary>
-    public void ShowTutorialCompletion()
+    public void ShowTutorialCompletion(bool canResume = false)
     {
         if (IsLoading || IsOverlayOpen) return;
         UIKit.Washi = true;
+        UnityEngine.Events.UnityAction fourth = canResume ? ResumeTutorial : () => LeaveTutorial(StartTutorial);
         OpenOverlay("教學完成", MenuSkin.Ink, "選擇接下來的旅程",
-            ("返回主畫面", GoToMainMenu),
-            ("正式開始遊戲", GoToSaveSelection),
-            ("快速遊戲模式", StartQuickGame));
+            ("返回主畫面", () => LeaveTutorial(GoToMainMenu)),
+            ("正式開始遊戲", () => LeaveTutorial(GoToSaveSelection)),
+            ("快速遊戲模式", () => LeaveTutorial(StartQuickGame)),
+            (canResume ? "回到新手訓練" : "再次新手訓練", fourth));
+        // 結束教學的同一次 Enter 不要接著觸發第一個選項。
+        if (Keyboard.current != null && Keyboard.current.enterKey.isPressed)
+            StartCoroutine(ArmTutorialCompletion(overlay));
+    }
+
+    void LeaveTutorial(UnityEngine.Events.UnityAction next)
+    {
+        TutorialDirector.Instance?.PrepareToLeave();
+        next();
+    }
+
+    void ResumeTutorial()
+    {
+        var tutorial = TutorialDirector.Instance;
+        if (IsLoading || tutorial == null || !tutorial.CanResume) return;
+        tutorial.ResumeTutorial();
+        CloseOverlay(true);
+    }
+
+    IEnumerator ArmTutorialCompletion(Canvas menu)
+    {
+        var buttons = menu.GetComponentsInChildren<Button>();
+        foreach (var button in buttons) button.interactable = false;
+        UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+        while (Keyboard.current != null && Keyboard.current.enterKey.isPressed) yield return null;
+        yield return null;
+        if (menu == null || menu != overlay) yield break;
+        foreach (var button in buttons) button.interactable = true;
+        if (buttons.Length > 0) buttons[0].Select();
     }
 
     /// <summary>漁村主線的「重新開始」：不管在漁村還是道場，都回到漁村，帶著最近一次進漁村時的狀態</summary>
@@ -598,7 +629,8 @@ public class GameManager : MonoBehaviour
                 ("繼續", Resume),
                 ("重新開始教學", StartTutorial),
                 ("回主選單", GoToMainMenu),
-                ("設定", OpenSettings));   // 放第四個：關掉設定後的游標會回到 Button_3
+                ("設定", OpenSettings),   // 放第四個：關掉設定後的游標會回到 Button_3
+                ("結束新手教學", EndTutorial));
             IsPaused = true;
             return;
         }
@@ -625,6 +657,14 @@ public class GameManager : MonoBehaviour
             ("重新開始本關", ReloadLevel),
             ("回主選單", GoToMainMenu));
         IsPaused = true; // OpenOverlay 會先把舊的狀態清掉，所以放在後面
+    }
+
+    void EndTutorial()
+    {
+        var tutorial = TutorialDirector.Instance;
+        if (IsLoading || tutorial == null) return;
+        CloseOverlay(true);
+        tutorial.FinishTutorial();
     }
 
     void OnSaveClicked()

@@ -445,10 +445,10 @@ public class VikingBoat : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null)
         {
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) moveInput -= 1f;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) moveInput += 1f;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) turnInput += 1f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) turnInput -= 1f;
+            if (kb.wKey.isPressed) moveInput -= 1f;
+            if (kb.sKey.isPressed) moveInput += 1f;
+            if (kb.aKey.isPressed) turnInput += 1f;
+            if (kb.dKey.isPressed) turnInput -= 1f;
         }
         // 遊戲手把：左搖桿（方向和 WASD 一樣：上 = 前進、左 = 左轉）
         Vector2 stick = PadInput.Move;

@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 ///   - 按鍵名稱全部問 InputBindings：玩家在設定改過按鍵、換成手把時，畫面會跟著變
 ///   - 敵人平常站著讓玩家練習（打不死、不還手）；教格擋時才會攻擊，最後一項才打得死
 ///   - 玩家在這裡不會死（SetPracticeProtection），藥水、石粉、箭、技能條都由這裡補
-///   - 跳過這一項：Enter；手把同時按住 L3 + R3
+///   - 鍵盤 ↑ 上一項（第一項不動作）、↓ 下一項、Enter 結束教學；手把同時按住 L3 + R3 跳過一項
 /// 離開場景時把武器、技能條還原，也不會寫進存檔（ActiveSlot 設成沒有選存檔欄）。
 /// 場景由選單 GeminiGrowUp > 建立新手教學場景 產生（TutorialSceneBuilder）。
 /// </summary>
@@ -47,6 +47,7 @@ public sealed class TutorialDirector : MonoBehaviour
     int index = -1;
     bool completed, finished, unreachable;
     float completedAt, begunAt, skipHeld, progress;
+    float suspendedAt = -1f;
 
     PlayerHealth player;
     ThirdPersonController motor;
@@ -76,6 +77,7 @@ public sealed class TutorialDirector : MonoBehaviour
     public int StepIndex => index;
     public int StepCount => steps.Count;
     public bool Finished => finished;
+    public bool CanResume => finished && suspendedAt >= 0f;
     public string StepTitle => index >= 0 && index < steps.Count ? steps[index].title : "";
 
     // ---------------- 開始 / 結束 ----------------
@@ -151,6 +153,9 @@ public sealed class TutorialDirector : MonoBehaviour
         PlayerLoadout.RestoreSaved(savedWeapon, savedMelee, savedBow, savedArrows);
         if (gaugeTouched) SkillGauge.Consume(null);
     }
+
+    /// <summary>真正離開教學前才清理臨時武器與技能條，返回練習則保留原狀。</summary>
+    public void PrepareToLeave() => RestoreLoadout();
 
     void OnRolled() => rolled = true;
     void OnAirDashed() => airDashed = true;
@@ -369,6 +374,7 @@ public sealed class TutorialDirector : MonoBehaviour
 
     void Begin(int i)
     {
+        suspendedAt = -1f;
         index = i;
         completed = false;
         progress = 0f;
@@ -405,17 +411,67 @@ public sealed class TutorialDirector : MonoBehaviour
         GameAudio.Play("SFX/RPG/bookPlace1", player.transform.position, .8f, 1.4f, 0f, 0f);
     }
 
-    /// <summary>直接跳到某一項（測試用）</summary>
+    /// <summary>切換練習項目，結束當前練習並重新準備敵人與武器。</summary>
     public void JumpTo(int i)
     {
         if (!completed && !finished && index >= 0 && index < steps.Count && !unreachable) steps[index].end?.Invoke();
+        SkillAimCancellation.Cancel();
+        if (tether != null) tether.CancelForExternalTransition();
+        int target = Mathf.Clamp(i, 0, steps.Count);
+        if (target < steps.Count)
+        {
+            if (enemyHealth.IsDead) enemy.ResetEnemy();
+            EnemyPassive();
+            UseGreatsword();
+        }
         finished = false;
-        Begin(Mathf.Clamp(i, 0, steps.Count));
+        skipHeld = 0f;
+        Begin(target);
+    }
+
+    /// <summary>提早結束時暫存當前訓練；最後一項已完成則視為正式完成。</summary>
+    public void FinishTutorial()
+    {
+        if (finished || steps.Count == 0) return;
+        if (index == steps.Count - 1 && (completed || (!unreachable && steps[index].done())))
+        {
+            JumpTo(steps.Count);
+            return;
+        }
+        SkillAimCancellation.Cancel();
+        if (tether != null) tether.CancelForExternalTransition();
+        suspendedAt = Time.unscaledTime;
+        finished = true;
+        GameManager.Instance?.ShowTutorialCompletion(canResume: true);
+    }
+
+    public void ResumeTutorial()
+    {
+        if (!CanResume) return;
+        float elapsed = Time.unscaledTime - suspendedAt;
+        begunAt += elapsed;
+        if (completed) completedAt += elapsed;
+        suspendedAt = -1f;
+        lastPos = player.transform.position;
+        lastYaw = cam != null ? cam.transform.eulerAngles.y : 0f;
+        skipHeld = 0f;
+        finished = false;
     }
 
     void Update()
     {
         if (player == null || enemy == null || finished) return;
+        if (!GameUI.OverlayOpen && (skill == null || !skill.IsPlaying) && Keyboard.current != null)
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard.enterKey.wasPressedThisFrame) { FinishTutorial(); return; }
+            if (keyboard.upArrowKey.wasPressedThisFrame)
+            {
+                if (index > 0) JumpTo(index - 1);
+                return;
+            }
+            if (keyboard.downArrowKey.wasPressedThisFrame) { JumpTo(index + 1); return; }
+        }
         if (completed)
         {
             // 選單開著時先不換（暫停那一項：關掉選單才繼續）
@@ -437,7 +493,6 @@ public sealed class TutorialDirector : MonoBehaviour
     bool SkipPressed()
     {
         if (skill != null && skill.IsPlaying) return false;
-        if (Keyboard.current != null && Keyboard.current.enterKey.wasPressedThisFrame) return true;
         var pad = PadInput.Pad;
         bool held = pad != null && pad.leftStickButton.isPressed && pad.rightStickButton.isPressed;
         skipHeld = held ? skipHeld + Time.unscaledDeltaTime : 0f;
@@ -474,7 +529,7 @@ public sealed class TutorialDirector : MonoBehaviour
     }
 
     string FinishedHint => $"按 {(Pad ? InputBindings.PadName("start") : "Esc")} 打開選單，可以回主選單";
-    string SkipHint => Pad ? $"按住 {InputBindings.PadName("leftStickPress")}＋{InputBindings.PadName("rightStickPress")} 跳過" : "Enter 跳過";
+    string SkipHint => (Pad ? $"按住 {InputBindings.PadName("leftStickPress")}＋{InputBindings.PadName("rightStickPress")} 跳過　｜　" : "") + "↑ 上一個訓練　｜　↓ 下一個訓練　｜　Enter 結束新手教學";
 
     /// <summary>
     /// 跟選單、拿到物品的提示同一個風格（MenuSkin）：一塊破布（九宮格，毛邊不拉長）、墨色的標楷體、
