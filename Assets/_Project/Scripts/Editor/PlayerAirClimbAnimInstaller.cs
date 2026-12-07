@@ -79,7 +79,8 @@ public class PlayerAirClimbAnimInstaller : AssetPostprocessor
             // （不能用 Center of Mass：每段動畫以「自己第一格」的重心對齊，落地動畫第一格是蹲下的開頭，會整個往後偏約 5 公分，切回待機時腳往前滑）
             c.lockRootPositionXZ = true; c.keepOriginalPositionXZ = true;
             // CW_SwordAim / CW_SwordStep*：技能 1 蓄力時的舉刀站姿和小碎步（循環）
-            c.loopTime = n == "CW_Fall" || n.StartsWith("CW_Sword") || n == "CW_PhantomDash";
+            // CW_Guard*：鎖定敵人時的警戒站姿、側併步、倒退（循環，PlayerLockOnMoveInstaller 接進 LockMove）
+            c.loopTime = n == "CW_Fall" || n.StartsWith("CW_Sword") || n == "CW_PhantomDash" || n.StartsWith("CW_Guard");
             c.loopPose = false;
         }
         imp.clipAnimations = clips;

@@ -18,7 +18,7 @@ ModelImporter:
     removeConstantScaleCurves: 0
     motionNodeName: 
     animationImportErrors: 
-    animationImportWarnings: "\nClip 'Armature|CW_Climb' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Neck' has translation animation that will be discarded.\n\t'Left_Shoulder' has translation animation that will be discarded.\n\t'Left_LowerArm' has translation animation that will be discarded.\n\t'Left_ThumbProximal' has translation animation that will be discarded.\n\t'Left_ThumbIntermediate' has translation animation that will be discarded.\n\t'Left_IndexProximal' has translation animation that will be discarded.\n\t'Left_MiddleProximal' has translation animation that will be discarded.\n\t'Left_RingProximal' has translation animation that will be discarded.\n\t'Left_PinkyProximal' has translation animation that will be discarded.\n\t'Right_Shoulder' has translation animation that will be discarded.\n\t'Right_Hand' has translation animation that will be discarded.\n\t'Right_ThumbProximal' has translation animation that will be discarded.\n\t'Right_IndexProximal' has translation animation that will be discarded.\n\t'Right_MiddleProximal' has translation animation that will be discarded.\n\t'Right_RingProximal' has translation animation that will be discarded.\n\t'Right_PinkyProximal' has translation animation that will be discarded.\n\t'Left_Toes' has translation animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_PushGate' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_Roll' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Spine' has scale animation that will be discarded.\n\t'UpperChest' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Right_LowerLeg' has scale animation that will be discarded.\n"
+    animationImportWarnings: "\nClip 'Armature|CW_AirDash' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Chest' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_Climb' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'Neck' has translation animation that will be discarded.\n\t'Left_Shoulder' has translation animation that will be discarded.\n\t'Left_LowerArm' has translation animation that will be discarded.\n\t'Left_LowerArm' has scale animation that will be discarded.\n\t'Left_ThumbProximal' has translation animation that will be discarded.\n\t'Left_ThumbIntermediate' has translation animation that will be discarded.\n\t'Left_IndexProximal' has translation animation that will be discarded.\n\t'Left_MiddleProximal' has translation animation that will be discarded.\n\t'Left_MiddleDistal' has scale animation that will be discarded.\n\t'Left_RingProximal' has translation animation that will be discarded.\n\t'Left_PinkyProximal' has translation animation that will be discarded.\n\t'Left_PinkyDistal' has scale animation that will be discarded.\n\t'Right_Shoulder' has translation animation that will be discarded.\n\t'Right_Hand' has translation animation that will be discarded.\n\t'Right_ThumbProximal' has translation animation that will be discarded.\n\t'Right_IndexProximal' has translation animation that will be discarded.\n\t'Right_IndexProximal' has scale animation that will be discarded.\n\t'Right_MiddleProximal' has translation animation that will be discarded.\n\t'Right_MiddleDistal' has scale animation that will be discarded.\n\t'Right_RingProximal' has translation animation that will be discarded.\n\t'Right_PinkyProximal' has translation animation that will be discarded.\n\t'Right_PinkyIntermediate' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Left_LowerLeg' has scale animation that will be discarded.\n\t'Left_Toes' has translation animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_Fall' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Left_Shoulder' has scale animation that will be discarded.\n\t'Right_Hand' has scale animation that will be discarded.\n\nClip 'Armature|CW_Jump' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Spine' has scale animation that will be discarded.\n\t'UpperChest' has scale animation that will be discarded.\n\t'Left_Shoulder' has scale animation that will be discarded.\n\t'Left_IndexDistal' has scale animation that will be discarded.\n\t'Right_LowerArm' has scale animation that will be discarded.\n\t'Right_IndexProximal' has scale animation that will be discarded.\n\t'Right_IndexDistal' has scale animation that will be discarded.\n\t'Right_MiddleProximal' has scale animation that will be discarded.\n\t'Right_MiddleIntermediate' has scale animation that will be discarded.\n\t'Right_LowerLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_Land' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Hips' has scale animation that will be discarded.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'UpperChest' has scale animation that will be discarded.\n\t'Left_RingIntermediate' has scale animation that will be discarded.\n\t'Right_Shoulder' has scale animation that will be discarded.\n\t'Right_Hand' has scale animation that will be discarded.\n\t'Right_MiddleProximal' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\t'Right_LowerLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_PhantomScissor' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'Left_MiddleDistal' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_PhantomSlash' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Hips' has scale animation that will be discarded.\n\t'Spine' has scale animation that will be discarded.\n\t'UpperChest' has scale animation that will be discarded.\n\t'Left_IndexProximal' has scale animation that will be discarded.\n\t'Right_LowerArm' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Left_Foot' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_PushGate' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Hips' has scale animation that will be discarded.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'UpperChest' has scale animation that will be discarded.\n\t'Left_Hand' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Left_LowerLeg' has scale animation that will be discarded.\n\t'Left_Foot' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\t'Right_LowerLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_Roll' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Hips' has scale animation that will be discarded.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'Left_ThumbDistal' has scale animation that will be discarded.\n\t'Left_PinkyDistal' has scale animation that will be discarded.\n\t'Right_IndexProximal' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Left_LowerLeg' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\t'Right_LowerLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_Slash3' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Hips' has scale animation that will be discarded.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'Right_IndexDistal' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_VRHorse' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Hips' has scale animation that will be discarded.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'Left_UpperLeg' has scale animation that will be discarded.\n\t'Right_UpperLeg' has scale animation that will be discarded.\n\nClip 'Armature|CW_VRSummon' has import animation warnings that might lower retargeting quality:\nNote: Activate translation DOF on avatar to improve retargeting quality.\n\t'Spine' has scale animation that will be discarded.\n\t'Chest' has scale animation that will be discarded.\n\t'UpperChest' has scale animation that will be discarded.\n\t'Left_Hand' has scale animation that will be discarded.\n\t'Left_MiddleIntermediate' has scale animation that will be discarded.\n\t'Left_RingIntermediate' has scale animation that will be discarded.\n\t'Right_RingIntermediate' has scale animation that will be discarded.\n"
     animationRetargetingWarnings: 
     animationDoRetargetingWarnings: 0
     importAnimatedCustomProperties: 0
@@ -95,6 +95,151 @@ ModelImporter:
       internalID: 2093098128495071436
       firstFrame: 0
       lastFrame: 24
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: CW_GuardIdle
+      takeName: Armature|CW_GuardIdle
+      internalID: 5166029942363685516
+      firstFrame: 0
+      lastFrame: 60
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: CW_GuardStepB
+      takeName: Armature|CW_GuardStepB
+      internalID: -426072605248734117
+      firstFrame: 0
+      lastFrame: 32
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: CW_GuardStepF
+      takeName: Armature|CW_GuardStepF
+      internalID: -8355013240859497440
+      firstFrame: 0
+      lastFrame: 18
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: CW_GuardStepL
+      takeName: Armature|CW_GuardStepL
+      internalID: 6215048473518044842
+      firstFrame: 0
+      lastFrame: 32
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 0
+      loopBlendOrientation: 1
+      loopBlendPositionY: 1
+      loopBlendPositionXZ: 1
+      keepOriginalOrientation: 1
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 1
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: CW_GuardStepR
+      takeName: Armature|CW_GuardStepR
+      internalID: 1492303421156270483
+      firstFrame: 0
+      lastFrame: 32
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

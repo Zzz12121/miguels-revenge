@@ -27,6 +27,14 @@ public class ThirdPersonController : MonoBehaviour
     [Min(1f)] public float deceleration = 55f;
     [Tooltip("反向移動時的加速度倍率")]
     [Range(1f, 3f)] public float reversalAcceleration = 1.65f;
+    [Header("鎖定敵人（L）時的移動")]
+    // （欄位改過名字：舊版存在場景裡的 0.178 / 0.28 之類的值不會再蓋掉新的預設值）
+    [Tooltip("鎖定時往前的速度倍率（臉朝敵人、持刀小跑，照法環）。動畫原速 = 3.15 m/s（走路 4.5 × 0.7）；要更快就按住衝刺")]
+    [Range(0.05f, 1f)] public float lockForwardJogFactor = 0.7f;
+    [Tooltip("鎖定時往側邊走的速度倍率（臉朝敵人、謹慎側走）。動畫原速 = 0.64 m/s（走路 4.5 × 0.142），差太多腳步會不準")]
+    [Range(0.05f, 1f)] public float lockSideStepFactor = 0.142f;
+    [Tooltip("鎖定時往後退的速度倍率（臉朝敵人、謹慎倒退）。動畫原速 = 0.64 m/s（走路 4.5 × 0.142）")]
+    [Range(0.05f, 1f)] public float lockBackStepFactor = 0.142f;
     [Header("閃避緩衝與無敵窗口")]
     [Range(.05f, .3f)] public float dodgeBufferSeconds = .15f;
     [Min(0f)] public float rollInvulnerabilityStart = .025f;
@@ -277,6 +285,32 @@ public class ThirdPersonController : MonoBehaviour
     public bool IsGrounded => controller != null && controller.isGrounded && verticalVelocity <= 0f;
     public float CurrentSpeed => horizontalVelocity.magnitude;
     public Vector3 HorizontalVelocity => horizontalVelocity;
+    /// <summary>
+    /// 玩家鎖定敵人、而且沒有在衝刺：臉一直朝敵人，用警戒姿勢移動（PlayerVisualAnimator 切到 LockMove：警戒站姿、側併步、倒退）。
+    /// 跟艾爾登法環一樣：鎖定中按住衝刺 = 照一般方式往移動方向跑（臉轉向跑的方向，鏡頭還是鎖著），放開就轉回來面對敵人。
+    /// </summary>
+    public bool LockOnStrafing { get; private set; }
+    Vector3 lockFacing;
+
+    /// <summary>回傳這一幀的速度倍率（沒鎖定或衝刺中 = 1）：鎖定時前後左右都是謹慎的警戒移動（往前稍快）</summary>
+    float UpdateLockOnMove(Vector3 moveDir, bool sprint)
+    {
+        LockOnStrafing = false;
+        if (aiControlled || !cameraTransform) return 1f;
+        if (!playerCamera) playerCamera = cameraTransform.GetComponent<ThirdPersonCamera>();
+        Transform target = playerCamera ? playerCamera.LockedTarget : null;
+        if (!target) return 1f;
+        bool moving = moveDir.sqrMagnitude > 0.001f;
+        if (sprint && moving) return 1f;   // 衝刺：一般的跑步
+        Vector3 toTarget = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
+        if (toTarget.sqrMagnitude < 0.01f) return 1f;
+        LockOnStrafing = true;
+        lockFacing = toTarget.normalized;
+        if (!moving) return 1f;
+        float forward = Vector3.Dot(moveDir.normalized, lockFacing); // 1 = 往敵人走、0 = 側邊、-1 = 往後退
+        return forward >= 0f ? Mathf.Lerp(lockSideStepFactor, lockForwardJogFactor, forward)
+                             : Mathf.Lerp(lockSideStepFactor, lockBackStepFactor, -forward);
+    }
     public float VerticalVelocity => verticalVelocity;
 
     // 受擊僵直：這段時間內不吃移動 / 跳躍輸入（擊退照樣有效）
@@ -595,10 +629,11 @@ public class ThirdPersonController : MonoBehaviour
             playerStamina.Tick(dt, !controller.isGrounded, sprint && moving);
         }
         if (jumpPressed) lastJumpPressedTime = Time.time;
+        float lockSpeedFactor = UpdateLockOnMove(moveDir, sprint);
 
         // ---- 2. 水平速度（有加減速）----
         float targetSpeed = (sprint ? sprintSpeed : walkSpeed) * speedMultiplier * temporarySpeedMultiplier * temporarySpeedBoost
-                          * (IsPushing ? pushFactor : 1f);
+                          * (IsPushing ? pushFactor : 1f) * lockSpeedFactor;
         Vector3 targetVelocity = moveDir * targetSpeed;
         float groundAcceleration = moveDir.sqrMagnitude < .001f ? deceleration : acceleration;
         if (Vector3.Dot(horizontalVelocity, targetVelocity) < 0f) groundAcceleration *= reversalAcceleration;
@@ -618,15 +653,10 @@ public class ThirdPersonController : MonoBehaviour
         }
 
         // ---- 3. 角色轉向移動方向 ----
-        if (moveDir.sqrMagnitude > 0.001f && !lockRotation)
+        // 鎖定敵人（沒在衝刺）：站著不動也一直轉向敵人
+        if ((moveDir.sqrMagnitude > 0.001f || LockOnStrafing) && !lockRotation)
         {
-            Vector3 facing = moveDir;
-            if (!aiControlled && cameraTransform)
-            {
-                if (!playerCamera) playerCamera = cameraTransform.GetComponent<ThirdPersonCamera>();
-                if (playerCamera && playerCamera.LockedTarget)
-                    facing = Vector3.ProjectOnPlane(playerCamera.LockedTarget.position - transform.position, Vector3.up);
-            }
+            Vector3 facing = LockOnStrafing ? lockFacing : moveDir;
             float targetAngle = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
             float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle,
                                                 ref rotationVelocity, rotationSmoothTime);

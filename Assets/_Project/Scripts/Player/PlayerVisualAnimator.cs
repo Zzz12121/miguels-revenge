@@ -27,6 +27,19 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
     [Min(.1f)] public float walkClipMetersPerSecond = 4.5f;
     [Min(.1f)] public float runClipMetersPerSecond = 8f;
     bool hasLocomotionRate;
+    // 鎖定敵人時的移動（LockMove 狀態，GeminiGrowUp > 安裝 玩家鎖定移動動畫 加進去的；沒裝就照舊）
+    static readonly int LockMoveStateHash = Animator.StringToHash("LockMove");
+    static readonly int LockXHash = Animator.StringToHash("LockX");
+    static readonly int LockYHash = Animator.StringToHash("LockY");
+    static readonly int LockRateHash = Animator.StringToHash("LockRate");
+    static readonly int LockOnHash = Animator.StringToHash("LockOn");
+    bool hasLockMove, lockAnimActive;
+    [Tooltip("側走動畫（CW_GuardStepL / R）原速播放時的移動速度 (m/s)")]
+    [Min(.1f)] public float lockShuffleMetersPerSecond = 0.64f;
+    [Tooltip("倒退走動畫（CW_GuardStepB）原速播放時的移動速度 (m/s)")]
+    [Min(.1f)] public float lockBackMetersPerSecond = 0.64f;
+    [Tooltip("警戒前進動畫（CW_GuardStepF）原速播放時的移動速度 (m/s)")]
+    [Min(.1f)] public float lockForwardMetersPerSecond = 3.15f;
     static readonly int LocomotionRateHash = Animator.StringToHash("LocomotionRate");
     static readonly int SpeedHash = Animator.StringToHash("Speed");
     static readonly int GroundedHash = Animator.StringToHash("Grounded");
@@ -297,6 +310,9 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
             animator.applyRootMotion = false;
             foreach (var parameter in animator.parameters)
                 if (parameter.nameHash == LocomotionRateHash) hasLocomotionRate = true;
+            bool hasLockOnParameter = false;
+            foreach (var parameter in animator.parameters) if (parameter.nameHash == LockOnHash) hasLockOnParameter = true;
+            hasLockMove = animator.HasState(0, LockMoveStateHash) && hasLockOnParameter;
         }
         ScheduleNextIdle();
     }
@@ -409,6 +425,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
         bool onBoat = controller != null && !controller.isActiveAndEnabled;
         bool rollingNow = controller != null && controller.IsRolling;
         UpdateHitMoveLock();
+        UpdateLockMove(normalizedSpeed, grounded, overriding || onBoat || rollingNow || slashClipIndex >= 0);
         if (!overriding && !onBoat && !rollingNow && slashClipIndex < 0) ForceLocomotionWhenMoving(normalizedSpeed, grounded);
         UpdateSprintJumpFeedback(grounded);
         if (!overriding) UpdateIdleCycle(normalizedSpeed, grounded);
@@ -432,7 +449,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
         if (animator.IsInTransition(0))
         {
             AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(0);
-            alreadyLeavingIdle = next.IsName("Walk") || next.IsName("Run") ||
+            alreadyLeavingIdle = next.IsName("Walk") || next.IsName("Run") || next.IsName("LockMove") ||
                                  next.IsName("Jump") || next.IsName("Fall");
         }
 
@@ -442,7 +459,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
         // Walk / Run 就會永遠被重播第 0 幀，看起來像只有起步動作。
         if (grounded && speed > 0.035f && extendedIdle && !alreadyLeavingIdle)
         {
-            string locomotion = speed >= 0.68f ? "Run" : "Walk";
+            string locomotion = lockAnimActive ? "LockMove" : speed >= 0.68f ? "Run" : "Walk";
             animator.CrossFadeInFixedTime(locomotion, 0.055f, 0, 0f);
             ScheduleNextIdle(1f);
             return;
@@ -454,6 +471,48 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
             animator.CrossFadeInFixedTime(airborne, 0.15f, 0, 0f);
             ScheduleNextIdle(1f);
         }
+    }
+
+    /// <summary>
+    /// 鎖定敵人（L、沒在衝刺）時的警戒姿勢移動：設定 LockOn 參數，AC_PlayerCatWarrior 裡的轉換線負責進出 LockMove
+    /// （待機 / 走 / 跑 → LockMove：LockOn；LockMove → 待機 / 走 / 跑：沒有 LockOn），所以落地、攻擊、受擊結束回到待機 / 走 / 跑之後
+    /// 都會自動接回來，不會有時候切得到、有時候切不到。
+    /// LockMove 裡：中心 = 警戒站姿、左右 = 側走（交叉步）、往後 = 倒退走、往前 = 警戒前進；
+    /// LockX / LockY = 相對身體方向的速度 ÷ 走路速度；LockRate = 播放速度（讓腳步跟實際移動速度對上，限制在 0.6～1.5 倍，不會快得不自然）。
+    /// </summary>
+    float lockAirTime;
+    void UpdateLockMove(float normalizedSpeed, bool grounded, bool blocked)
+    {
+        if (!hasLockMove || controller == null) return;
+        // 小跑步、下坡時 CharacterController 的「在地上」會一幀一幀閃：離地超過 0.2 秒才算真的離開地面，不然動畫會一直切來切去（腳抽動）
+        lockAirTime = grounded ? 0f : lockAirTime + Time.deltaTime;
+        lockAnimActive = !blocked && lockAirTime < 0.2f && controller.LockOnStrafing;
+        animator.SetBool(LockOnHash, lockAnimActive);
+        if (!lockAnimActive) return;
+
+        Vector3 velocity = controller.HorizontalVelocity;
+        float speed = velocity.magnitude;
+        Vector3 dir = speed > 0.05f ? controller.transform.InverseTransformDirection(velocity) / speed : Vector3.zero;
+        dir.y = 0f;
+        // 混合樹上四個方向都擺在距離 1：參數 = 方向 × (實際速度 ÷ 這個方向鎖定時的正常速度)，
+        // 所以 ThirdPersonController 的速度倍率怎麼調，走到正常速度時都是 100% 播那個方向的動畫（不會混到站姿而抽動）
+        float z = dir.z;
+        float factor = z >= 0f ? Mathf.Lerp(controller.lockSideStepFactor, controller.lockForwardJogFactor, z)
+                               : Mathf.Lerp(controller.lockSideStepFactor, controller.lockBackStepFactor, -z);
+        float expected = Mathf.Max(0.1f, controller.walkSpeed * factor);
+        Vector3 local = dir * Mathf.Clamp(speed / expected, 0f, 1.2f);
+        animator.SetFloat(LockXHash, local.x, 0.1f, Time.deltaTime);
+        animator.SetFloat(LockYHash, local.z, 0.1f, Time.deltaTime);
+        // 播放速度：讓腳步跟實際移動速度對上（倍率調得跟動畫原速差很多時，動作會變慢動作 / 快動作，但腳不會滑）
+        float side = Mathf.Abs(dir.x), back = Mathf.Max(0f, -dir.z), fwd = Mathf.Max(0f, dir.z);
+        float weight = side + back + fwd;
+        float rate = 1f;
+        if (weight > 0.01f && speed > 0.05f)
+        {
+            float natural = (side * lockShuffleMetersPerSecond + back * lockBackMetersPerSecond + fwd * lockForwardMetersPerSecond) / weight;
+            rate = Mathf.Clamp(speed / natural, 0.5f, 1.6f);
+        }
+        animator.SetFloat(LockRateHash, rate, 0.15f, Time.deltaTime);
     }
 
     void UpdateSprintJumpFeedback(bool grounded)
@@ -489,6 +548,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
         if (SlashAge < CurrentSlash.Total + .3f || (controller != null && controller.IsRolling)) return;
         if (!grounded || speed > 0.035f || Time.unscaledTime < nextIdleChange) return;
         AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+        if (lockAnimActive || current.shortNameHash == LockMoveStateHash) { ScheduleNextIdle(1f); return; }
         if (current.IsName("Attack_1") || current.IsName("Attack_2") || current.IsName("Attack_3") ||
             current.IsName("Death") || current.IsName("Jump") || current.IsName("Fall") ||
             current.IsName("Land") || current.IsName("Climb") || animator.IsInTransition(0))
