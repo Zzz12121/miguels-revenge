@@ -126,7 +126,8 @@ public class SkeletonCentipedeBatGuardSkill : MonoBehaviour
             if (SkeletonCentipedeBossAI.AnyStunned) break;   // 百足駭骨僵持中：蝙蝠不攻擊
             Vector3 push = bat.transform.position - transform.position;
             push.y = 0f;
-            player.TakeDamage(contactDamage * SkeletonCentipedeBatSwarmSkill.BatDamageScale, push.normalized * 4f + Vector3.up * 2f, false, "被骷髏蝙蝠群咬死");
+            // 跟蝠群襲擊共用傷害冷卻、不打出受擊硬直
+            SkeletonCentipedeBatSwarmSkill.BiteDamage(player, contactDamage * SkeletonCentipedeBatSwarmSkill.BatDamageScale, push.normalized * 4f + Vector3.up * 2f, "被骷髏蝙蝠群咬死");
             break;
         }
     }

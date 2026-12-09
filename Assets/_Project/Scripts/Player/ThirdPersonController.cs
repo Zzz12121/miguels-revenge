@@ -317,12 +317,34 @@ public class ThirdPersonController : MonoBehaviour
     float stunUntil = float.NegativeInfinity;
     /// <summary>正在受擊僵直</summary>
     public bool IsStunned => Time.time < stunUntil;
-    /// <summary>僵直 seconds 秒（玩家受傷時使用）</summary>
+    /// <summary>僵直 seconds 秒（不能用翻滾取消：被打飛、毒氣、技能控制…）</summary>
     public void Stun(float seconds)
     {
         stunUntil = Mathf.Max(stunUntil, Time.time + seconds);
+        hitStunCancelable = false;
         dodgeBuffer.Clear();
         playerCombat?.ClearBufferedInput();
+    }
+
+    [Tooltip("一般受擊（站著被打的小硬直）之後多久可以按翻滾取消 (秒)。被打飛、毒氣、Boss 的控制技不受影響")]
+    [Min(0f)] public float hitRollCancelAfter = 0.2f;
+    float hitStunStartedAt = float.NegativeInfinity;
+    bool hitStunCancelable;
+    /// <summary>現在的僵直是一般受擊、而且已經過了 hitRollCancelAfter：可以翻滾取消</summary>
+    public bool CanRollOutOfStun => IsStunned && hitStunCancelable && Time.time - hitStunStartedAt >= hitRollCancelAfter;
+
+    /// <summary>
+    /// 一般受擊的小硬直：跟 Stun 一樣不能移動，但過了 hitRollCancelAfter 秒可以翻滾取消；僵直中按的翻滾會記住，到時間自動翻。
+    /// newHit = false：只是延長同一下的鎖（受擊動畫長度），不重新計算可取消的時間。
+    /// </summary>
+    public void HitStun(float seconds, bool newHit = true)
+    {
+        bool hardStun = IsStunned && !hitStunCancelable;   // 已經在不能取消的僵直裡：照舊
+        stunUntil = Mathf.Max(stunUntil, Time.time + seconds);
+        playerCombat?.ClearBufferedInput();
+        if (hardStun) return;
+        if (newHit || !hitStunCancelable) hitStunStartedAt = Time.time;
+        hitStunCancelable = true;
     }
 
     [Header("擊退：嚴禁在地上滑")]
@@ -569,6 +591,7 @@ public class ThirdPersonController : MonoBehaviour
         if (IsScriptedMoving) return; // 技能（幻影分身突進）在控制位置
         float dt = Time.deltaTime;
         Vector3 moveDir;
+        Vector3 rollInput = Vector3.zero;   // 翻滾方向：受擊僵直中 moveDir 是 0，翻滾取消時還是要往按的方向翻
         bool sprint, jumpPressed, rollPressed = false;
 
         if (aiControlled)
@@ -592,7 +615,18 @@ public class ThirdPersonController : MonoBehaviour
                 camRight = Vector3.Cross(Vector3.up, camForward);
             }
             moveDir = camForward * input.y + camRight * input.x; // 長度 <= 1
-            if (IsStunned) { moveDir = Vector3.zero; sprint = false; jumpPressed = false; rollPressed = false; }
+            rollInput = moveDir;
+            if (IsStunned)
+            {
+                moveDir = Vector3.zero; sprint = false; jumpPressed = false;
+                // 一般受擊的小硬直：翻滾鍵記住，可以取消的那一刻自動翻
+                if (hitStunCancelable && rollPressed)
+                {
+                    dodgeBuffer.Queue(Mathf.Max(dodgeBufferSeconds, hitRollCancelAfter - (Time.time - hitStunStartedAt) + dodgeBufferSeconds));
+                    rollPressed = false;
+                }
+                else rollPressed = false;
+            }
         }
 
         // 動作鎖定中（對話、喝藥水）或剛結束對話：這一下空白鍵不算跳躍
@@ -605,7 +639,7 @@ public class ThirdPersonController : MonoBehaviour
             if (!playerCombat) playerCombat = GetComponent<PlayerCombat>();
             if (!playerCombat || playerCombat.CanDodgeCancel)
             {
-                if (!TryStartAirDash(moveDir)) TryStartRoll(moveDir);
+                if (!TryStartAirDash(moveDir)) TryStartRoll(aiControlled ? moveDir : rollInput);
                 if (IsRolling || rollPending || IsAirDashing) dodgeBuffer.Clear();
             }
         }
@@ -803,11 +837,13 @@ public class ThirdPersonController : MonoBehaviour
     void TryStartRoll(Vector3 requestedDirection)
     {
         if (playerCombat && !playerCombat.CanDodgeCancel) return;
-        if (aiControlled || !isActiveAndEnabled || !inputEnabled || ActionsLocked || IsStunned || ballistic || IsRolling || rollPending ||
+        if (aiControlled || !isActiveAndEnabled || !inputEnabled || ActionsLocked || (IsStunned && !CanRollOutOfStun) || ballistic || IsRolling || rollPending ||
             !controller || !controller.enabled || !controller.isGrounded || Time.timeScale<=0 || GameUI.OverlayOpen ||
             (GetComponent<PlayerHealth>()?.IsDead??false) || Time.time < nextRollTime) return;
         // Affordability first; payment is committed only after the controller really moves.
         if (Stamina != null && !Stamina.CanAffordRoll){Stamina.TrySpendRoll();return;}
+        // 用翻滾取消一般受擊的小硬直
+        if (IsStunned) { stunUntil = Time.time; hitStunCancelable = false; }
         // 只在已公開的收招取消窗口進入閃避。先把攻擊整個取消（歸零攻擊幀、移動速度還原），下面的速度才不會用到攻擊時被壓低的速度
         GetComponent<PlayerCombat>()?.CancelTransientActions();
         requestedDirection.y = 0f;

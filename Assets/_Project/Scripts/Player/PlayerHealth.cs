@@ -120,12 +120,15 @@ public class PlayerHealth : MonoBehaviour
     /// <summary>上一次「一般受擊」（會播受擊動畫、會僵直）的時間；持續傷害、被打飛、毒氣、架擋不算</summary>
     public float StandardHitTime { get; private set; } = -99f;
 
+    /// <summary>上一次扣血要不要播受擊動畫（防禦擋下的、蝙蝠咬的不播）</summary>
+    public bool LastHitFlinches { get; private set; } = true;
+
     /// <summary>玩家受到的傷害再乘上這個（BossRematch：Boss 再戰時變強；換場景時回到 1）</summary>
     public static float IncomingDamageScale = 1f;
 
     public bool TakeDamage(float amount, Vector3 knockback = default, bool ignoreInvincibility = false,
                            string deathReason = "被打倒了", bool applyHitStun = true,
-                           PlayerHitReaction reaction = PlayerHitReaction.Auto)
+                           PlayerHitReaction reaction = PlayerHitReaction.Auto, bool flinch = true)
     {
         // Painting attacks use the explicit scoped hit gate; outside enemies cannot hit through it.
         if(CalligraphyPaintingWorld.BlocksTether && !CalligraphyPlayerHitGate.DeliveringPaintingDamage)return false;
@@ -173,6 +176,8 @@ public class PlayerHealth : MonoBehaviour
             }
         }
         lastFlashTime = Time.time;
+        // 這一下要不要播受擊動畫（PlayerVisualAnimator 看）：防禦擋下的、蝙蝠咬的（flinch = false）不播
+        LastHitFlinches = flinch && !guarded;
         practiceProtection.RemoveWhere(owner => !owner);
         Health = Mathf.Max(practiceProtection.Count > 0 ? 1f : 0f, Health - amount);
         bool stunHit = applyHitStun && !ignoreInvincibility && amount > 0f;
@@ -205,7 +210,12 @@ public class PlayerHealth : MonoBehaviour
                 PlayerHitReaction.KnockedFlying => 0.5f,
                 _ => hitStunTime,
             };
-            if (stun > 0f) controller.Stun(stun);
+            // 一般受擊的小硬直：hitRollCancelAfter 秒後可以用翻滾取消；被打飛 / 毒氣 / 架擋照舊不能取消
+            if (stun > 0f)
+            {
+                if (resolved == PlayerHitReaction.Standard || resolved == PlayerHitReaction.Auto) controller.HitStun(stun);
+                else controller.Stun(stun);
+            }
             combat.CancelAttack();
         }
         if (resolved != PlayerHitReaction.Auto)

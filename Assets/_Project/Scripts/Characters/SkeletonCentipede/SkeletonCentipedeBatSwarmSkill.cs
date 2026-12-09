@@ -9,6 +9,10 @@ using UnityEngine;
 ///
 /// 傷害走 PlayerHealth.TakeDamage（有受傷無敵時間，所以一整群撞上去不會瞬間秒殺；翻滾可以全部躲掉）。
 /// 玩家撒了石粉（BatPowder.Active）：撞過來的蝙蝠被擾亂、亂飛散開，不造成傷害。
+/// 手感調整：
+///   - 一波一波衝（每波 batsPerWave 隻，波與波之間隔 waveInterval 秒），玩家看得出節奏、可以一波一波閃
+///   - 所有蝙蝠（蝠群襲擊、蝠群護體）共用傷害冷卻 BatHitCooldown：咬到一下之後這段時間其他蝙蝠撞到不扣血
+///   - 蝙蝠只扣血、輕推一下：不打出受擊硬直、不播受擊動畫，隨時可以翻滾
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(SkeletonCentipedeAnimationDriver))]
@@ -19,8 +23,12 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
     public float summonDelay = 0.55f;
     [Tooltip("蝙蝠在頭頂盤旋多久才開始俯衝")]
     public float circleTime = 1.2f;
-    [Tooltip("每隻蝙蝠俯衝的間隔")]
+    [Tooltip("同一波裡每隻蝙蝠俯衝的間隔")]
     public float diveInterval = 0.09f;
+    [Tooltip("每一波幾隻蝙蝠")]
+    [Min(1)] public int batsPerWave = 4;
+    [Tooltip("波與波之間隔幾秒（玩家閃避的節奏）")]
+    public float waveInterval = 0.7f;
 
     [Header("蝙蝠")]
     public GameObject batPrefab;
@@ -43,6 +51,21 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
     /// 用程式統一調整，不用改 Prefab（PF_SkeletonCentipede_Animated 上 damagePerBat 6、contactDamage 4）。
     /// </summary>
     public static float BatDamageScale = 0.7f;
+
+    /// <summary>所有蝙蝠共用的傷害冷卻（秒）：咬到玩家一下之後，這段時間內其他蝙蝠撞到不扣血（不會被一整群連續咬到定住）</summary>
+    public static float BatHitCooldown = 0.7f;
+    static float nextBatHitAt = float.NegativeInfinity;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetBatHit() => nextBatHitAt = float.NegativeInfinity;
+
+    /// <summary>蝙蝠咬玩家（蝠群襲擊、蝠群護體共用）：共用冷卻、不打出受擊硬直 / 受擊動畫。回傳有沒有真的扣到血</summary>
+    public static bool BiteDamage(PlayerHealth player, float damage, Vector3 push, string reason)
+    {
+        if (player == null || player.IsDead || Time.time < nextBatHitAt) return false;
+        bool hurt = player.TakeDamage(damage, push, false, reason, false, PlayerHitReaction.Auto, false);
+        if (hurt) nextBatHitAt = Time.time + BatHitCooldown;
+        return hurt;
+    }
 
     public bool IsRunning { get; private set; }
     public event Action Started;
@@ -105,10 +128,11 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
 
         yield return new WaitForSeconds(circleTime);
 
-        // 一隻接一隻俯衝
+        // 一波一波俯衝：每波 batsPerWave 隻，波與波之間停 waveInterval 秒
         var player = PlayerHealth.Find();
         for (int i = 0; i < bats.Count; i++)
         {
+            if (i > 0 && i % Mathf.Max(1, batsPerWave) == 0) yield return new WaitForSeconds(waveInterval);
             if (driver.IsDead) break;
             var bat = bats[i];
             if (bat == null) continue;
@@ -135,7 +159,8 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
         Vector3 at = bat.transform.position;
         Vector3 push = player.transform.position - transform.position;
         push.y = 0f;
-        bool hurt = player.TakeDamage(damagePerBat * BatDamageScale, push.normalized * 3f + Vector3.up * 1.5f, false, "被骷髏蝙蝠群吞噬");
+        bool hurt = BiteDamage(player, damagePerBat * BatDamageScale, push.normalized * 3f + Vector3.up * 1.5f, "被骷髏蝙蝠群吞噬");
+        if (!hurt) { BatHit?.Invoke(at, false); return; }   // 共用冷卻中 / 翻滾躲掉：直接穿過去，不噴命中特效
         Spawn(batHitEffectPrefab, at, batHitEffectScale);
         BatHit?.Invoke(at, hurt);
     }
