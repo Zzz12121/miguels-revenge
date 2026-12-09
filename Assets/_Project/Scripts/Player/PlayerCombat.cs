@@ -5,9 +5,11 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// 玩家的攻擊：
 /// - 滑鼠左鍵：近戰揮劍連擊（三段連擊），攻擊方向 = 鏡頭朝向
-/// - 滑鼠右鍵（按一下）：格擋 blockTapWindow 秒後自動放下，長按沒有額外效果。格擋本身不會傷到敵人（盾擊衝撞預設關閉：shieldBashEnabled）。
-///   swordParry（預設開）：不拿盾牌，用刀擋＋側身。擋到時刀身噴火花、時間變 0.8 倍、敵人往後仰，玩家身體往側邊倒開（腳不動），接著原地反手斜斬（兩倍傷害）。
-///   swordParry 關掉：原本的舉盾格擋，擋下後彈開敵人再往前突刺。
+/// - 滑鼠右鍵（隻狼式）：按住 = 普通防禦（正面攻擊只減傷，不噴火花、不慢動作、不會被打出硬直）；
+///   剛按下的 perfectParryWindow 秒內擋到 = 彈反：0 傷害、刀身火花、慢動作、側身、敵人後仰硬直。
+///   彈反後 parryCounterWindow 秒內按攻擊 = 反擊（第一刀斜斬、兩倍傷害）；不按就沒有反擊。
+///   連點右鍵：放下後 parryRepressLockout 秒內又按下，這次沒有彈反判定（不能亂按）。格擋本身不會傷到敵人（盾擊衝撞預設關閉：shieldBashEnabled）。
+///   swordParry 關掉：彈反時改成原本的舉盾彈開（反擊是往前突刺）。
 ///   blockHitsBeforeBreak > 0 時連續擋到那一下會破防（預設 0 = 不限次數）
 /// - shieldBashEnabled 打開時，右鍵按一下 = 舊的舉盾衝撞（盾擊）
 /// - 弓箭（bowMode：船戰登船，或拿到弓箭技能 / 鐵匠鋪換弓）：右鍵按住瞄準、左鍵射箭，陸地和船上的敵人都射得到
@@ -43,11 +45,17 @@ public partial class PlayerCombat : MeleeCombat
     [Tooltip("判定球離角色中心往前多遠 / 半徑")]
     public float shieldBashReach = 1.1f, shieldBashRadius = 1.3f;
 
-    [Header("格擋（右鍵按一下，在陸地上）")]
-    [Tooltip("按一下右鍵後盾牌舉著多久 (秒)；長按不會延長，要再擋就要再按一次")]
-    public float blockTapWindow = 0.35f;
-    [Tooltip("盾牌放下後多久才能再按 (秒)，避免一直連點")]
-    public float blockTapCooldown = 0.25f;
+    [Header("格擋（隻狼式：右鍵按住防禦，剛按下的瞬間擋到 = 彈反）")]
+    [Tooltip("按下右鍵後多久內擋到算「彈反」(秒)。這段時間就算已經放開右鍵，防禦也會撐到它結束")]
+    public float perfectParryWindow = 0.2f;
+    [Tooltip("放下防禦後多快又按下，這次就沒有彈反判定 (秒)：避免一直連點右鍵")]
+    public float parryRepressLockout = 0.25f;
+    [Tooltip("普通防禦（不是彈反）擋到時，傷害剩下幾成（0.3 = 只扣 30%）")]
+    [Range(0f, 1f)] public float guardDamageTaken = 0.3f;
+    [Tooltip("普通防禦擋到時被往後推的力道倍率")]
+    [Range(0f, 1f)] public float guardPushback = 0.35f;
+    [Tooltip("彈反之後多久內按攻擊 = 反擊（兩倍傷害的斜斬）(秒)")]
+    public float parryCounterWindow = 0.9f;
     [Tooltip("連續擋幾下會破防：第幾下的攻擊會穿過盾牌扣血（3 = 擋兩下，第三下扣血）。0 = 不限次數，永遠不會破防")]
     public int blockHitsBeforeBreak = 0;
     /// <summary>格擋有沒有次數限制（blockHitsBeforeBreak ≤ 0 = 沒有，永遠不會破防）</summary>
@@ -124,7 +132,13 @@ public partial class PlayerCombat : MeleeCombat
     public event System.Action<bool> OnBlockedHit;
     float nextBashTime, guardBrokenUntil = float.NegativeInfinity, lastBlockTime = float.NegativeInfinity;
     bool lastBlockBroke;
-    float blockWindowEnd = float.NegativeInfinity, nextBlockTapTime;
+    float parryWindowEnd = float.NegativeInfinity, guardMinUntil = float.NegativeInfinity, lastGuardLowered = float.NegativeInfinity;
+    Component parryCounterTarget;
+    float parryCounterUntil = float.NegativeInfinity;
+    /// <summary>剛剛那一下是普通防禦擋到（減傷、不會僵直）：PlayerHealth 用</summary>
+    public bool LastHitGuarded { get; private set; }
+    /// <summary>剛彈反成功、還可以按攻擊反擊</summary>
+    public bool CounterReady => parryCounterTarget != null && Time.time <= parryCounterUntil;
     Coroutine shieldBashRoutine;
 
     [Header("弓箭（VikingBoat 登船、或 PlayerLoadout 換成弓時打開）")]
@@ -260,14 +274,36 @@ public partial class PlayerCombat : MeleeCombat
             return;
         }
 
-        // 右鍵按一下：舉盾 blockTapWindow 秒，時間到自動放下（長按沒有效果）
-        if (rightClick && !IsBlocking && !IsAttacking && !IsShieldBashing && !guardBroken && Time.time >= nextBlockTapTime)
+        // 彈反之後按攻擊：反擊（第一刀斜斬、兩倍傷害）
+        if (leftClick && CounterReady && !IsAttacking)
         {
-            blockWindowEnd = Time.time + blockTapWindow;
+            var target = parryCounterTarget;
+            parryCounterTarget = null;
+            attackBuffer.Clear();
+            counterRoutine = StartCoroutine(ShieldCounter(target));
+            return;
+        }
+        // 防禦中按攻擊：放下防禦直接出刀
+        if (leftClick && IsBlocking) SetBlocking(false, false);
+
+        // 右鍵（隻狼式）：按下就舉起防禦，剛按下的 perfectParryWindow 秒內擋到 = 彈反；按住就一直防禦
+        bool blockHeld = InputBindings.Held(GameAction.Block);
+        if (rightClick && !IsBlocking && !IsAttacking && !IsShieldBashing && !guardBroken)
+        {
+            // 連點：剛放下又馬上按，這次沒有彈反判定（只是普通防禦）
+            bool spam = Time.time - lastGuardLowered < parryRepressLockout;
+            parryWindowEnd = spam ? float.NegativeInfinity : Time.time + perfectParryWindow;
+            guardMinUntil = Time.time + perfectParryWindow;   // 點一下也會撐過彈反的判定時間
             SetBlocking(true, false);
         }
-        if (IsBlocking && (Time.time >= blockWindowEnd || IsAttacking || IsShieldBashing || guardBroken))
-            SetBlocking(false, true);
+        // 出完刀 / 翻滾完還按著右鍵：回到防禦（沒有彈反判定，要彈反得重新按）
+        else if (blockHeld && !rightClick && !leftClick && !attackQueued && !IsBlocking && !IsAttacking && !IsShieldBashing && !guardBroken)
+        {
+            parryWindowEnd = float.NegativeInfinity;
+            SetBlocking(true, false);
+        }
+        if (IsBlocking && ((!blockHeld && Time.time >= guardMinUntil) || IsAttacking || IsShieldBashing || guardBroken))
+            SetBlocking(false, !blockHeld);
         if (IsBlocking) controller.FaceDirection(GetAimDirection());
 
         if (!IsAttacking && attackQueued && !ShieldUp)
@@ -326,7 +362,8 @@ public partial class PlayerCombat : MeleeCombat
             controller.lockRotation = false;
             controller.speedMultiplier = 1f;
             if (released) BlockStreak = 0;
-            nextBlockTapTime = Time.time + blockTapCooldown;
+            lastGuardLowered = Time.time;
+            parryWindowEnd = float.NegativeInfinity;
         }
         OnBlockChanged?.Invoke(on);
     }
@@ -338,10 +375,31 @@ public partial class PlayerCombat : MeleeCombat
     /// </summary>
     public float ApplyShieldBlock(float damage, Vector3 knockback)
     {
+        LastHitGuarded = false;
         if (!ShieldUp || bowMode || knockback.sqrMagnitude < 0.0001f) return damage;
         Vector3 from = -knockback; // 攻擊從哪個方向來
         from.y = 0f;
         if (from.sqrMagnitude < 0.0001f || Vector3.Dot(from.normalized, transform.forward) < blockFrontDot) return damage;
+
+        // 彈反：剛按下右鍵的瞬間擋到（隻狼式）。0 傷害、火花、慢動作、敵人硬直；反擊要自己按攻擊
+        if (parryEnabled && IsBlocking && Time.time <= parryWindowEnd && !IsShieldBashing)
+        {
+            lastBlockTime = Time.time;
+            lastBlockBroke = false;
+            Vector3 parryPoint = swordParry ? SwordContactPoint() : transform.position + Vector3.up * 1.1f + transform.forward * 0.7f;
+            var attacker = FindParryTarget(from.normalized);
+            OnShieldParry?.Invoke(parryPoint, from.normalized);
+            OnBlockedHit?.Invoke(false);
+            if (swordParry) SwordBlockFeedback(parryPoint, from.normalized, attacker);
+            else { CombatVFX.Impact(parryPoint, new Color(1f, 0.95f, 0.7f)); ThirdPersonCamera.ShakeMain(0.06f, 0.1f); }
+            if (attacker != null)
+            {
+                ParryPush(attacker);
+                parryCounterTarget = attacker;
+                parryCounterUntil = Time.time + parryCounterWindow;
+            }
+            return 0f;
+        }
 
         BlockStreak++;
         lastBlockTime = Time.time;
@@ -359,26 +417,13 @@ public partial class PlayerCombat : MeleeCombat
             return damage;
         }
 
+        // 普通防禦：只減傷，沒有火花、慢動作、反擊；只有一聲悶響、被往後推一點，不會被打出硬直（PlayerHealth 看 LastHitGuarded）
         lastBlockBroke = false;
-        if (parryEnabled && !IsShieldCountering && !IsShieldBashing)
-        {
-            Vector3 parryPoint = swordParry ? SwordContactPoint() : transform.position + Vector3.up * 1.1f + transform.forward * 0.7f;
-            var attacker = FindParryTarget(from.normalized);
-            OnShieldParry?.Invoke(parryPoint, from.normalized);
-            OnBlockedHit?.Invoke(false);
-            if (swordParry) SwordBlockFeedback(parryPoint, from.normalized, attacker);
-            if (attacker != null)
-            {
-                ParryPush(attacker);
-                counterRoutine = StartCoroutine(ShieldCounter(attacker));
-            }
-            return 0f;
-        }
-        if (swordParry) { shieldPoint = SwordContactPoint(); SwordBlockFeedback(shieldPoint, from.normalized, null); }
-        CombatVFX.Impact(shieldPoint, new Color(1f, 0.95f, 0.7f));
-        ThirdPersonCamera.ShakeMain(0.06f, 0.1f);
+        LastHitGuarded = true;
+        GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, 0.3f, 0.7f, 0.05f, 1f, 20f);
+        ThirdPersonCamera.ShakeMain(0.04f, 0.08f);
         OnBlockedHit?.Invoke(false);
-        return 0f;
+        return damage * guardDamageTaken;
     }
 
     // ---------------- 刀劍格擋 ----------------

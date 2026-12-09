@@ -501,24 +501,33 @@ public sealed class EnergyTetherSkill : MonoBehaviour
     public float StaminaCostFor(Vector3 point) =>
         Mathf.Lerp(minStaminaCost, maxStaminaCost, Mathf.Clamp01(Vector3.Distance(transform.position, point) / Mathf.Max(1f, maximumRange)));
 
-    /// <summary>扣這一下的精力；不足時不扣除，提示一秒後取消瞄準。</summary>
+    /// <summary>扣這一下的精力；不足時不扣除，立刻取消瞄準、恢復正常時間，只跳出「精力不足」提示（不留在慢動作裡）。</summary>
     bool PayStamina(AimPoint point)
     {
         if (stamina == null) stamina = GetComponent<PlayerStamina>();
         if (stamina == null) return true;
         float cost = StaminaCostFor(point.Point);
         if (stamina.TrySpendRatio(cost)) return true;
-        FailAiming($"精力不足：這一下要 {cost * 100f:0}% 精力");
+        StaminaDenied($"精力不足：這一下要 {cost * 100f:0}% 精力");
         return false;
     }
 
+    /// <summary>按下牽引時精力連最少的一下都不夠：直接提示，不進瞄準的慢動作</summary>
     bool StaminaAllowsAiming()
     {
         if (stamina == null) stamina = GetComponent<PlayerStamina>();
         if (stamina == null || stamina.CanAfford(minStaminaCost)) return true;
-        stamina.FlashDenied();
-        FailAiming("精力不足，休息一下再用拉索");
+        StaminaDenied("精力不足，休息一下再用拉索");
         return false;
+    }
+
+    /// <summary>精力不足：精力條閃紅、取消瞄準（時間馬上恢復），提示顯示一下就好。其他失敗照原本的「停一秒再取消」。</summary>
+    void StaminaDenied(string message)
+    {
+        stamina?.FlashDenied();
+        if (aiming || executing) CancelForExternalTransition();
+        feedback = message;
+        feedbackUntil = Time.unscaledTime + FailureFeedbackSeconds + 0.2f;
     }
 
     /// <summary>

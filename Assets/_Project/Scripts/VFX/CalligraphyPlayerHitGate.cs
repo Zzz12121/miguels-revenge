@@ -23,16 +23,27 @@ public sealed class CalligraphyPlayerHitGate : MonoBehaviour
         var controller=player.GetComponent<ThirdPersonController>();
         bool controlled=(controller && (controller.ActionsLocked || controller.IsStunned || controller.IsBallistic)) || (player.GetComponent<TetherThrownMotion>()?.IsActive??false);
         bool stun=allowOrdinaryStun && reaction==CalligraphyPlayerControl.Reaction.None && !controlled && Time.time>=gate.nextStun;
+        // 巨筆重砸（跳砸）的強力擊飛：改用玩家原本的「被打飛」受擊姿勢（空中蜷縮 → 仰躺 → 爬起來），
+        // 整段都是被打到的樣子；原本的 CalligraphyPlayerControl 會切成 Idle 站姿，落地後站直僵住一段時間。
+        bool knockFlying=reaction==CalligraphyPlayerControl.Reaction.StrongLaunch && !controlled && Time.time>=gate.nextStun;
+        Vector2 knockSpeed=launch??new Vector2(9,7);
+        Vector3 flat=Vector3.ProjectOnPlane(impulse,Vector3.up);
+        Vector3 knockVector=(flat.sqrMagnitude>.0001f?flat.normalized:-player.transform.forward)*knockSpeed.x+Vector3.up*knockSpeed.y;
         float before=player.Health;
         bool actual=false;System.Action<float> receipt=a=>actual|=a>0;
         player.OnDamaged+=receipt;
         bool previousDelivery=DeliveringPaintingDamage;DeliveringPaintingDamage=true;
-        try{player.TakeDamage(damage,controlled?Vector3.zero:impulse,false,reason,stun);}
+        try
+        {
+            if(knockFlying)player.TakeDamage(damage,knockVector,false,reason,true,PlayerHitReaction.KnockedFlying);
+            else player.TakeDamage(damage,controlled?Vector3.zero:impulse,false,reason,stun);
+        }
         finally{DeliveringPaintingDamage=previousDelivery;player.OnDamaged-=receipt;}
         actual|=player.Health<before;
         if(!actual)return false;
         if(actual && stun)gate.nextStun=Time.time+gate.minimumStunInterval;
-        if(reaction!=CalligraphyPlayerControl.Reaction.None && !controlled && Time.time>=gate.nextStun)
+        if(knockFlying)gate.nextStun=Time.time+controlSeconds+.45f;
+        else if(reaction!=CalligraphyPlayerControl.Reaction.None && !controlled && Time.time>=gate.nextStun)
         {
             var control=player.GetComponent<CalligraphyPlayerControl>()??player.gameObject.AddComponent<CalligraphyPlayerControl>();
             if(control.Apply(reaction,controlSeconds,impulse,launch))gate.nextStun=Time.time+controlSeconds+.45f;

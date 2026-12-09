@@ -139,7 +139,8 @@ public class PlayerHealth : MonoBehaviour
             if (Time.time - lastHitTime < invincibleTime) return false;
             lastHitTime = Time.time;
         }
-        // 舉盾（右鍵）時正面的攻擊會被盾牌擋下：不扣血、只被往後推一點（連續擋到破防那一下才會扣血）
+        // 右鍵防禦（隻狼式）：彈反 → 0 傷害；普通防禦 → 只扣一部分、往後推一點、不會被打出硬直 / 受擊動畫
+        bool guarded = false;
         if (combat != null && amount > 0f)
         {
             amount = combat.ApplyShieldBlock(amount, knockback);
@@ -147,6 +148,13 @@ public class PlayerHealth : MonoBehaviour
             {
                 controller.AddImpulse(knockback * 0.35f);
                 return true;
+            }
+            if (combat.LastHitGuarded)
+            {
+                guarded = true;
+                applyHitStun = false;
+                reaction = PlayerHitReaction.Auto;
+                knockback *= combat.guardPushback;
             }
         }
         // 能力植物：閃避 / 護盾，整下傷害不算
@@ -210,9 +218,12 @@ public class PlayerHealth : MonoBehaviour
             }
             if (Health > 0f) OnHitReaction?.Invoke(resolved, flatKnock.sqrMagnitude > 0.0001f ? flatKnock.normalized : -transform.forward);
         }
-        ThirdPersonCamera.ShakeMain(0.15f, 0.2f);
-        GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, hurtThumpVolume, 0.85f, 0.08f, 0.3f);
-        if (Health > 0f) PlayHurtVoice(); // 這一下打死：不叫一般的受擊聲，由 Die 播倒下的聲音
+        if (!guarded)   // 防禦擋下的：悶響和鏡頭震動由 PlayerCombat 的防禦處理（比較輕）
+        {
+            ThirdPersonCamera.ShakeMain(0.15f, 0.2f);
+            GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, hurtThumpVolume, 0.85f, 0.08f, 0.3f);
+        }
+        if (Health > 0f && !guarded) PlayHurtVoice(); // 這一下打死：不叫一般的受擊聲，由 Die 播倒下的聲音；防禦擋下的不叫
         if (Health <= 0f) Die(deathReason);
         else OnDamaged?.Invoke(amount);
         return true;

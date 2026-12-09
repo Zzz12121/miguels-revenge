@@ -9,6 +9,7 @@ using UnityEngine.SceneManagement;
 ///   1. 直接掛在物件上，物件位置 = 中心，size = 範圍（村莊由 JapaneseVillageBuilder 放在村長家庭園）
 ///   2. 不用動場景：場景裡有 GardenNames 裡的物件（道場的 CourtyardAndGarden / LivingGarden），
 ///      開場時會自動在它的範圍放一個
+/// 同一時間最多只有一聲鳥叫：上一聲還沒播完就不叫（回應的那一聲也等前一聲播完才叫）。
 /// </summary>
 public sealed class BirdAmbience : MonoBehaviour
 {
@@ -36,11 +37,27 @@ public sealed class BirdAmbience : MonoBehaviour
     float next;
     Transform listener;
 
+    /// <summary>目前這聲鳥叫播到什麼時候（真實時間）；所有 BirdAmbience 共用，同一時間只有一聲</summary>
+    static float busyUntil = float.NegativeInfinity;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetBusy() => busyUntil = float.NegativeInfinity;
+    static bool Busy => Time.unscaledTime < busyUntil;
+
+    /// <summary>播一聲並記下它什麼時候播完（音高越高播得越快）</summary>
+    static AudioSource Chirp(string clip, Vector3 at, float volume, float pitch)
+    {
+        var src = GameAudio.Play(clip, at, volume, pitch, 0f, 1f, 45f);
+        float length = src != null && src.clip != null ? src.clip.length / Mathf.Max(0.05f, Mathf.Abs(src.pitch)) : 1f;
+        busyUntil = Time.unscaledTime + length + 0.1f;
+        return src;
+    }
+
     void OnEnable() => next = Time.time + Random.Range(0.5f, interval.y);
 
     void Update()
     {
         if (Time.time < next) return;
+        if (Busy) { next = Time.time + 0.3f; return; }   // 上一聲還在叫：晚一點再試
         next = Time.time + Random.Range(interval.x, interval.y);
         if (listener == null)
         {
@@ -60,17 +77,21 @@ public sealed class BirdAmbience : MonoBehaviour
         if (uguisu && roll < 0.14f) { clip = "SFX/Gen/bird_uguisu_1"; pitch = Random.Range(0.97f, 1.03f); }
         else if (roll < 0.24f) { clip = "SFX/Gen/bird_dove_1"; v *= 0.6f; at = c + new Vector3(Random.Range(-1f, 1f) * size.x, height.y, Random.Range(-1f, 1f) * size.y); }
         else clip = Common[Random.Range(0, Common.Length)];
-        GameAudio.Play(clip, at, v, pitch, 0f, 1f, 45f);
+        Chirp(clip, at, v, pitch);
 
-        // 有時候另一隻在附近回一聲
+        // 有時候另一隻在附近回一聲（等這一聲播完才回）
         if (Random.value < 0.3f) StartCoroutine(Answer(clip, at));
     }
 
     System.Collections.IEnumerator Answer(string clip, Vector3 near)
     {
-        yield return new WaitForSeconds(Random.Range(0.5f, 1.4f));
+        while (Busy) yield return null;
+        yield return new WaitForSeconds(Random.Range(0.2f, 0.7f));
+        if (Busy) yield break;   // 這段時間別的鳥先叫了：這次不回
         Vector3 at = near + new Vector3(Random.Range(-6f, 6f), Random.Range(-1f, 1.5f), Random.Range(-6f, 6f));
-        GameAudio.Play(clip, at, volume * 0.7f, Random.Range(0.95f, 1.12f), 0f, 1f, 45f);
+        Chirp(clip, at, volume * 0.7f, Random.Range(0.95f, 1.12f));
+        // 回應播完之前，下一次自己叫也要等
+        next = Mathf.Max(next, Time.time + 0.5f);
     }
 
     Vector3 Spot()

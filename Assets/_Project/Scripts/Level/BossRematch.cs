@@ -66,16 +66,21 @@ public static class BossRematch
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
     {
-        if (!hooked)
-        {
-            hooked = true;
-            SceneManager.sceneLoaded += (s, m) => { if (m == LoadSceneMode.Single) OnScene(s); };
-        }
+        // 用具名方法先 -= 再 +=：編輯器關掉「進入 Play 時重新載入腳本」時，靜態事件會跨 Play 保留，
+        // 原本的匿名函式每按一次 Play 就多掛一個 → 每個場景生出好幾個 BossRematchScene，劇情台詞跟著重複好幾次
+        hooked = true;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
         OnScene(SceneManager.GetActiveScene());
     }
 
+    static void OnSceneLoaded(Scene s, LoadSceneMode m) { if (m == LoadSceneMode.Single) OnScene(s); }
+
     static void OnScene(Scene s)
     {
+        // 同一個場景只處理一次（保險：Bootstrap 自己呼叫的那次跟 sceneLoaded 不會重複生出兩份）
+        foreach (var root in s.GetRootGameObjects())
+            if (root.GetComponent<BossRematchScene>() != null) return;
         PreviousScene = currentScene;
         currentScene = s.name;
         PlayerHealth.IncomingDamageScale = 1f;

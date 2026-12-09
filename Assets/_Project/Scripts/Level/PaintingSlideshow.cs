@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -7,6 +8,7 @@ using UnityEngine.SceneManagement;
 /// 蓋滿畫面之後才開始載入（startLoad），新場景載好、而且每張圖都輪過一次以後才淡出；
 /// 新場景載好但還在播圖的這段時間先暫停遊戲，玩家不會在看不到的時候被打。
 /// 跨場景保留（DontDestroyOnLoad），播完自己刪掉。
+/// 按 Space（手把 A / PS ×）可以跳過剩下的圖：新場景已經載好就直接淡出；還在載入就載好的那一刻淡出（載入本身沒辦法跳過）。
 /// </summary>
 public class PaintingSlideshow : MonoBehaviour
 {
@@ -15,7 +17,8 @@ public class PaintingSlideshow : MonoBehaviour
     Texture2D[] slides;
     Action startLoad, onAbort;
     float t, fadeOutStart = -1f;
-    bool loadStarted, sceneChanged, froze;
+    bool loadStarted, sceneChanged, froze, skipRequested;
+    GUIStyle hintStyle;
     Scene startScene;
 
     public static bool Active { get; private set; }
@@ -64,8 +67,12 @@ public class PaintingSlideshow : MonoBehaviour
                 froze = true;
                 Time.timeScale = 0f;
             }
+            // Space / 手把 A：跳過剩下的圖（載入還沒好的話，等載好才淡出）
+            if (!skipRequested && t >= FadeIn
+                && ((Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) || PadInput.ConfirmPressed))
+                skipRequested = true;
             bool shownAll = t >= FadeIn + PerSlide * Mathf.Max(1, Count);
-            if (sceneChanged && !loading && shownAll) BeginFadeOut();
+            if (sceneChanged && !loading && (shownAll || skipRequested)) BeginFadeOut();
             // 一直沒有開始換場景：載入失敗，收起來
             else if (!sceneChanged && !loading && t > FadeIn + LoadTimeout)
             {
@@ -85,6 +92,13 @@ public class PaintingSlideshow : MonoBehaviour
         fadeOutStart = t;
         if (froze) Time.timeScale = 1f;
         froze = false;
+        // 跳過用的那一下 Space 不要讓新場景的玩家跟著跳起來
+        if (skipRequested)
+        {
+            var hp = PlayerHealth.Find();
+            var motor = hp != null ? hp.GetComponent<ThirdPersonController>() : null;
+            if (motor != null) motor.SuppressJump(0.3f);
+        }
     }
 
     void OnDestroy()
@@ -110,6 +124,15 @@ public class PaintingSlideshow : MonoBehaviour
             DrawSlide(index % Count, local, alpha * Mathf.Clamp01(local / CrossFade + (index == 0 ? 1f : 0f)));
             if (local > PerSlide - CrossFade)
                 DrawSlide((index + 1) % Count, local - PerSlide, alpha * Mathf.Clamp01((local - (PerSlide - CrossFade)) / CrossFade));
+        }
+        // 右下角的跳過提示（按了之後改成「載入中…」直到淡出）
+        if (fadeOutStart < 0f && t >= FadeIn)
+        {
+            if (hintStyle == null)
+                hintStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerRight, fontSize = Mathf.Max(14, Screen.height / 48) };
+            string hint = skipRequested ? "載入中…" : (PadInput.Connected ? "Ⓐ 跳過" : "Space 跳過");
+            GUI.color = new Color(1f, 1f, 1f, 0.55f * alpha);
+            GUI.Label(new Rect(0f, 0f, Screen.width - 28f, Screen.height - 22f), hint, hintStyle);
         }
         GUI.color = prev;
     }

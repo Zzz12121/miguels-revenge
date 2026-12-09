@@ -8,7 +8,8 @@ using UnityEngine.Rendering;
 ///     不行就往目標靠近、左右偏一點再試，都不行就原地不動
 ///   - 收招落點：往下找地面或屋頂（玩家之後會落在上面），不會飄在空中或掉進地裡
 ///   - 技能鏡頭：小東西（樹、石頭、擺設）擋在鏡頭和角色 / 敵人中間就暫時隱藏（只留影子）；
-///     大東西（地形、建築）擋住就把鏡頭拉近，拉到太近就往上抬，從上面拍
+///     大東西（地形、建築）擋住就把鏡頭拉近，拉到太近就往上抬，從上面拍；
+///     小碰撞體但沒有模型可藏（水墨城市合併過網格的牆）也當成大東西
 /// </summary>
 public sealed partial class VoidRendSkillDemo
 {
@@ -151,7 +152,33 @@ public sealed partial class VoidRendSkillDemo
         if (SkillIgnores(c)) return SkillOccluder.Ignore;
         if (c is TerrainCollider) return SkillOccluder.Solid;
         var size = c.bounds.size;
-        return Mathf.Max(size.x, size.y, size.z) <= skillCameraHideMaxSize ? SkillOccluder.Hide : SkillOccluder.Solid;
+        if (Mathf.Max(size.x, size.y, size.z) > skillCameraHideMaxSize) return SkillOccluder.Solid;
+        // 小的碰撞體但身上沒有可以藏的模型（例如水墨城市：牆的方塊碰撞體還在，模型已經合併成整片網格）：
+        // 藏不掉，只能當成大東西處理（鏡頭拉近 / 往上抬），不然鏡頭會躲在牆後面
+        return OccluderRenderers(c).Length > 0 ? SkillOccluder.Hide : SkillOccluder.Solid;
+    }
+
+    /// <summary>擋住鏡頭時要藏起來的模型：碰撞體自己身上的；沒有的話，父物件底下不多（≤ 8 個）的也算</summary>
+    Renderer[] OccluderRenderers(Collider c)
+    {
+        if (skillOccluderRenderers.TryGetValue(c, out var rs)) return rs;
+        rs = c.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0 && c.transform.parent != null)
+        {
+            var p = c.transform.parent.GetComponentsInChildren<Renderer>();
+            // 父物件底下的模型也要夠小（不然會把整條街合併成的一大片網格藏掉）
+            if (p.Length > 0 && p.Length <= 8)
+            {
+                Bounds b = p[0].bounds;
+                foreach (var r in p) if (r != null) b.Encapsulate(r.bounds);
+                if (Mathf.Max(b.size.x, b.size.y, b.size.z) <= skillCameraHideMaxSize * 1.5f) rs = p;
+            }
+        }
+        int usable = 0;
+        foreach (var r in rs) if (r != null && !(r is ParticleSystemRenderer) && !(r is LineRenderer)) usable++;
+        if (usable == 0) rs = System.Array.Empty<Renderer>();
+        skillOccluderRenderers[c] = rs;
+        return rs;
     }
 
     float SkillCameraClear(Vector3 focus, Vector3 dir, float dist)
@@ -218,16 +245,7 @@ public sealed partial class VoidRendSkillDemo
         {
             var c = safeHits[i].collider;
             if (ClassifySkillOccluder(c) != SkillOccluder.Hide) continue;
-            if (!skillOccluderRenderers.TryGetValue(c, out var rs))
-            {
-                rs = c.GetComponentsInChildren<Renderer>();
-                if (rs.Length == 0 && c.transform.parent != null)
-                {
-                    var p = c.transform.parent.GetComponentsInChildren<Renderer>();
-                    if (p.Length <= 8) rs = p;
-                }
-                skillOccluderRenderers[c] = rs;
-            }
+            var rs = OccluderRenderers(c);
             foreach (var r in rs)
             {
                 if (r == null || r is ParticleSystemRenderer || r is LineRenderer) continue;
