@@ -82,12 +82,15 @@ public sealed class IslandCycle : MonoBehaviour
         Vector3 right = Vector3.Cross(Vector3.up, dir);
 
         // 從出生點沿著吊橋往島走，找到第一塊地（地形）= 島的邊緣（橋頭）
+        // 地形（IslandTerrain）從 y = -80 開始，吊橋底下就是谷底：只算跟橋面差不多高的地，
+        // 不然第一步就會打到橋下的谷底，檢查點、抵達點、船全部被放到 -80，從村子進島會直接摔死
         Vector3 rim = Vector3.zero;
         bool found = false;
+        float deck = spawn.transform.position.y;
         for (float s = 20f; s < 160f && !found; s += 1f)
         {
             Vector3 q = spawn.transform.position + dir * s;
-            if (Ground(q, out var g)) { rim = g; found = true; }
+            if (Ground(q, out var g) && g.y > deck - 6f) { rim = g; found = true; }
         }
         if (!found) return;
 

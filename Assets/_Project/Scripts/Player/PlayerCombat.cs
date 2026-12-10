@@ -20,7 +20,7 @@ public partial class PlayerCombat : MeleeCombat
     [Tooltip("玩家攻擊力倍率")]
     public float damageMultiplier = 1f;
     [Tooltip("攻擊速度倍率：1 = 原本，1.3 = 快 30%。抬手、揮刀、收招、空中刀、揮刀動畫一起變快（判定和畫面一直對得上），接招容錯時間不變")]
-    [Range(0.5f, 2f)] public float attackSpeed = 1.3f;
+    [Range(0.5f, 2f)] public float attackSpeed = 1.4f;   // 12/10：1.3 → 1.4，整體節奏加快
     public override float AttackSpeed => attackSpeed;
     [Range(.1f,2f),Tooltip("普通攻擊收招間隔倍率；不改抬手與命中時間。")]
     public float normalAttackIntervalMultiplier=.8f;

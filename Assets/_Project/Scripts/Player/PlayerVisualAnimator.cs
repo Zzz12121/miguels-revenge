@@ -111,10 +111,14 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
     const float ChainArcBulge = .24f;
     float SlashAge => (Time.time - slashStartedAt) * SlashClock;
     // 袈裟斬的節奏 (秒)：抬手 → 斬下 → 收刀。改這三個數字就能調揮刀快慢
-    const float SlashPrepare = .2f, SlashCut = .34f, SlashRecover = .24f;
+    // 12/10 節奏重新分配（總時間不變）：抬手看得清楚（.2 → .24）、揮刀本身很快（.34 → .2，加速衝進去、到底急停：StrikeCurve）、
+    //       揮到底停住當打擊的頓點（第一、二刀 hold .05 → .1）
+    const float SlashPrepare = .24f, SlashCut = .2f, SlashRecover = .24f;
+    /// <summary>揮刀的速度曲線：起手慢慢加速、到底時還是全速 → 急停（接著 hold 頓一下），比 SmoothStep 的「慢 → 快 → 慢」更像劈砍</summary>
+    static float StrikeCurve(float u) { u = Mathf.Clamp01(u); return u * u; }
     const float SlashTotal = SlashPrepare + SlashCut + SlashRecover; // 不含揮到底停住的 hold、也不含額外蓄力
     // 最後一刀的蓄力（抬手）時間 (秒)，比一般刀的 SlashPrepare 久
-    const float FinisherPrepare = .5f;
+    const float FinisherPrepare = .35f;   // 12/10：.5 → .35
     // 接招容錯：一刀收完之後還有多久 (秒) 可以按下一段（揮刀中途先按也會記住）
     const float ComboGrace = .16f;
     // 刀鋒在模型的哪一面：揮刀時刀鋒朝後就改成 false / true 對調
@@ -250,7 +254,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
             bladeFrom = new Vector3(.85f, -.3f, .55f), bladeTo = new Vector3(-.9f, .35f, .45f),
             pole = new Vector3(.4f, -1f, -.2f),
             twistFrom = .6f, twistTo = -1f, pitchFrom = 0f, pitchTo = 8f, arc = .22f, crouch = .12f, lift = 0f,
-            offFrom = new Vector3(-.12f, -.2f, .28f), offTo = new Vector3(-.55f, -.08f, -.22f), hold = .05f,
+            offFrom = new Vector3(-.12f, -.2f, .28f), offTo = new Vector3(-.55f, -.08f, -.22f), hold = .1f,
             windBack = new Vector3(.12f, -.06f, -.4f), windBlade = new Vector3(.55f, -.25f, -.85f),
             leftFootForward = true, edgeFlat = .55f,
             twoHanded = true,
@@ -261,7 +265,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
             bladeFrom = new Vector3(-.9f, -.3f, .45f), bladeTo = new Vector3(.85f, .35f, .55f),
             pole = new Vector3(.4f, -1f, -.2f),
             twistFrom = -.6f, twistTo = 1f, pitchFrom = 4f, pitchTo = 6f, arc = .22f, crouch = .12f, lift = 0f,
-            offFrom = new Vector3(-.5f, -.1f, -.1f), offTo = new Vector3(-.42f, .02f, .42f), hold = .05f,
+            offFrom = new Vector3(-.5f, -.1f, -.1f), offTo = new Vector3(-.42f, .02f, .42f), hold = .1f,
             windBack = new Vector3(-.08f, -.06f, -.38f), windBlade = new Vector3(-.55f, -.25f, -.85f),
             edgeFlat = .55f,
             twoHanded = true,
@@ -810,7 +814,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
             combat.stepSwing[i] = SlashPaths[i % SlashPaths.Length].Cut;
             combat.stepRecovery[i] = i == count - 1 ? FinisherRecovery : SlashRecovery;
         }
-        combat.chainAfter = .3f; // 有預約下一刀：收招 30% 就接上去（圓弧接刀，不用等回到站姿，避免頓感）
+        combat.chainAfter = .4f; // 12/10：.3 → .4，讓揮到底的頓點（hold）播完才接下一刀。有預約下一刀：收招 40% 就接上去（圓弧接刀，不用等回到站姿，避免頓感）
         combat.comboGraceTime = ComboGrace;
         combat.lungeForce = 0f; // 揮刀時人不往前滑，靠前腳跨步表現往前砍
         combat.airSlashWindup = AirSlash.Prepare;
@@ -882,7 +886,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
         bool phantom = slashClipIndex >= PhantomSlashClip;
         float t1 = path.Prepare, t2 = t1 + path.Cut, t3 = t2 + path.hold, t4 = phantom ? t3 + PhantomSettle : path.Total;
         float time = age < t1 ? Mathf.Lerp(k[0], k[1], age / t1)
-                   : age < t2 ? Mathf.Lerp(k[1], k[2], (age - t1) / path.Cut)
+                   : age < t2 ? Mathf.Lerp(k[1], k[2], StrikeCurve((age - t1) / path.Cut))
                    : age < t3 ? Mathf.Lerp(k[2], k[3], (age - t2) / Mathf.Max(.001f, path.hold))
                    : Mathf.Lerp(k[3], k[4], Mathf.Clamp01((age - t3) / Mathf.Max(.001f, t4 - t3)));
         animator.SetFloat(SlashTimeHash, time);
@@ -1449,7 +1453,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
             if (weaponPresenter != null) weaponPresenter.DrawForSeconds(path.Total + .6f);
         }
         float prepare = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / prep));
-        float cut = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((age - prep) / path.Cut));
+        float cut = StrikeCurve((age - prep) / path.Cut);   // 加速衝進去、到底急停
         float recover = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((age - prep - path.Cut - path.hold) / SlashRecover));
         // 人在空中（空中輕砍 / 跳劈還沒落地）：不蹲、不把腳踩回地面
         bool airborne = path.airborne || (controller != null && !controller.IsGrounded);

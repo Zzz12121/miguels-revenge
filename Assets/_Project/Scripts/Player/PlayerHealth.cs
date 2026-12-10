@@ -12,6 +12,10 @@ public class PlayerHealth : MonoBehaviour
     public float maxHealth = 100f;
     [Tooltip("受傷後的無敵時間 (秒)，避免同一招連續扣血")]
     public float invincibleTime = 0.1f;
+    [Tooltip("一般受擊（站著被打出小硬直）之後的保護：到可以翻滾取消（ThirdPersonController.hitRollCancelAfter）之後再多這麼多秒都不會再被打到，" +
+             "確保玩家來得及按翻滾，不會被多段攻擊連續打到定住。防禦擋下的、蝙蝠咬的（不會硬直）不算")]
+    public float hitRollGraceMargin = 0.15f;
+    float rollGraceUntil = float.NegativeInfinity;
     [Tooltip("受傷後的僵直時間 (秒)：不能移動、攻擊，正在揮的劍會被打斷")]
     public float hitStunTime = 0.1f;
     [Tooltip("低於這個高度就判定掉下去死亡")]
@@ -140,6 +144,7 @@ public class PlayerHealth : MonoBehaviour
         if (!ignoreInvincibility)
         {
             if (Time.time - lastHitTime < invincibleTime) return false;
+            if (Time.time < rollGraceUntil) return false;   // 剛被打出硬直：給玩家時間翻滾
             lastHitTime = Time.time;
         }
         // 右鍵防禦（隻狼式）：彈反 → 0 傷害；普通防禦 → 只扣一部分、往後推一點、不會被打出硬直 / 受擊動畫
@@ -213,7 +218,11 @@ public class PlayerHealth : MonoBehaviour
             // 一般受擊的小硬直：hitRollCancelAfter 秒後可以用翻滾取消；被打飛 / 毒氣 / 架擋照舊不能取消
             if (stun > 0f)
             {
-                if (resolved == PlayerHitReaction.Standard || resolved == PlayerHitReaction.Auto) controller.HitStun(stun);
+                if (resolved == PlayerHitReaction.Standard || resolved == PlayerHitReaction.Auto)
+                {
+                    controller.HitStun(stun);
+                    rollGraceUntil = Time.time + controller.hitRollCancelAfter + hitRollGraceMargin;
+                }
                 else controller.Stun(stun);
             }
             combat.CancelAttack();

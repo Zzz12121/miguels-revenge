@@ -95,7 +95,7 @@ public abstract class MeleeCombat : MonoBehaviour
     public AttackPhase Phase { get; private set; }
     public float RecoveryProgress { get; private set; }
     [Header("動作銜接")]
-    [Range(0f, 1f)] public float dodgeCancelRecovery = .55f;
+    [Range(0f, 1f)] public float dodgeCancelRecovery = .3f;   // 12/10：.55 → .3，收招三成就能翻滾 / 格擋 / 放技能取消（只有玩家用得到）
     public bool CanDodgeCancel => !IsAttacking || Phase == AttackPhase.Recovery && RecoveryProgress >= dodgeCancelRecovery;
     protected virtual bool CanContinueAttack => true;
     protected virtual void FaceAttack(Vector3 direction) => controller.FaceDirection(direction);
