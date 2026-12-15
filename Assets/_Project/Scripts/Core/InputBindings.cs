@@ -28,6 +28,14 @@ public static class InputBindings
 {
     public static readonly GameAction[] All = (GameAction[])Enum.GetValues(typeof(GameAction));
 
+    /// <summary>
+    /// 暫時拿掉的動作：技能 2~4（貓躍雙斬、月弧突進、空中十字斬）。按鍵不會發動，設定選單、操作說明、新手教學都不列出來。
+    /// 列舉值留著（PlayerPrefs 照順序對應，刪掉會讓存好的按鍵錯位）；技能本身的程式碼也還在 VoidRendTargetingSkills，要恢復把這裡清空就好
+    /// </summary>
+    public static bool Retired(GameAction a) => a == GameAction.Skill2 || a == GameAction.Skill3 || a == GameAction.Skill4;
+    /// <summary>設定選單要列出來的動作（All 扣掉 Retired）</summary>
+    public static readonly GameAction[] Visible = Array.FindAll(All, a => !Retired(a));
+
     static readonly string[] DefaultKeyboard =
     {
         "<Keyboard>/space", "<Keyboard>/leftShift", "<Keyboard>/v", "<Mouse>/leftButton", "<Mouse>/rightButton",
@@ -236,10 +244,11 @@ public static class InputBindings
         return result;
     }
 
-    static ButtonControl KeyboardControl(GameAction a) => KeyboardEnabled ? Resolve(KeyboardPath(a)) : null;
+    // 暫時拿掉的動作（Retired）：當成沒有綁任何按鍵，Pressed / Held / Released 全部回報「沒按」
+    static ButtonControl KeyboardControl(GameAction a) => KeyboardEnabled && !Retired(a) ? Resolve(KeyboardPath(a)) : null;
     static ButtonControl PadControl(GameAction a)
     {
-        if (!PadEnabled) return null;
+        if (!PadEnabled || Retired(a)) return null;
         string path = PadPath(a);
         // 技能 1 虛空連斬選好之後，L1 / R1 是它的蓄力 / 發射鍵：綁在 L1 / R1 上的其他動作（盾反、牽引…）暫時不算
         // L1 + R1 一起按住 = 選技能 1：這時候也不算盾反、牽引（不然先按的那顆會順便觸發）

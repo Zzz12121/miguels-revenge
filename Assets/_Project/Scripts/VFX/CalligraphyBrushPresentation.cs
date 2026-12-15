@@ -44,6 +44,32 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
     public void SetAimPoint(Vector3 point)=>aimPoint=point;
     public void SetCombatPose(int stroke,float phase,float weight=1)
     { combatStroke=stroke;combatPhase=Mathf.Clamp01(phase);combatWeight=Mathf.Clamp01(weight); }
+    // 被打倒：播倒地動畫，毛筆鎖在右手上一起倒（不再用程序化姿勢、不再把筆擺回胸前）
+    bool defeated;
+    Vector3 defeatBrushOffset; Quaternion defeatBrushRotation;
+    public bool Defeated => defeated;
+    /// <summary>播倒地動畫（state = Animator 的狀態名稱，例如 defeat_03）。回傳 false = 沒有這個動畫</summary>
+    public bool PlayDefeat(string state)
+    {
+        if(!animator || !animator.HasState(0,Animator.StringToHash(state))) return false;
+        ClearCombatPose(); showcase=false; swingClock=-1;
+        animator.speed=1; currentAnimation=state; animator.CrossFadeInFixedTime(state,.2f);
+        if(rightHand && brushPivot)
+        {
+            defeatBrushOffset=Quaternion.Inverse(rightHand.rotation)*(brushPivot.position-rightHand.position);
+            defeatBrushRotation=Quaternion.Inverse(rightHand.rotation)*brushPivot.rotation;
+        }
+        defeated=true;
+        return true;
+    }
+    /// <summary>重新開打（練習用的老頭重生）：回到平常的站姿</summary>
+    public void EndDefeat()
+    {
+        if(!defeated) return;
+        defeated=false;
+        int index=System.Array.IndexOf(animationStates,"standing_relax");
+        if(index>=0) PlayAnimation(index);
+    }
     public void ClearCombatPose()
     {
         combatWeight=0;
@@ -129,6 +155,11 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
         if(useAvatarBrushTarget)transform.position=avatarBasePosition;
         // Never allow FBX object-level animation to rotate/translate the character out of its root.
         visual.localPosition=visualPosition; visual.localRotation=visualRotation;
+        if(defeated)
+        {
+            brushPivot.SetPositionAndRotation(rightHand.position+rightHand.rotation*defeatBrushOffset,rightHand.rotation*defeatBrushRotation);
+            return;
+        }
         float t=swingClock;
         float breath=Mathf.Sin(Time.time*1.6f)*0.018f;
         Vector3 neutral=transform.InverseTransformPoint((rightUpper.position+leftUpper.position)*.5f)+new Vector3(0,-.24f,.30f);

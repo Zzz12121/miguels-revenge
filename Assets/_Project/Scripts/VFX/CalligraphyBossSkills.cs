@@ -152,6 +152,9 @@ public sealed partial class CalligraphyBossCombat
         {released=index+1;CalligraphySkillSequence.Rune(player,aim,runeDamage,effectsRoot,runeAttack);}
         if(elapsed>runePoints.Count*segment+.4f){runePoints.Clear();FinishCast();}
     }
+    /// <summary>被打倒時播的動畫（AC_CalligraphyElder 裡的狀態）；動畫約 3.6 秒躺平，再躺 DefeatLieSeconds 秒讓玩家看清楚，之後才開始溶成墨</summary>
+    const string DefeatAnimation="defeat_03";
+    const float DefeatFallSeconds=3.6f,DefeatLieSeconds=1.2f;
     void BeginDeath()
     {
         Active=false;CancelCast();dying=true;deathClock=0;SetWalking(false);
@@ -163,6 +166,8 @@ public sealed partial class CalligraphyBossCombat
             skillEffect=CalligraphyVfxLibrary.Play(library.verticalExplosion,transform.position,Quaternion.identity,deathPresentation.vfxScale,deathPresentation.playbackSpeed,0,effectsRoot);
             if(skillEffect)deathDuration=Mathf.Max(3,skillEffect.Duration*.8f);
         }
+        // 倒地：播倒地動畫（往後倒在地上躺著），躺好之後才溶成墨消失
+        if(brush && brush.PlayDefeat(DefeatAnimation))deathDuration=Mathf.Max(deathDuration,DefeatFallSeconds+DefeatLieSeconds+deathPresentation.fadeSeconds);
         deathRenderers=GetComponentsInChildren<Renderer>();deathMaterials=new Material[deathRenderers.Length][];
         for(int i=0;i<deathRenderers.Length;i++)deathMaterials[i]=deathRenderers[i].sharedMaterials;
     }
@@ -173,12 +178,12 @@ public sealed partial class CalligraphyBossCombat
         {deathRenderers[i].enabled=true;deathRenderers[i].sharedMaterials=deathMaterials[i];CalligraphyGeometry.Tint(deathRenderers[i],Color.white);}
         deathRenderers=null;deathMaterials=null;
         foreach(var c in GetComponentsInChildren<Collider>())c.enabled=true;
-        if(brush){brush.enabled=true;brush.ClearCombatPose();}
+        if(brush){brush.enabled=true;brush.EndDefeat();brush.ClearCombatPose();}
     }
     void UpdateDeath()
     {
         if(Vanished)return;
-        deathClock+=Time.deltaTime;brush.SetCombatPose(11,deathClock/deathDuration);
+        deathClock+=Time.deltaTime;if(!brush.Defeated)brush.SetCombatPose(11,deathClock/deathDuration);
         float fade=Mathf.Clamp01((deathClock-deathDuration+deathPresentation.fadeSeconds)/Mathf.Max(.05f,deathPresentation.fadeSeconds));
         if(fade>0)for(int i=0;i<deathRenderers.Length;i++)
         {

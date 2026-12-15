@@ -113,7 +113,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         layoutButton = UIKit.Button("PadLayout", root, "", new Vector2(520f, 205f), new Vector2(330f, 60f), ToggleLayout, 28);
 
         // 按鍵列表：兩欄
-        var actions = InputBindings.All;
+        var actions = InputBindings.Visible;   // 暫時拿掉的技能 2~4 不列出來
         int perColumn = Mathf.CeilToInt(actions.Length / 2f);
         for (int i = 0; i < actions.Length; i++)
         {
@@ -170,7 +170,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         invertButton.GetComponentInChildren<Text>().text = "鏡頭上下反轉：" + (InputBindings.InvertY ? "開" : "關");
         rumbleButton.GetComponentInChildren<Text>().text = "手把震動：" + (InputBindings.RumbleEnabled ? "開" : "關");
         layoutButton.GetComponentInChildren<Text>().text = "手把配置：" + (InputBindings.Layout == PadLayout.Xbox ? "Xbox" : "PS4");
-        foreach (var a in InputBindings.All)
+        foreach (var a in InputBindings.Visible)
             bindingTexts[a].text = listening && a == listenAction ? "按下新按鍵…" : InputBindings.DisplayName(a, padTab);
         if (!listening && statusText != null && !statusText.text.StartsWith("沒有偵測到"))
             statusText.text = padTab && Gamepad.current == null ? "目前沒有偵測到手把（還是可以先設定）" : "";

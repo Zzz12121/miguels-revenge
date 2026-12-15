@@ -22,22 +22,24 @@ public sealed class ParryRecoil : MonoBehaviour
     // 上一幀轉了哪些骨頭、轉了多少、轉完是什麼角度：沒有動畫的骨頭（Animator 不會每幀重設）下一幀先轉回來，才不會越仰越多
     readonly System.Collections.Generic.List<(Transform bone, Quaternion delta, Quaternion result)> applied = new();
     Vector3 away;
-    float degrees, startedAt = -1f;
+    float degrees, holdThisTime, startedAt = -1f;
 
-    public static void Play(Component enemy, Vector3 awayFromPlayer, float degrees = 14f)
+    /// <param name="hold">停在最大角度幾秒；小於 0 = 用元件上的 holdSeconds（彈反時傳僵直秒數，整段僵直都仰著）</param>
+    public static void Play(Component enemy, Vector3 awayFromPlayer, float degrees = 14f, float hold = -1f)
     {
         if (enemy == null || degrees <= 0f) return;
         awayFromPlayer.y = 0f;
         if (awayFromPlayer.sqrMagnitude < 1e-4f) return;
         var r = enemy.GetComponent<ParryRecoil>();
         if (r == null) r = enemy.gameObject.AddComponent<ParryRecoil>();
-        r.Begin(awayFromPlayer.normalized, degrees);
+        r.Begin(awayFromPlayer.normalized, degrees, hold);
     }
 
-    void Begin(Vector3 dir, float deg)
+    void Begin(Vector3 dir, float deg, float hold)
     {
         away = dir;
         degrees = deg;
+        holdThisTime = hold >= 0f ? hold : holdSeconds;
         startedAt = Time.time;
         if (animator == null) FindBones();
     }
@@ -81,11 +83,11 @@ public sealed class ParryRecoil : MonoBehaviour
         Undo();
         if (startedAt < 0f) return;
         float t = Time.time - startedAt;
-        float total = riseSeconds + holdSeconds + returnSeconds;
+        float total = riseSeconds + holdThisTime + returnSeconds;
         if (t >= total) { startedAt = -1f; return; }
         float w = t < riseSeconds ? Smooth(t / riseSeconds)
-                : t < riseSeconds + holdSeconds ? 1f
-                : 1f - Smooth((t - riseSeconds - holdSeconds) / returnSeconds);
+                : t < riseSeconds + holdThisTime ? 1f
+                : 1f - Smooth((t - riseSeconds - holdThisTime) / returnSeconds);
         float deg = degrees * w;
         if (deg < 0.01f) return;
 

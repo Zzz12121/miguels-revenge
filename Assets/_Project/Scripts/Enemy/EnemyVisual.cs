@@ -346,6 +346,16 @@ public class EnemyVisual : MonoBehaviour
         Go("Death", 0.08f, true);
     }
 
+    /// <summary>被彈反：播受擊動作並維持 seconds 秒（不扣血，純動作；AI 的僵直由 EnemyAI.Parried 處理）</summary>
+    public void PlayStagger(float seconds)
+    {
+        if (!HasAnimator || dead) return;
+        StopBlock();
+        animator.speed = 1f;
+        Go("Hit", 0.05f, true);
+        hitUntil = Mathf.Max(hitUntil, Time.time + Mathf.Max(0.25f, seconds));
+    }
+
     /// <summary>舉盾格擋 seconds 秒：先播舉盾，再撐住</summary>
     public void PlayBlock(float seconds)
     {

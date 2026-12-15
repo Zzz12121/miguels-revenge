@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 ///   - 按鍵名稱全部問 InputBindings：玩家在設定改過按鍵、換成手把時，畫面會跟著變
 ///   - 敵人平常站著讓玩家練習（打不死、不還手）；教格擋時才會攻擊，最後一項才打得死
 ///   - 玩家在這裡不會死（SetPracticeProtection），藥水、石粉、箭、技能條都由這裡補
-///   - 鍵盤 ↑ 上一項（第一項不動作）、↓ 下一項、Enter 結束教學；手把同時按住 L3 + R3 跳過一項
+///   - 鍵盤 ↑ 上一項（第一項不動作）、↓ 下一項、Enter 結束教學；PS4 手把按一下中間的觸控板跳過一項
 /// 離開場景時把武器、技能條還原，也不會寫進存檔（ActiveSlot 設成沒有選存檔欄）。
 /// 場景由選單 GeminiGrowUp > 建立新手教學場景 產生（TutorialSceneBuilder）。
 /// </summary>
@@ -46,7 +46,7 @@ public sealed class TutorialDirector : MonoBehaviour
     readonly List<Step> steps = new List<Step>();
     int index = -1;
     bool completed, finished, unreachable;
-    float completedAt, begunAt, skipHeld, progress;
+    float completedAt, begunAt, progress;
     float suspendedAt = -1f;
 
     PlayerHealth player;
@@ -261,9 +261,10 @@ public sealed class TutorialDirector : MonoBehaviour
         AddSkill("技能 1　虛空連斬", GameAction.Skill1, () => Pad
                 ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取 → 按住 {InputBindings.PadName("leftShoulder")} 蓄力 → {InputBindings.PadName("rightShoulder")} 發射"
                 : "按住 1 蓄力 → 左鍵出招");
-        AddSkill("技能 2　貓躍雙斬", GameAction.Skill2, () => SkillKeys(GameAction.Skill2));
-        AddSkill("技能 3　月弧突進", GameAction.Skill3, () => SkillKeys(GameAction.Skill3));
-        AddSkill("技能 4　空中十字斬", GameAction.Skill4, () => SkillKeys(GameAction.Skill4));
+        // 技能 2~4 暫時拿掉（InputBindings.Retired）：不教
+        if (!InputBindings.Retired(GameAction.Skill2)) AddSkill("技能 2　貓躍雙斬", GameAction.Skill2, () => SkillKeys(GameAction.Skill2));
+        if (!InputBindings.Retired(GameAction.Skill3)) AddSkill("技能 3　月弧突進", GameAction.Skill3, () => SkillKeys(GameAction.Skill3));
+        if (!InputBindings.Retired(GameAction.Skill4)) AddSkill("技能 4　空中十字斬", GameAction.Skill4, () => SkillKeys(GameAction.Skill4));
 
         // ── 道具 ──
         Add("治癒藥水", () => K(GameAction.HealPotion), "受傷時喝，恢復生命", () => items.IsDrinking,
@@ -425,7 +426,6 @@ public sealed class TutorialDirector : MonoBehaviour
             UseGreatsword();
         }
         finished = false;
-        skipHeld = 0f;
         Begin(target);
     }
 
@@ -454,7 +454,6 @@ public sealed class TutorialDirector : MonoBehaviour
         suspendedAt = -1f;
         lastPos = player.transform.position;
         lastYaw = cam != null ? cam.transform.eulerAngles.y : 0f;
-        skipHeld = 0f;
         finished = false;
     }
 
@@ -493,12 +492,8 @@ public sealed class TutorialDirector : MonoBehaviour
     bool SkipPressed()
     {
         if (skill != null && skill.IsPlaying) return false;
-        var pad = PadInput.Pad;
-        bool held = pad != null && pad.leftStickButton.isPressed && pad.rightStickButton.isPressed;
-        skipHeld = held ? skipHeld + Time.unscaledDeltaTime : 0f;
-        if (skipHeld < .8f) return false;
-        skipHeld = 0f;
-        return true;
+        var touchpad = Touchpad;
+        return touchpad != null && touchpad.wasPressedThisFrame;
     }
 
     // ---------------- 畫面 ----------------
@@ -529,7 +524,11 @@ public sealed class TutorialDirector : MonoBehaviour
     }
 
     string FinishedHint => $"按 {(Pad ? InputBindings.PadName("start") : "Esc")} 打開選單，可以回主選單";
-    string SkipHint => (Pad ? $"按住 {InputBindings.PadName("leftStickPress")}＋{InputBindings.PadName("rightStickPress")} 跳過　｜　" : "") + "↑ 上一個訓練　｜　↓ 下一個訓練　｜　Enter 結束新手教學";
+    /// <summary>PS4 手把中間的觸控板（按下去算一個鍵）；不是 PS4 手把就沒有</summary>
+    static UnityEngine.InputSystem.Controls.ButtonControl Touchpad =>
+        (PadInput.Pad as UnityEngine.InputSystem.DualShock.DualShockGamepad)?.touchpadButton;
+
+    string SkipHint => (Pad && Touchpad != null ? "按觸控板跳過　｜　" : "") + "↑ 上一個訓練　｜　↓ 下一個訓練　｜　Enter 結束新手教學";
 
     /// <summary>
     /// 跟選單、拿到物品的提示同一個風格（MenuSkin）：一塊破布（九宮格，毛邊不拉長）、墨色的標楷體、
