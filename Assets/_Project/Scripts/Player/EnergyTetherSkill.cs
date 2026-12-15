@@ -326,8 +326,11 @@ public sealed class EnergyTetherSkill : MonoBehaviour
             return true;
         }
         if (!PayStamina(locked)) return true;
+        // EndAiming 會把 hovered / locked 清空：先記下目標再結束瞄準（不然拉的目標變成空氣，手把永遠拉不動）
+        AimPoint chosen = locked;
         EndAiming(false);
-        StartCoroutine(pullSelf ? PullPlayer(locked) : PullTarget(locked));
+        CalligraphyAudio.TetherPull(transform.position);
+        StartCoroutine(pullSelf ? PullPlayer(chosen) : PullTarget(chosen));
         return true;
     }
 
