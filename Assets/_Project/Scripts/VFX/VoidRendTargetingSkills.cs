@@ -113,9 +113,7 @@ public sealed partial class VoidRendSkillDemo
             if (GameUI.OverlayOpen || (practiceController != null &&
                 (!practiceController.inputEnabled || practiceController.ActionsLocked || practiceController.IsStunned)))
             { skillInputBuffer.Clear(); return; }
-            PreviewSkill pressedSkill = InputBindings.Pressed(GameAction.Skill2) ? PreviewSkill.CatPounce :
-                InputBindings.Pressed(GameAction.Skill3) ? PreviewSkill.CrescentDash :
-                InputBindings.Pressed(GameAction.Skill4) ? PreviewSkill.SkyfallCross : PreviewSkill.None;
+            PreviewSkill pressedSkill = PressedTargetSkill();
             if (pressedSkill != PreviewSkill.None)
             {
                 queuedPreviewSkill = pressedSkill;
@@ -134,11 +132,17 @@ public sealed partial class VoidRendSkillDemo
             // 手把：L1 + R1 一起按（或十字鍵 ↑）選技能 1 → 放開 → 按住 L1 蓄力瞄準 → R1 發射（見 VoidRendCharge）
             if (Keyboard.current != null && InputBindings.KeyboardEnabled && Keyboard.current.digit1Key.wasPressedThisFrame) { SetPadVoidRendArmed(false); if (PlayerSkillAvailability.TryUse()) BeginCharge(); }
             else if (UpdatePadVoidRendSelection()) { }
-            else if (InputBindings.Pressed(GameAction.Skill2)) BeginTargeting(PreviewSkill.CatPounce);
-            else if (InputBindings.Pressed(GameAction.Skill3)) BeginTargeting(PreviewSkill.CrescentDash);
-            else if (InputBindings.Pressed(GameAction.Skill4)) BeginTargeting(PreviewSkill.SkyfallCross);
+            else if (PressedTargetSkill() is var skill && skill != PreviewSkill.None) BeginTargeting(skill);
             else UpdatePracticeMovement();
         }
+    }
+
+    /// <summary>這一幀按了哪個指定技（技能 2~4）；InputBindings.Retired 拿掉的技能不算</summary>
+    static PreviewSkill PressedTargetSkill()
+    {
+        foreach (var (a, s) in new[] { (GameAction.Skill2, PreviewSkill.CatPounce), (GameAction.Skill3, PreviewSkill.CrescentDash), (GameAction.Skill4, PreviewSkill.SkyfallCross) })
+            if (!InputBindings.Retired(a) && InputBindings.Pressed(a)) return s;
+        return PreviewSkill.None;
     }
 
     void UpdatePracticeMovement()
@@ -642,16 +646,24 @@ public sealed partial class VoidRendSkillDemo
     static bool controlsExpanded;
     static int controlsToggledFrame = -1;
 
-    /// <summary>操作說明的技能那一行；手把沒綁的技能（預設技能 2~4）不列出來</summary>
+    /// <summary>操作說明的技能那一行；暫時拿掉的技能（InputBindings.Retired）、手把沒綁的技能不列出來</summary>
     static string SkillHelpLine(bool pad, System.Func<GameAction, string> N)
     {
-        if (!pad) return "1：虛空連斬（按住蓄力、左鍵出招）　" + $"{N(GameAction.Skill2)}：貓躍雙斬　{N(GameAction.Skill3)}：月弧突進　{N(GameAction.Skill4)}：空中十字斬（技能需滑鼠選取）";
+        if (!pad)
+        {
+            var kb = new System.Text.StringBuilder("1：虛空連斬（按住蓄力、左鍵出招）　");
+            bool any = false;
+            foreach (var (a, name) in new[] { (GameAction.Skill2, "貓躍雙斬"), (GameAction.Skill3, "月弧突進"), (GameAction.Skill4, "空中十字斬") })
+                if (!InputBindings.Retired(a)) { kb.Append($"{N(a)}：{name}　"); any = true; }
+            if (any) kb.Append("（技能需滑鼠選取）");
+            return kb.ToString();
+        }
         var line = new System.Text.StringBuilder();
         string L1 = InputBindings.PadName("leftShoulder"), R1 = InputBindings.PadName("rightShoulder");
         line.Append($"{L1}+{R1} 一起按選虛空連斬 → 按住 {L1} 蓄力、{R1} 出招　");
         bool others = false;
         foreach (var (a, name) in new[] { (GameAction.Skill2, "貓躍雙斬"), (GameAction.Skill3, "月弧突進"), (GameAction.Skill4, "空中十字斬") })
-            if (!string.IsNullOrEmpty(InputBindings.PadPath(a))) { line.Append($"{N(a)}：{name}　"); others = true; }
+            if (!InputBindings.Retired(a) && !string.IsNullOrEmpty(InputBindings.PadPath(a))) { line.Append($"{N(a)}：{name}　"); others = true; }
         if (others) line.Append($"（右搖桿瞄準、{N(GameAction.AimConfirm)} 確認、{InputBindings.PadName("buttonEast")} 取消）");
         return line.ToString();
     }
