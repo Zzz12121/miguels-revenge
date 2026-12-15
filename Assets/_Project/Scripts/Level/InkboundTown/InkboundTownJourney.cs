@@ -30,17 +30,20 @@ public static class InkboundTownJourney
 
 /// <summary>
 /// 道士逃走後路上展開的那幅畫（走進去就是畫中河鎮）。照「一輪」的順序（BossRematch）要先去孤島打百足，
-/// 所以畫展開之後就捲起來藏好；在畫那一帶（RevealRadius 公尺內）連按兩下 L 才會再出現（測試、捷徑用）。
+/// 所以道士逃進畫裡之後，畫先攤在地上，等玩家走近（VanishRadius 公尺內）才捲起來藏好；
+/// 在畫那一帶（RevealRadius 公尺內）連按兩下 L 才會再出現（測試、捷徑用）。
 /// </summary>
 public sealed class InkboundTownEntranceBridge:MonoBehaviour
 {
-    const float RevealRadius=14f,DoubleTap=.45f;
+    const float RevealRadius=14f,DoubleTap=.45f,VanishRadius=7f;
     /// <summary>有沒有人用連按兩下 L 叫出畫</summary>
     public static bool AnyRevealed {get;private set;}
+    /// <summary>道士逃走後那幅畫已經捲起來藏好了（玩家走近過）</summary>
+    public static bool RolledUp {get;private set;}
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatic()=>AnyRevealed=false;
+    static void ResetStatic(){AnyRevealed=false;RolledUp=false;}
     DojoElderEscape escape;Transform portal;bool loading,revealed;float unfurledAt,lastL=-10,rolledAt=-1;
-    void Start(){escape=GetComponent<DojoElderEscape>();AnyRevealed=false;}
+    void Start(){escape=GetComponent<DojoElderEscape>();AnyRevealed=false;RolledUp=false;}
     void Update()
     {
         if(!escape||loading)return;
@@ -49,10 +52,12 @@ public sealed class InkboundTownEntranceBridge:MonoBehaviour
         // 道士逃進畫裡之後，畫捲起來（0.8 秒）藏好
         if(portal&&escape.Completed&&!revealed)
         {
-            if(rolledAt<0)rolledAt=Time.time;
+            // 玩家走近了才捲起來
+            if(rolledAt<0&&PlayerNear(VanishRadius)){rolledAt=Time.time;GameAudio.Play("SFX/RPG/cloth2",portal.position+Vector3.up*2,.8f,.7f,.05f,.8f,30f);}
+            if(rolledAt<0){if(portal)portal.localScale=new Vector3(1,Mathf.Lerp(.015f,1,open),1);return;}
             float k=Mathf.Clamp01((Time.time-rolledAt)/.8f);
             open=Mathf.Min(open,1-Mathf.SmoothStep(0,1,k));
-            if(k>=1&&portal.gameObject.activeSelf)portal.gameObject.SetActive(false);
+            if(k>=1&&portal.gameObject.activeSelf){portal.gameObject.SetActive(false);RolledUp=true;}
             WatchForReveal();
         }
         if(portal)portal.localScale=new Vector3(1,Mathf.Lerp(.015f,1,open),1);
@@ -68,6 +73,13 @@ public sealed class InkboundTownEntranceBridge:MonoBehaviour
             if(GameManager.Instance)GameManager.Instance.LoadLevel(InkboundTownJourney.Scene);
             else SceneManager.LoadSceneAsync(InkboundTownJourney.Scene);
         }
+    }
+    bool PlayerNear(float radius)
+    {
+        var player=PlayerHealth.Find();
+        if(!player||player.IsDead)return false;
+        Vector3 d=player.transform.position-portal.position;d.y=0;
+        return d.magnitude<=radius;
     }
     void WatchForReveal()
     {

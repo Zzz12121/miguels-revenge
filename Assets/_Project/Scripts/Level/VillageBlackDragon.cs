@@ -897,18 +897,18 @@ public sealed class VillageBlackDragon : MonoBehaviour
         else Play(Anim.Death, 0.2f, true);
         Grounded = true;
         if (flame != null) { flame.Stop(true, ParticleSystemStopBehavior.StopEmitting); flame = null; }
-        // 倒在地上（動畫播到最後一格停住）：身體貼著地面
-        for (float t = 0f; t < 10f; t += Time.deltaTime)
+        // 倒在地上（動畫播到最後一格停住）：用模型現在的樣子找最低的那一點，貼著沙灘（不是骨頭估的厚度）
+        for (float t = 0f; t < 10f; t += 0.1f)
         {
-            StickToGround(Time.deltaTime);
-            yield return null;
+            StickCorpse(t < 1.5f ? 0.5f : 1f);
+            yield return new WaitForSeconds(0.1f);
         }
         foreach (var c in hitBoxes) c.enabled = false;
         Busy = false;
         // 之後每隔一陣子再貼一次地（屍體不會飄起來或陷進去）
         while (true)
         {
-            StickToGround(1f);
+            StickCorpse(1f);
             yield return new WaitForSeconds(0.5f);
         }
     }
@@ -938,9 +938,52 @@ public sealed class VillageBlackDragon : MonoBehaviour
     {
         while (!Dead)
         {
-            StickToGround(Time.deltaTime);
-            yield return null;
+            StickCorpse(0.6f);
+            yield return new WaitForSeconds(0.1f);
         }
+    }
+
+    Mesh bakeMesh;
+    readonly System.Collections.Generic.List<Vector3> bakeVerts = new System.Collections.Generic.List<Vector3>();
+
+    /// <summary>
+    /// 趴著、倒下的時候貼地：把蒙皮網格照現在的姿勢烤出來，找離地面最近的那些點（肚子、下巴、翅膀），
+    /// 讓最低的一點剛好碰到地面。地面用地形的高度（旁邊的樹、雜物頂端不算地面），k = 這次要修正多少（0~1）
+    /// </summary>
+    void StickCorpse(float k)
+    {
+        float lowest = float.MaxValue;
+        bool any = false;
+        if (bakeMesh == null) bakeMesh = new Mesh();
+        foreach (var r in renderers)
+        {
+            if (!(r is SkinnedMeshRenderer smr) || !smr.enabled || smr.sharedMesh == null) continue;
+            smr.BakeMesh(bakeMesh, true);
+            bakeMesh.GetVertices(bakeVerts);
+            int step = Mathf.Max(1, bakeVerts.Count / 2500);
+            var tr = smr.transform;
+            Vector3 pos = tr.position;
+            Quaternion rot = tr.rotation;
+            for (int i = 0; i < bakeVerts.Count; i += step)
+            {
+                Vector3 w = pos + rot * bakeVerts[i];
+                float clear = w.y - FloorAt(w);
+                if (clear < lowest) lowest = clear;
+                any = true;
+            }
+        }
+        if (!any) { StickToGround(k); return; }
+        transform.position += Vector3.down * (lowest - 0.03f) * Mathf.Clamp01(k);
+    }
+
+    /// <summary>地面高度：地形；地形上面低矮的東西（石頭、木板）也算，太高的（樹、屋頂、柵欄）不算</summary>
+    static float FloorAt(Vector3 at)
+    {
+        var terrain = Terrain.activeTerrain;
+        if (terrain == null) return GroundAt(at).y;
+        Vector3 tp = terrain.transform.position, size = terrain.terrainData.size;
+        if (at.x < tp.x || at.z < tp.z || at.x > tp.x + size.x || at.z > tp.z + size.z) return GroundAt(at).y;
+        return terrain.SampleHeight(at) + tp.y;
     }
 
     /// <summary>身體貼著地面：模型外框的最低點對齊腳下的地面</summary>

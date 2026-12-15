@@ -138,6 +138,7 @@ public sealed class ArrowPassThrough : MonoBehaviour
 /// <summary>
 /// 跳過吊橋扶手繩掉下去 = 摔死：玩家在兩條扶手線外側（離橋中線超過半寬），
 /// 而且腳底掉到那個位置的橋面以下 FallKillDepth 公尺 → PlayerHealth.Kill。
+/// 腳下踩著地（橋頭旁邊往下走的山路、島上的坡）不算：只有在半空中往下掉才算摔下去。
 /// （道場那一側原本的 TrailBoundsKillZone 會把掉出去的人救回山路，這裡在它之前就判定摔死。）
 /// </summary>
 public sealed class BridgeFallKill : MonoBehaviour
@@ -196,6 +197,18 @@ public sealed class BridgeFallKill : MonoBehaviour
         if ((bestSeg == 0 && along < 0f) || (bestSeg == center.Count - 2 && along > 1f)) return;
         if (best <= hw + 0.15f) return;                               // 還在扶手線內側
         if (player.FeetY > deckY - BridgeRailFix.FallKillDepth) return; // 還沒掉下去（例如剛跳出去還在半空）
+        if (OnGround(player)) return;                                   // 站在橋旁邊的路上、坡上：不是掉下去
         player.Kill("從吊橋上摔下去");
+    }
+
+    /// <summary>腳底下 1.5 公尺內有地面（或正踩在地上）</summary>
+    static bool OnGround(PlayerHealth p)
+    {
+        var cc = p.GetComponent<CharacterController>();
+        if (cc != null && cc.enabled && cc.isGrounded) return true;
+        Vector3 from = new Vector3(p.transform.position.x, p.FeetY + 0.3f, p.transform.position.z);
+        foreach (var h in Physics.RaycastAll(from, Vector3.down, 1.8f, ~0, QueryTriggerInteraction.Ignore))
+            if (!h.transform.IsChildOf(p.transform) && h.normal.y > 0.5f) return true;
+        return false;
     }
 }

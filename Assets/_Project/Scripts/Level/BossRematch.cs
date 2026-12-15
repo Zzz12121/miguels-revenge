@@ -61,7 +61,16 @@ public static class BossRematch
         PreviousScene = currentScene = null;
         WakeAtResidence = WakeCycleCounted = ArriveAtPier = false;
         PlayerHealth.IncomingDamageScale = 1f;
+        // 「居然是用毛筆嗎？」只在第一次看到道士拿毛筆時說（看過就記在存檔；舊存檔打過道士也算看過）
+        DojoOpeningCutscene.SkipBrushReaction = () =>
+        {
+            bool seen = StoryProgress.Has(BrushSeenFlag) || ElderWins > 0 || Cycles > 0 || Step >= 1;
+            StoryProgress.Set(BrushSeenFlag);
+            return seen;
+        };
     }
+
+    const string BrushSeenFlag = "dojo.brush.seen";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -130,9 +139,17 @@ public static class BossRematch
     public static string[] VillageLines(MerchantNPC npc)
     {
         if (npc == null || SceneManager.GetActiveScene().name != VillageReturn.VillageScene) return null;
+        string name = npc.speakerName;
+        // 打倒黑龍之後：每個人先說那一戰、說戰後的日子（只講一次）
+        if (FinalGathering.Won)
+        {
+            string afterKey = "after." + name;
+            var after = StoryProgress.Has(afterKey) ? null : VillageChatter.AfterBattle(name);
+            if (after != null) StoryProgress.Set(afterKey);
+            return after;
+        }
         int state = ReadyForFinal ? 4 : BothDown ? 3 : Step;
         if (state == 0) return null;
-        string name = npc.speakerName;
         string key = state + ":" + name;
         if (spoken.Contains(key)) return null;
         // 打完過一輪之後的這幾句：每一輪只講一次（記在存檔裡，下次進村子不會重講）
@@ -175,17 +192,31 @@ public static class BossRematch
         }
     }
 
-    /// <summary>兩個都打倒過：好像都結束了，卻還是不安</summary>
+    /// <summary>兩個都打倒過：好像都結束了，卻還是不安。每打倒一次道士天就更暗（VillageGloom），大家先說天色</summary>
     static string[] Uneasy(string name)
+    {
+        var basic = UneasyLines(name);
+        var weather = name == "村長" ? null : VillageChatter.Weather(name, Cycles);
+        if (weather == null) return basic;
+        if (basic == null) return weather;
+        var all = new string[weather.Length + basic.Length];
+        weather.CopyTo(all, 0);
+        basic.CopyTo(all, weather.Length);
+        return all;
+    }
+
+    static string[] UneasyLines(string name)
     {
         switch (name)
         {
             case "村長":
+                // 村長：託米格爾去找道人想辦法，村子這邊由他安排避難
                 return new[]
                 {
-                    "百足除了，道人的真相也水落石出……按理說，一切都結束了。",
-                    "可是我這幾晚總睡不安穩，總覺得海的那一頭，還有什麼東西在看著這個村子。",
-                    "你要是還想試試身手，道場和孤島都還開著——後院的門通往道場，道場的山路通往孤島。只是……那些東西好像一次比一次凶了。",
+                    "百足除了，道人的真相也水落石出……按理說，一切都該結束了。",
+                    "可是你看這天色——你每跟道人打一次，天就暗一層，跟三十年前那條龍來之前一模一樣。",
+                    "米格爾，拜託你去找道人問問，他一定知道該怎麼辦。後院的門通往道場，道場的山路通往孤島。",
+                    "村子這邊交給我。真有個萬一，我就把大家都叫到我家來避難。",
                 };
             case "女鐵匠":
                 return new[] { "都解決了吧？……可我打鐵的時候，爐火總是莫名其妙地往一邊倒。", "說不上來，就是覺得不安。刀磨好了，隨時來拿。" };
@@ -248,6 +279,7 @@ public sealed class BossRematchScene : MonoBehaviour
     BossHealth townHealth;
     bool counted;
     MerchantNPC monk;
+    MonkLetter letter;
     DojoElderEscape escape;
     DojoMasterBoss dojoBoss;
     bool escapeHinted;
@@ -308,8 +340,9 @@ public sealed class BossRematchScene : MonoBehaviour
         if (scene != BossRematch.DojoScene || escape == null) return;
         // 打到一半道士逃進畫裡：這一輪往下走（畫捲起來藏好，要去孤島）
         if (escape.Started) BossRematch.ElderFled();
-        if (escape.Completed && escapeDoneAt < 0f) escapeDoneAt = Time.time;
-        if (!escapeHinted && escapeDoneAt >= 0f && Time.time - escapeDoneAt > 1.5f && !StoryDialogue.Active && !GameUI.OverlayOpen
+        // 畫等玩家走近才捲起來（InkboundTownEntranceBridge）：捲好了才說「畫捲起來，不見了」
+        if (escape.Completed && InkboundTownEntranceBridge.RolledUp && escapeDoneAt < 0f) escapeDoneAt = Time.time;
+        if (!escapeHinted && escapeDoneAt >= 0f && Time.time - escapeDoneAt > 0.6f && !StoryDialogue.Active && !GameUI.OverlayOpen
             && !InkboundTownEntranceBridge.AnyRevealed)
         {
             var p = PlayerHealth.Find();
@@ -389,9 +422,12 @@ public sealed class BossRematchScene : MonoBehaviour
         // 打完過一輪：海上有一條黑龍在盤旋（沒有匯入模型就沒有）
         // （在海邊打倒黑龍之後就沒有了）
         if (BossRematch.BothDown && !FinalGathering.Won) VillageBlackDragon.Spawn();
+        // 每打倒一次道士，天就更暗一層（打倒黑龍之後亮回來）
+        VillageGloom.Apply();
 
-        // 一輪打到一半：後院的門直接通往孤島的檢查點（IslandCycle 看上一個場景是村子，就把玩家放到檢查點）
-        if (BossRematch.Step >= 1)
+        // 一輪打到一半、而且這一輪到過孤島（摸過檢查點、或坐船回來）：後院的門直接通往孤島的檢查點
+        // （IslandCycle 看上一個場景是村子，就把玩家放到檢查點）。還沒到過島上（例如在山路上倒下）就照常去道場
+        if (BossRematch.Step >= 1 && StoryProgress.Has(BossRematch.IslandCheckpointFlag))
         {
             var gate = FindAnyObjectByType<DojoGate>();
             if (gate != null)
@@ -402,6 +438,9 @@ public sealed class BossRematchScene : MonoBehaviour
                 if (!gate.IsUnlocked) gate.Unlock(true);
             }
         }
+
+        // 打完一輪回到村子：暫居地桌上有僧侶的信，邀去習武場修行（讀過就不再放）
+        letter = MonkLetter.Place();
 
         if (BossRematch.WakeAtResidence) StartCoroutine(WakeAtResidence());
         else if (BossRematch.ArriveAtPier) StartCoroutine(ArriveAtPier());
@@ -431,7 +470,12 @@ public sealed class BossRematchScene : MonoBehaviour
         yield return new WaitForSeconds(0.8f);
         while (StoryDialogue.Active) yield return null;
         p = PlayerHealth.Find();
-        if (p != null) StoryDialogue.Play(BossCycleStory.Monologue(BossCycleStory.Wake(BossRematch.Cycles, cycle), p.transform));
+        if (p != null)
+        {
+            var lines = new List<string>(BossCycleStory.Wake(BossRematch.Cycles, cycle));
+            if (letter != null) lines.AddRange(MonkLetter.Noticed);
+            StoryDialogue.Play(BossCycleStory.Monologue(lines.ToArray(), p.transform));
+        }
     }
 
     /// <summary>從孤島坐船回來：在棧橋的末端上岸</summary>

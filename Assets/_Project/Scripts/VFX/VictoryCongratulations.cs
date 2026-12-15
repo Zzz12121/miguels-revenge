@@ -24,6 +24,9 @@ public sealed class VictoryCongratulations : MonoBehaviour
     /// <summary>勝利畫面正在顯示（GameUI.OverlayOpen 會算進去：這時玩家不能移動、攻擊、互動）</summary>
     public static bool Showing { get; private set; }
 
+    /// <summary>有自己的勝利演出的戰鬥（例如海邊最後一戰）：回傳 true 就不播這個畫面</summary>
+    public static System.Func<BossHealth, bool> Skip;
+
     const float DeathDelay = 1.8f;      // Boss 倒地動畫先播一下
     const float FreezeAfter = 1.2f;     // 出現後多久把世界暫停
     const float HintAfter = 2f;         // 多久之後出現「按 × 繼續」
@@ -40,7 +43,7 @@ public sealed class VictoryCongratulations : MonoBehaviour
     float nextScan;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { watcher = null; Showing = false; }
+    static void ResetStatics() { watcher = null; Showing = false; Skip = null; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -71,6 +74,7 @@ public sealed class VictoryCongratulations : MonoBehaviour
     IEnumerator ShowAfterDeath(BossHealth health)
     {
         if (Showing) yield break;
+        if (Skip != null && Skip(health)) yield break;
         // These two encounters now own a continuous portal / credits sequence. A modal
         // victory screen would freeze the portal before the player could reach it.
         if(CentipedeCredits.HandlesEndingFor(health))yield break;

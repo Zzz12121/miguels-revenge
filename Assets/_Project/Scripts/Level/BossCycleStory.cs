@@ -167,7 +167,7 @@ public static class BossCycleStory
             case "女鐵匠":
                 return new[] { "那個老頭子終於開口了？……年輕時我跟他過過招，被他用一根筷子撥掉了錘子。", "這回我不只打兵器，我也去。刀磨好了，人也磨好了。" };
             case "村長":
-                return new[] { "道人要帶大家去打那條龍了？……", "村子就拜託你們了。回來的時候，我請大家喝酒。" };
+                return new[] { "道人要帶大家去打那條龍了？……", "村裡的老老小小，我會全叫到我家來躲著，你們不用擔心後頭。", "村子就拜託你們了。回來的時候，我請大家喝酒。" };
             default:
                 return null;
         }
@@ -210,12 +210,14 @@ public static class BossCycleStory
             H("是龍的怨氣把他們拖了起來。別手軟——那已經不是他們了。"),
             P("大家，上！"),
         };
-        /// <summary>黑龍剩不到一成：殭屍退走，大家一起上</summary>
+        /// <summary>黑龍剩不到一半：殭屍退走，大家全力進攻</summary>
         public static readonly Say[] allIn =
         {
-            H("牠撐不住了！海裡的東西也退了——"),
-            N("老漁夫", "大夥兒，一起上！"),
+            H("牠傷了一半了！海裡的東西也退了——"),
+            N("老漁夫", "大夥兒，全力上！"),
         };
+        /// <summary>最後一擊之前，畫面分成一格一格、大家的臉一起出現時的字幕</summary>
+        public const string Revenge = "這就是我們的復仇！";
         /// <summary>打倒黑龍</summary>
         public static readonly Say[] dragonSlain =
         {
