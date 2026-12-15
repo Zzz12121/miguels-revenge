@@ -94,7 +94,9 @@ public partial class PlayerCombat : MeleeCombat
     [Tooltip("慢動作維持幾秒（真實時間）")]
     public float parrySlowSeconds = 0.7f;
     [Tooltip("被擋下的敵人上身往後仰幾度")]
-    public float enemyRecoilDegrees = 14f;
+    public float enemyRecoilDegrees = 24f;
+    [Tooltip("普通防禦（不是彈反）擋到時，敵人上身往後仰幾度（不會僵直）；0 = 不仰")]
+    public float guardRecoilDegrees = 8f;
     [Tooltip("刀劍格擋時，敵人被推開的力道 = parryKnockback × 這個（盾反是整個彈飛；刀擋只推開一點，敵人留在反擊打得到的距離）")]
     [Range(0f, 1f)] public float swordParryPush = 0.3f;
     /// <summary>刀劍格擋擋到攻擊、往側邊跨步（+1 = 往右、-1 = 往左）：姿勢用</summary>
@@ -395,6 +397,10 @@ public partial class PlayerCombat : MeleeCombat
             if (attacker != null)
             {
                 ParryPush(attacker);
+                // 彈反：敵人整段僵直都往後仰著，小怪再播受擊動作，看得出被彈開了（刀擋、盾擋都一樣）
+                ParryRecoil.Play(attacker, attacker.transform.position - transform.position, enemyRecoilDegrees, parryStagger);
+                var visual = attacker.GetComponent<EnemyVisual>();
+                if (visual != null) visual.PlayStagger(parryStagger);
                 parryCounterTarget = attacker;
                 parryCounterUntil = Time.time + parryCounterWindow;
             }
@@ -420,6 +426,9 @@ public partial class PlayerCombat : MeleeCombat
         // 普通防禦：只減傷，沒有火花、慢動作、反擊；只有一聲悶響、被往後推一點，不會被打出硬直（PlayerHealth 看 LastHitGuarded）
         lastBlockBroke = false;
         LastHitGuarded = true;
+        // 普通防禦也讓敵人的上身被頂回去一點（只是動作，不僵直、不打斷它的連擊）
+        var guarded = guardRecoilDegrees > 0f ? FindParryTarget(from.normalized) : null;
+        if (guarded != null) ParryRecoil.Play(guarded, guarded.transform.position - transform.position, guardRecoilDegrees);
         GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, 0.3f, 0.7f, 0.05f, 1f, 20f);
         ThirdPersonCamera.ShakeMain(0.04f, 0.08f);
         OnBlockedHit?.Invoke(false);
@@ -452,11 +461,6 @@ public partial class PlayerCombat : MeleeCombat
         nextSidestepSide = -nextSidestepSide;
         OnSwordSidestep?.Invoke(side);
 
-        if (attacker != null)
-        {
-            Vector3 away = attacker.transform.position - transform.position;
-            ParryRecoil.Play(attacker, away, enemyRecoilDegrees);
-        }
     }
 
     // ---------------- 盾反（擋下 → 彈開 → 突刺） ----------------

@@ -1,0 +1,81 @@
+using UnityEngine;
+
+/// <summary>
+/// 玩家砍中有血肉的敵人時噴血花（BloodSprayVFX：血滴、血霧、地上血跡），加強打擊感。
+/// 只聽 PlayerCombat.OnHitLanded（普攻、招式、技能的命中都會經過這裡），不改判定與傷害；不用在場景裡放東西。
+///   - 噴的方向：往左右其中一側、往上，稍微往敵人身後（鏡頭在玩家背後也看得到）
+///   - 量：一般 0.8、重擊 1.3、打死的那一下 2.2
+///   - 多段技能一次打很多下：minInterval 秒內只噴一次，避免一下生出一大堆粒子
+/// 只有「活的敵人」會噴（含老頭、百足駭骨）：木樁、石頭、樹、墨分身、機械、練習對象不噴；埋伏弓箭手自己會噴，不重複。
+/// 體型大的敵人噴得多（SizeScale）。
+/// </summary>
+public static class HitBloodSpray
+{
+    public static bool Enabled = true;
+    public static float LightStrength = 0.8f, HeavyStrength = 1.3f, FinishStrength = 2.2f;
+    /// <summary>兩次噴血最少隔幾秒（真實時間）</summary>
+    public static float MinInterval = 0.05f;
+
+    // 會流血的敵人（類型名稱）：小怪、Boss（含百足駭骨）、老頭（道場 / 河鎮的 CalligraphyBossCombat）、老虎、殭屍漁夫、船上的敵人、沙蟲
+    static readonly string[] BleedingTypes =
+        { "EnemyHealth", "BossHealth", "CalligraphyBossCombat", "TigerBeast", "ZombieFisherman", "BoatCrewMember", "SandWormTail" };
+    /// <summary>體型越大噴越多：身高 / 這個值 = 倍率（人大約 2 m = 1 倍），最多 MaxSizeScale 倍</summary>
+    public static float HumanHeight = 2f, MaxSizeScale = 2.5f;
+    static readonly System.Collections.Generic.Dictionary<Component, float> sizeScale = new System.Collections.Generic.Dictionary<Component, float>();
+
+    static float nextAt;
+    static Transform player;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { nextAt = 0f; player = null; sizeScale.Clear(); }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Install()
+    {
+        PlayerCombat.OnHitLanded -= Handle;
+        PlayerCombat.OnHitLanded += Handle;
+    }
+
+    static void Handle(IDamageable target, Vector3 point, float dealt, bool heavy)
+    {
+        if (!Enabled || dealt <= 0f || !(target is Component c) || c == null) return;
+        if (target is IImpactSurface s && s.Surface != ImpactSurface.Flesh) return;
+        if (System.Array.IndexOf(BleedingTypes, c.GetType().Name) < 0) return;
+        if (Time.unscaledTime < nextAt) return;
+        nextAt = Time.unscaledTime + MinInterval;
+
+        if (player == null)
+        {
+            var hp = PlayerHealth.Find();
+            if (hp != null) player = hp.transform;
+        }
+        Vector3 from = player != null ? player.position + Vector3.up * 1.1f : point - c.transform.forward;
+        // 用真正打中的點（百足駭骨這種大傢伙，打中的地方離牠的中心很遠也是對的）；只有貼在地上時往上抬一點
+        Vector3 at = point;
+        if (at.y < c.transform.position.y + 0.2f) at.y = c.transform.position.y + 0.9f;
+        // 方向：往左右其中一側（像刀掃過去帶出來）、往上，只稍微往敵人身後。
+        // 只往身後噴的話，鏡頭在玩家背後，血會被敵人自己擋住
+        Vector3 away = at - from; away.y = 0f;
+        away = away.sqrMagnitude > 1e-4f ? away.normalized : c.transform.forward;
+        Vector3 side = Vector3.Cross(Vector3.up, away) * (Random.value < 0.5f ? -1f : 1f);
+        Vector3 dir = side + Vector3.up * 0.55f + away * 0.35f;
+        float strength = (target.IsDead ? FinishStrength : heavy ? HeavyStrength : LightStrength) * SizeScale(c);
+        BloodSprayVFX.Spawn(at, dir, strength);
+    }
+
+    /// <summary>這隻敵人的體型倍率（看身上碰撞體的高度；第一次算完記起來）</summary>
+    static float SizeScale(Component c)
+    {
+        if (sizeScale.TryGetValue(c, out float k)) return k;
+        bool has = false; var b = new Bounds(c.transform.position, Vector3.zero);
+        foreach (var col in c.GetComponentsInChildren<Collider>())
+        {
+            if (!col.enabled || col.isTrigger) continue;
+            if (!has) { b = col.bounds; has = true; } else b.Encapsulate(col.bounds);
+        }
+        k = has ? Mathf.Clamp(b.size.y / HumanHeight, 1f, MaxSizeScale) : 1f;
+        if (sizeScale.Count > 256) sizeScale.Clear();   // 換場景後舊敵人已經不在：別一直累積
+        sizeScale[c] = k;
+        return k;
+    }
+}
