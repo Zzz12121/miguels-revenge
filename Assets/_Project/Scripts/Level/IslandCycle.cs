@@ -92,7 +92,7 @@ public sealed class IslandCycle : MonoBehaviour
             Vector3 q = spawn.transform.position + dir * s;
             if (Ground(q, out var g) && g.y > deck - 6f) { rim = g; found = true; }
         }
-        if (!found) return;
+        if (!found) { Debug.LogWarning("[IslandCycle] 找不到吊橋的橋頭，不放檢查點和船"); return; }
 
         // 檢查點：橋頭往島裡走一段，石碑放在路的右邊，重生的位置在路中間
         if (Ground(rim + dir * CheckpointInland + right * 3.5f, out var stele))
@@ -111,7 +111,7 @@ public sealed class IslandCycle : MonoBehaviour
 
         // 船：橋頭左邊，停在島的邊緣（船身跟島的邊緣平行）
         var prefab = Resources.Load<GameObject>("Prefabs/pf_build_boat_01");
-        if (prefab != null && Ground(rim + dir * 3f - right * 9f, out var shore))
+        if (prefab != null && Ground(rim + dir * 3f - right * 9f, out var shore) && shore.y > rim.y - 6f)
         {
             boat = Instantiate(prefab).transform;
             boat.name = "IslandBoat (坐船回漁村)";

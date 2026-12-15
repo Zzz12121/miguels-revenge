@@ -35,8 +35,8 @@ public sealed class FinalGathering : MonoBehaviour
     static readonly int[] Waves = { 4, 6, 8 };
     /// <summary>黑龍的血量：跟道場的道士一樣（DojoMasterBoss.maxHealth 15000），再照打完幾輪加成</summary>
     const float DragonBaseHealth = 15000f;
-    /// <summary>黑龍剩這麼多血以下：殭屍退走，大家一起打龍</summary>
-    const float FinalPhaseRatio = 0.1f;
+    /// <summary>黑龍剩這麼多血以下（一半）：殭屍退走、不再上岸，大家全力打龍</summary>
+    const float FinalPhaseRatio = 0.5f;
     bool finalPhase;
     const float TriggerRadius = 6f;
     static readonly Color BannerColor = new Color(0.75f, 0.85f, 1f);
@@ -110,6 +110,27 @@ public sealed class FinalGathering : MonoBehaviour
         gather = PickGather();
         east = Vector3.Cross(Vector3.up, sea);
         if (AllMet) BuildPainting();
+        ShrineTrial.Override = Quest;
+        // 最後一戰有自己的結尾（勝利對話、討伐黑龍的大標題）：不要跳「Congratulations!!」把過場停住
+        VictoryCongratulations.Skip = SkipCongratulations;
+    }
+
+    bool SkipCongratulations(BossHealth h) =>
+        Running || (h != null && ((dragon != null && h == dragon.Health) || (VillageBlackDragon.Instance != null && h == VillageBlackDragon.Instance.Health)));
+
+    /// <summary>左上的任務框（取代祠堂的試煉那一格）：先找齊五個人，再到海邊集合</summary>
+    ShrineTrial.Quest Quest()
+    {
+        if (Running || Won || this == null || !isActiveAndEnabled) return null;
+        if (!AllMet)
+        {
+            var done = new bool[Partners.Length];
+            var lines = new string[Partners.Length];
+            for (int i = 0; i < Partners.Length; i++) { lines[i] = "找" + Partners[i] + "說話"; done[i] = StoryProgress.Has(MetFlag(Partners[i])); }
+            return new ShrineTrial.Quest { title = "出海之前", lines = lines, done = done, hint = "道人要帶大家出海打黑龍。去找當年跟他切磋過的人" };
+        }
+        float dist = player != null ? Vector3.Distance(player.transform.position, gather) : 0f;
+        return new ShrineTrial.Quest { title = "出海", lines = new[] { "到海邊沙灘集合（道人的畫前）" }, hint = $"還有 {dist:0} m。村裡其他人都躲到村長家了" };
     }
 
     /// <summary>海岸線（跟 JapaneseVillageBuilder.ShoreZ 一樣）：z 小於這個值就是海</summary>
@@ -207,6 +228,8 @@ public sealed class FinalGathering : MonoBehaviour
             StoryDialogue.Play(BossCycleStory.Monologue(BossCycleStory.AllGathered, player.transform));
             return;
         }
+        // 大家都答應出海了：其他村民先躲進村長家（打輸了被放回去，也再躲一次）
+        if (sheltered.Count == 0) HideVillagers();
         Vector3 d = player.transform.position - gather;
         d.y = 0f;
         if (d.magnitude < TriggerRadius) StartCoroutine(Run());
@@ -220,7 +243,9 @@ public sealed class FinalGathering : MonoBehaviour
 
     void OnGUI()
     {
-        if (!Running && !Won && AllMet && player != null && !StoryDialogue.Active && !GameUI.OverlayOpen && !MonkLessonCutscene.Running)
+        // 沒有祠堂的試煉那一格可以借（場景裡沒有 ShrineTrial）：畫在畫面上方
+        if (!Running && !Won && AllMet && player != null && !StoryDialogue.Active && !GameUI.OverlayOpen && !MonkLessonCutscene.Running
+            && (shrine ??= FindAnyObjectByType<ShrineTrial>()) == null)
         {
             float dist = Vector3.Distance(player.transform.position, gather);
             GameUI.PaperLine(Screen.height * 0.09f, $"到海邊沙灘集合（道人的畫前）　{dist:0} m", Color.white, 20);
@@ -636,7 +661,7 @@ public sealed class FinalGathering : MonoBehaviour
         yield return Victory();
     }
 
-    /// <summary>黑龍剩不到 10%：殭屍沉回海裡、不再來，大家一起打龍</summary>
+    /// <summary>黑龍剩不到一半：殭屍沉回海裡、不再來，大家全力打龍</summary>
     IEnumerator FinalPhase()
     {
         finalPhase = true;
@@ -1086,6 +1111,8 @@ public sealed class FinalGathering : MonoBehaviour
 
     /// <summary>黑龍剩這麼多血就停住（不會死），進最後一擊的過場</summary>
     const float FinisherRatio = 0.02f;
+    /// <summary>大家一起喊的那一幕：一排人離龍頭多遠、每人間隔、鏡頭離那一排多遠（拍得到全部的人，不要太近）</summary>
+    const float RowDistance = 10f, RowGap = 1.3f, RowCameraDistance = 7f;
     bool finisherPending, finisherRunning;
     string caption;
 
@@ -1102,7 +1129,8 @@ public sealed class FinalGathering : MonoBehaviour
 
     /// <summary>
     /// 最後一擊：畫面暗下來，龍倒在大家面前的沙灘上；鏡頭一個一個拍每個人的臉，各喊一句、出最後一招；
-    /// 最後拍米格爾的臉，衝上去給牠最後一刀（慢動作），龍倒下
+    /// （每個人都轉向龍、看著龍）→ 大家排成一排站在一起（米格爾在中間），鏡頭退開拍全部的人，喊「這就是我們的復仇！」→
+    /// 米格爾拿著刀衝過去、跳到半空中往龍頭劈下（跳躍劈擊），劈中那一下龍倒下（慢動作）
     /// </summary>
     IEnumerator Finisher()
     {
@@ -1142,6 +1170,11 @@ public sealed class FinalGathering : MonoBehaviour
         yield return FadeTo(0f);
         GameAudio.Play("SFX/dragon_roar", head, 0.7f, 0.6f, 0.02f, 0.6f, 200f);
 
+        // 每個人都轉向龍頭、頭也看著牠（不會因為站位、待機動作看別的地方）
+        var lookers = new List<FinisherLook>();
+        foreach (var a in order) lookers.Add(FinisherLook.Attach(a.t, a.moves != null ? a.moves.Head : null, () => dragon != null && dragon.HeadBone != null ? dragon.HeadBone.position : head));
+        lookers.Add(FinisherLook.Attach(player.transform, PlayerHead(), () => dragon != null && dragon.HeadBone != null ? dragon.HeadBone.position : head, turnBody: false));
+
         // 每個人的臉、喊一句、出招
         foreach (var a in order)
         {
@@ -1150,8 +1183,14 @@ public sealed class FinalGathering : MonoBehaviour
             shot = () =>
             {
                 Vector3 hpos = face == me.t ? me.t.position + Vector3.up * 1.6f : face.position;
-                Vector3 fwd = me.t.forward;
-                return (hpos + fwd * 1.1f + me.t.right * 0.35f + Vector3.up * 0.05f, hpos);
+                Vector3 toDragon = (dragon != null && dragon.HeadBone != null ? dragon.HeadBone.position : head) - hpos;
+                toDragon.y = 0f;
+                Vector3 fwd = toDragon.sqrMagnitude > 0.01f ? toDragon.normalized : me.t.forward;
+                Vector3 side = Vector3.Cross(Vector3.up, fwd);
+                // 道人出掌時整個人往前彎：鏡頭放低、退遠一點，從下往上拍才看得到臉
+                // 鏡頭退到腰部以上的中景（太近的話雨絲、衣服貼圖的細節會很明顯）
+                if (me == taoist) return (hpos + fwd * 2.25f + side * 0.72f - Vector3.up * 0.5f, hpos - Vector3.up * 0.25f);
+                return (hpos + fwd * 1.65f + side * 0.55f + Vector3.up * 0.05f, hpos - Vector3.up * 0.16f);
             };
             vcamSnap = true;
             caption = $"{a.name}：{BossCycleStory.Gather.FinalShout(a.name)}";
@@ -1169,42 +1208,79 @@ public sealed class FinalGathering : MonoBehaviour
             });
             yield return Wait(1.3f);
         }
-
-        // 米格爾的臉
-        Transform pHead = PlayerHead();
-        shot = () =>
-        {
-            Vector3 hpos = pHead != null ? pHead.position : player.transform.position + Vector3.up * 1.6f;
-            return (hpos + player.transform.forward * 1.0f - player.transform.right * 0.3f, hpos);
-        };
-        vcamSnap = true;
-        caption = $"{BossCycleStory.Me}：{BossCycleStory.Gather.FinalShout(BossCycleStory.Me)}";
-        yield return Wait(1.6f);
         caption = null;
 
-        // 衝上去，最後一刀
+        // 大家站在一起：畫面暗一下，排成一排面對龍頭（米格爾在正中間），鏡頭退開拍全部的人，喊「這就是我們的復仇！」
+        yield return FadeTo(1f);
+        var row = new List<Ally>();
+        foreach (var n in new[] { "老漁夫", "女鐵匠", "藥師" }) { var a = order.Find(x => x.name == n); if (a != null) row.Add(a); }
+        int playerSlot = row.Count;
+        foreach (var n in new[] { "女書生", "僧侶" }) { var a = order.Find(x => x.name == n); if (a != null) row.Add(a); }
+        if (taoist != null && taoist.t != null) row.Add(taoist);
+        int slots = row.Count + 1;
+        Vector3 across = Vector3.Cross(Vector3.up, inland);
+        Vector3 rowCenter = Ground(head + inland * RowDistance);
+        for (int s = 0; s < slots; s++)
+        {
+            float off = (s - (slots - 1) * 0.5f) * RowGap;
+            // 兩頭稍微往前彎一點（淺淺的弧），每個人都看得到龍
+            Vector3 at = rowCenter + across * off - inland * (Mathf.Abs(off) * 0.15f);
+            if (s == playerSlot) { PlacePlayer(Ground(at), -inland); continue; }
+            var a = row[s < playerSlot ? s : s - 1];
+            at = Ground(at, a.t);
+            a.t.position = at;
+            Face(a, head - at);
+        }
+        shot = () => (rowCenter - inland * RowCameraDistance + Vector3.up * 1.25f, rowCenter + Vector3.up * 1.35f);
+        vcamSnap = true;
+        bool barShown = dragon.Health != null && dragon.Health.ShowBar;
+        if (barShown) dragon.Health.ShowBar = false;
+        yield return FadeTo(0f);
+        GameAudio.Play("SFX/dragon_roar", head, 0.5f, 0.5f, 0.02f, 0.6f, 200f);
+        yield return Wait(0.5f);
+        caption = BossCycleStory.Gather.Revenge;
+        yield return Wait(3f);
+        caption = null;
+        if (barShown && dragon.Health != null) dragon.Health.ShowBar = true;
+
+        // 米格爾拿著刀衝過去、跳到半空中，往龍頭劈下去（跳躍劈擊的動作）
         shot = () =>
         {
             Vector3 mid = (player.transform.position + head) * 0.5f;
-            return (mid + Vector3.Cross(Vector3.up, inland) * 9f + Vector3.up * 2.5f, mid + Vector3.up * 1.2f);
+            return (mid + Vector3.Cross(Vector3.up, inland) * 13f + Vector3.up * 3.5f, mid + Vector3.up * 2.6f);
         };
         vcamSnap = true;
-        Vector3 strikeAt = Ground(head + inland * 3.2f);
-        yield return WalkPlayer(strikeAt, 1f);
-        var melee = player.GetComponent<MeleeCombat>();
         Vector3 dir = head - player.transform.position;
         dir.y = 0f;
-        if (motor != null) motor.UnlockActions();
-        if (melee != null) melee.BeginDashSlash(0.35f, dir.normalized, 3f);
-        yield return Wait(0.2f);
-        if (motor != null) motor.LockActions();
-        VictoryBanner.SlowMotion(0.25f, 1.6f);
-        ThirdPersonCamera.ShakeMain(0.9f, 1.2f);
-        CombatVFX.Slash(head + Vector3.up * 1.5f, dir.normalized, new Color(1f, 0.9f, 0.6f));
-        CombatVFX.Impact(dragon.HeadBone != null ? dragon.HeadBone.position : head, new Color(1f, 0.85f, 0.5f));
-        GameAudio.Play("SFX/Gen/hit_heavy_2", head, 1f, 0.8f, 0.02f, 0.6f, 120f);
-        dragon.Health.Invulnerable = false;
-        dragon.Health.SetHealth(0f);
+        bool struck = false;
+        void Strike()
+        {
+            if (struck) return;
+            struck = true;
+            VictoryBanner.SlowMotion(0.25f, 1.6f);
+            ThirdPersonCamera.ShakeMain(0.9f, 1.2f);
+            CombatVFX.Slash(head + Vector3.up * 1.5f, dir.normalized, new Color(1f, 0.9f, 0.6f));
+            CombatVFX.Impact(dragon.HeadBone != null ? dragon.HeadBone.position : head, new Color(1f, 0.85f, 0.5f));
+            GameAudio.Play("SFX/Gen/hit_heavy_2", head, 1f, 0.8f, 0.02f, 0.6f, 120f);
+            dragon.Health.Invulnerable = false;
+            dragon.Health.SetHealth(0f);
+        }
+        foreach (var l in lookers) if (l != null && l.transform == player.transform) Destroy(l);
+        yield return Wait(0.3f);
+        if (!FinisherMark.Leap(player, Ground(head), (dragon.HeadBone != null ? dragon.HeadBone.position.y : head.y + 2f) + 1f, Strike))
+        {
+            // 跳躍劈擊用不了（沒有這個招式）：照原本衝上去砍一刀
+            yield return WalkPlayer(Ground(head + inland * 3.2f), 1f);
+            var melee = player.GetComponent<MeleeCombat>();
+            if (motor != null) motor.UnlockActions();
+            if (melee != null) melee.BeginDashSlash(0.35f, dir.normalized, 3f);
+            yield return Wait(0.2f);
+            if (motor != null) motor.LockActions();
+            Strike();
+        }
+        for (float t = 0f; t < 6f && !struck; t += Time.unscaledDeltaTime) yield return null;
+        Strike();
+        foreach (var l in lookers) if (l != null) Destroy(l);
         yield return new WaitForSecondsRealtime(3.2f);
         EndCamera();
         Destroy(bars);
@@ -1273,8 +1349,12 @@ public sealed class FinalGathering : MonoBehaviour
         inCutscene = false;
     }
 
+    ShrineTrial shrine;
+
     void OnDestroy()
     {
+        if (ShrineTrial.Override == (System.Func<ShrineTrial.Quest>)Quest) ShrineTrial.Override = null;
+        if (VictoryCongratulations.Skip == (System.Func<BossHealth, bool>)SkipCongratulations) VictoryCongratulations.Skip = null;
         if (player != null) player.OnDied -= OnPlayerDied;
         if (Running)
         {

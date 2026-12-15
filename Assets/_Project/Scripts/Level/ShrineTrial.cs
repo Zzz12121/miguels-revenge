@@ -322,18 +322,73 @@ public class ShrineTrial : MonoBehaviour
 
     // ---------------- 進度 ----------------
 
+    /// <summary>借用左上這一格的任務（標題、每項一行、最下面一行提示）</summary>
+    public sealed class Quest
+    {
+        public string title, hint;
+        public string[] lines;
+        public bool[] done;
+        public float Height => 25f + (lines?.Length ?? 0) * 17f + (string.IsNullOrEmpty(hint) ? 4f : 34f);
+    }
+
+    /// <summary>有更要緊的任務（最後一戰「出海之前」）時回傳它：這一格改畫那個任務，祠堂的試煉先不畫</summary>
+    public static System.Func<Quest> Override;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetOverride() => Override = null;
+
+    /// <summary>左上這一格現在畫多高（沒在畫 = 0）：跑腿的任務框排在它下面</summary>
+    public float SlotHeight
+    {
+        get
+        {
+            var q = Override?.Invoke();
+            if (q != null) return q.Height;
+            return Accepted || ReadingsDone > 0 ? (PortalOpened ? 50f : 132f) : 0f;
+        }
+    }
+
     void OnGUI()
     {
         if (GameUI.OverlayOpen) return;
-        if (!Accepted && ReadingsDone == 0) return;
+        var quest = Override?.Invoke();
+        if (quest == null && !Accepted && ReadingsDone == 0) return;
 
         // GUI 的文字顏色是全域的：別的腳本改了沒改回來（文字整個變黑）也不受影響，畫完再還原
         Color prevContent = GUI.contentColor, prevBackground = GUI.backgroundColor;
         GUI.contentColor = Color.white;
         GUI.backgroundColor = Color.white;
-        DrawProgress();
+        if (quest != null) DrawQuest(quest);
+        else DrawProgress();
         GUI.contentColor = prevContent;
         GUI.backgroundColor = prevBackground;
+        GUI.color = Color.white;
+    }
+
+    void DrawQuest(Quest q)
+    {
+        titleStyle ??= new GUIStyle(GameUI.Body) { fontStyle = FontStyle.Bold, fontSize = 14 };
+        lineStyle ??= new GUIStyle(GameUI.Small) { fontSize = 13 };
+        hintStyle ??= new GUIStyle(GameUI.Small) { fontSize = 12, wordWrap = true };
+        titleStyle.normal.textColor = lineStyle.normal.textColor = hintStyle.normal.textColor = Color.white;
+
+        var box = new Rect(16f, 150f, 230f, q.Height);
+        using var paper = GameUI.PaperPanel(box);
+        GUI.color = GameUI.Accent;
+        GUI.Label(new Rect(box.x + 10f, box.y + 4f, box.width - 20f, 20f), q.title, titleStyle);
+        float y = box.y + 25f;
+        for (int i = 0; q.lines != null && i < q.lines.Length; i++)
+        {
+            bool done = q.done != null && i < q.done.Length && q.done[i];
+            GUI.color = done ? GameUI.Accent : GameUI.TextColor;
+            GUI.Label(new Rect(box.x + 10f, y, box.width - 20f, 18f), (done ? "✓ " : "・") + q.lines[i], lineStyle);
+            y += 17f;
+        }
+        if (!string.IsNullOrEmpty(q.hint))
+        {
+            GUI.color = GameUI.MutedColor;
+            GUI.Label(new Rect(box.x + 10f, y + 1f, box.width - 20f, 34f), q.hint, hintStyle);
+        }
         GUI.color = Color.white;
     }
 

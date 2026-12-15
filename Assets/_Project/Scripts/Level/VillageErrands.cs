@@ -382,8 +382,11 @@ public class ErrandRun : MonoBehaviour
 
         if (shrine == null) shrine = FindAnyObjectByType<ShrineTrial>();
         float y = 150f;
-        if (shrine != null && shrine.isActiveAndEnabled && (shrine.Accepted || shrine.ReadingsDone > 0))
-            y += (shrine.PortalOpened ? 50f : 132f) + 8f;
+        if (shrine != null && shrine.isActiveAndEnabled)
+        {
+            float h = shrine.SlotHeight;
+            if (h > 0f) y += h + 8f;
+        }
 
         var box = new Rect(16f, y, 230f, 88f);
         using var paper = GameUI.PaperPanel(box);   // 破紙提示框（字自動變墨色）

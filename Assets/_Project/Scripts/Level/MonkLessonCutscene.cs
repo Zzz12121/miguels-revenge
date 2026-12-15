@@ -39,6 +39,8 @@ public sealed class MonkLessonCutscene : MonoBehaviour
     float poseW;
     Vector3 floorPoint, facing;
     Transform book, page;
+    /// <summary>靜坐時整個姿勢往上抬的高度（腿長的比例）</summary>
+    const float MeditateLift = 0.09f;
     // 打坐、讀經時藏起來的武器（大刀、弓、箭筒、盾……）
     readonly System.Collections.Generic.List<Renderer> hiddenWeapons = new System.Collections.Generic.List<Renderer>();
 
@@ -104,17 +106,26 @@ public sealed class MonkLessonCutscene : MonoBehaviour
         currentPost = post;
         yield return Reveal();
         float nextSwing = 0.3f;
+        Vector3 toPost = post.position - player.transform.position;
+        toPost.y = 0f;
+        sparFace = toPost.sqrMagnitude > 0.01f ? toPost.normalized : f;
+        var orbit = Orbit();
+        float savedYaw = orbit != null ? orbit.yaw : 0f;
         for (float t = 0f; t < Segment; t += Time.deltaTime)
         {
             if (t >= nextSwing && melee != null && !melee.IsAttacking)
             {
                 nextSwing = t + Random.Range(0.55f, 0.8f);
-                player.transform.rotation = Quaternion.LookRotation(f);
-                if (BeginAttack == null || !(bool)BeginAttack.Invoke(melee, null)) melee.BeginDashSlash(0.25f, f, 0f);
+                FacePost();
+                if (BeginAttack == null || !(bool)BeginAttack.Invoke(melee, null)) melee.BeginDashSlash(0.25f, sparFace, 0f);
             }
+            // 玩家的刀照遊戲鏡頭的方向（ThirdPersonCamera.yaw）砍，過場鏡頭在側面：每一幀都把身體和遊戲鏡頭的方向轉回木樁
+            FacePost();
             WobblePost(post);
             yield return null;
         }
+        sparFace = Vector3.zero;
+        if (orbit != null) orbit.yaw = savedYaw;
         yield return Hide();
         if (melee != null) { melee.CancelAttack(); melee.lungeForce = savedLunge; melee.OnSwingActive -= StrikePost; }
         if (locked) motor.LockActions();
@@ -384,6 +395,25 @@ public sealed class MonkLessonCutscene : MonoBehaviour
     // ---------------------------------------------------------------- 木樁
 
     Transform currentPost;
+    Vector3 sparFace;   // 對樁時要面向的方向（零 = 不在對樁）
+
+    void FacePost()
+    {
+        if (sparFace.sqrMagnitude < 0.01f || player == null) return;
+        if (motor != null) motor.FaceDirection(sparFace);
+        player.transform.rotation = Quaternion.LookRotation(sparFace);
+        // 出刀方向 = 遊戲鏡頭的水平方向（PlayerCombat.GetAimDirection）：轉向木樁，刀才會往木樁砍
+        var orbit = Orbit();
+        if (orbit != null) orbit.yaw = Quaternion.LookRotation(sparFace).eulerAngles.y;
+    }
+
+    ThirdPersonCamera Orbit()
+    {
+        var ct = motor != null ? motor.cameraTransform : null;
+        var o = ct != null ? ct.GetComponent<ThirdPersonCamera>() : null;
+        if (o == null && Camera.main != null) o = Camera.main.GetComponent<ThirdPersonCamera>();
+        return o;
+    }
     float postHitAt = -10f;
     Vector3 postHitDir;
 
@@ -479,6 +509,7 @@ public sealed class MonkLessonCutscene : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Running && sparFace.sqrMagnitude > 0.01f) FacePost();
         if (!Running || pose == Pose.None || hips == null || player == null) return;
         foreach (var hr in hiddenWeapons) if (hr != null) hr.forceRenderingOff = true;   // 別的腳本換武器時重新打開的話再關掉
         float w = poseW;
@@ -490,6 +521,8 @@ public sealed class MonkLessonCutscene : MonoBehaviour
         if (pose == Pose.Meditate)
         {
             // 盤腿坐：髖部放到離地一點點，兩膝往外打開貼近地面，腳交叉收在身前；雙手放在膝上
+            // 整個姿勢抬高一點（腿、腳有厚度，貼著地板算的話會陷進榻榻米）
+            basePos += up * (MeditateLift * L);
             Vector3 hipsT = basePos + up * (0.2f * L) - f * (0.05f * L);
             hips.position = Vector3.Lerp(hips.position, new Vector3(hipsT.x, hipsT.y, hipsT.z), w);
             Leg(lThigh, lKnee, lFoot, -1f, basePos, hipsT, f, r, L, w, true);
@@ -505,17 +538,18 @@ public sealed class MonkLessonCutscene : MonoBehaviour
             hips.position = Vector3.Lerp(hips.position, hipsT, w);
             Leg(lThigh, lKnee, lFoot, -1f, basePos, hipsT, f, r, L, w, false);
             Leg(rThigh, rKnee, rFoot, 1f, basePos, hipsT, f, r, L, w, false);
-            if (head != null) head.rotation = Quaternion.AngleAxis(16f * w, r) * head.rotation;
+            if (head != null) head.rotation = Quaternion.AngleAxis(26f * w, r) * head.rotation;
             if (book != null && chest != null)
             {
-                Vector3 center = chest.position + f * 0.36f * L - up * 0.2f * L;
+                // 書放低（大約在腿上方）、托在兩隻手上，頭往下看書
+                Vector3 center = chest.position + f * 0.3f * L - up * 0.44f * L;
                 Vector3 eye = head != null ? head.position : chest.position + up * 0.3f * L;
                 Vector3 n = (eye - center).normalized;
                 Vector3 z = Vector3.ProjectOnPlane(f, n).normalized;
                 book.SetPositionAndRotation(center, Quaternion.LookRotation(z, n));
                 float s = Mathf.Max(0.5f, L / 0.8f);
-                Arm(lArm, lFore, lHand, book.TransformPoint(new Vector3(-0.15f, -0.01f, -0.02f) * s), -1f, r, f, L, w);
-                Arm(rArm, rFore, rHand, book.TransformPoint(new Vector3(0.15f, -0.01f, -0.02f) * s), 1f, r, f, L, w);
+                Arm(lArm, lFore, lHand, book.TransformPoint(new Vector3(-0.12f, -0.045f, -0.01f) * s), -1f, r, f, L, w);
+                Arm(rArm, rFore, rHand, book.TransformPoint(new Vector3(0.12f, -0.045f, -0.01f) * s), 1f, r, f, L, w);
                 // 翻頁：右邊那頁繞著書脊翻到左邊
                 float k = Mathf.Clamp01((Time.time - flipStart) / 0.5f);
                 if (page != null) page.localRotation = Quaternion.Euler(0f, 0f, Mathf.SmoothStep(0f, 1f, k) * 172f + 4f);

@@ -36,16 +36,21 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
     // 同一時間只有一隻在衝；鎖定那一刻記下玩家的位置，衝的方向就不再改，往側邊閃就躲得掉
     /// <summary>每隻龍兩次衝刺之間隔多久（畫中世界設：龍的數量 × 每隻錯開的秒數，讓全部的龍一隻接一隻輪流）</summary>
     [System.NonSerialized] public float chargeInterval=12.5f;
-    const float AimSeconds=1.1f,ChargeSpeedScale=1.6f,OrbitRadius=15f,PassBeyond=12f;
-    int chargeState;          // 0 繞圈、1 鎖定前搖、2 衝刺
-    float chargeT,nextChargeAt;
+    // 蓄力（鎖定後頭往後縮一下）+ 衝過去至少要花的時間：鎖定那一刻起到打中至少 0.75 秒，看到龍縮頭再往旁邊跑來得及
+    const float AimSeconds=1.1f,CoilSeconds=.3f,MinLungeSeconds=.45f,ChargeSpeedScale=1.6f,OrbitRadius=15f,PassBeyond=12f;
+    int chargeState;          // 0 繞圈、1 鎖定前搖、3 蓄力、2 衝刺
+    float chargeT,nextChargeAt,chargeSpeed;
     Vector3 chargeTarget,chargeDir;
     bool ChargeMode=>paintingWorld && !giant;
     /// <summary>同一個畫中世界：下一隻龍最早什麼時候可以開始鎖定（兩次衝刺至少隔 MinChargeGap 秒，不會兩隻一起衝）</summary>
     static readonly System.Collections.Generic.Dictionary<CalligraphyPaintingWorld,float> chargeSlot=new();
     const float MinChargeGap=2.4f;
+    /// <summary>同一個畫中世界現在正在蓄力 / 衝刺的那一隻：牠回去繞圈之前，下一隻鎖定完也要先等著（不會兩隻一起衝）</summary>
+    static readonly System.Collections.Generic.Dictionary<CalligraphyPaintingWorld,CalligraphyInkDragon> lunging=new();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetChargeSlots()=>chargeSlot.Clear();
+    static void ResetChargeSlots(){chargeSlot.Clear();lunging.Clear();}
+    bool OtherLunging()=>lunging.TryGetValue(paintingWorld,out var d) && d && d!=this && d.chargeState>=2;
+    void ReleaseLunge(){if(lunging.TryGetValue(paintingWorld,out var d) && (d==this || !d))lunging.Remove(paintingWorld);}
     bool TakeChargeSlot()
     {
         chargeSlot.TryGetValue(paintingWorld,out float free);
@@ -164,16 +169,27 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
             case 1:
                 desired=(pl-pursuitPosition).normalized;
                 sp=speed*.3f;turn=5f;
-                if(chargeT>=AimSeconds)
+                if(chargeT>=AimSeconds && !OtherLunging())
                 {
+                    // 記下玩家這一刻的位置，之後方向就不再改
                     chargeTarget=pl;chargeDir=(chargeTarget-pursuitPosition).normalized;
-                    pursuitDirection=chargeDir;chargeState=2;chargeT=0;damaged=false;
+                    pursuitDirection=chargeDir;chargeState=3;chargeT=0;damaged=false;lunging[paintingWorld]=this;
+                }
+                break;
+            case 3:
+                // 蓄力：頭往後縮一點（看到這一下就該閃了）
+                desired=chargeDir;sp=-speed*.12f;turn=0;
+                if(chargeT>=CoilSeconds)
+                {
+                    float dist=Vector3.Distance(pursuitPosition,chargeTarget);
+                    chargeSpeed=Mathf.Clamp(dist/MinLungeSeconds,speed*.5f,speed*ChargeSpeedScale);
+                    chargeState=2;chargeT=0;damaged=false;
                 }
                 break;
             default:
-                desired=chargeDir;sp=speed*ChargeSpeedScale;turn=0;
+                desired=chargeDir;sp=chargeSpeed;turn=0;
                 if(Vector3.Dot(pursuitPosition-chargeTarget,chargeDir)>PassBeyond || chargeT>4f)
-                {chargeState=0;chargeT=0;nextChargeAt=age+chargeInterval;}
+                {chargeState=0;chargeT=0;nextChargeAt=age+chargeInterval;ReleaseLunge();}
                 break;
         }
         if(turn>0)pursuitDirection=Vector3.RotateTowards(pursuitDirection,desired,turn*dt,0).normalized;

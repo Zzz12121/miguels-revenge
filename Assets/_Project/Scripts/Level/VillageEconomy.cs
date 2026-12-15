@@ -529,11 +529,11 @@ public sealed class VillageEconomy : MonoBehaviour
             }
         }
         if (fisherman != null) InstallFishing(fisherman);
+        else Debug.LogWarning("[VillageEconomy] 漁村裡找不到 NPC_Fisherman，沒有釣魚的地方");
         foreach (var root in scene.GetRootGameObjects())
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if ((t.name == "TeaBench_1" || t.name == "TeaBench_2") && t.GetComponent<BoxCollider>() != null && t.GetComponent<BenchSeat>() == null)
                     t.gameObject.AddComponent<BenchSeat>();
-        else Debug.LogWarning("[VillageEconomy] 漁村裡找不到 NPC_Fisherman，沒有釣魚的地方");
     }
 
     /// <summary>

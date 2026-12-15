@@ -109,6 +109,9 @@ public sealed class DojoOpeningCutscene : MonoBehaviour
     [Tooltip("拍喝茶鏡頭時，從喝茶動畫的哪裡開始播（0～1）：讓 3 秒內剛好拍到端起來、喝、放下")]
     [Range(0f, 1f)] public float teaShotStart = 0.17f;
 
+    /// <summary>回傳 true 就跳過「居然是用毛筆嗎？」那一句（BossRematch：只有第一次看到道士拿毛筆時說）</summary>
+    public static System.Func<bool> SkipBrushReaction;
+
     [Header("對話（內容之後可以直接在這裡改）")]
     public string masterName = "老師父";
     public string playerName = "米格爾";
@@ -501,7 +504,7 @@ public sealed class DojoOpeningCutscene : MonoBehaviour
         }
         var encounter=master.GetComponent<DojoCalligraphyEncounter>();
         if(encounter)yield return encounter.TransformAfterDialogue(TakeDrinkProp());
-        if(encounter && encounter.Transformed)
+        if(encounter && encounter.Transformed && !(SkipBrushReaction?.Invoke() ?? false))
         {
             Phase="Player reacts to brush";inDialogue=true;done=false;
             StoryDialogue.Play(new[]{StoryDialogue.L(playerName,player.transform,false,
