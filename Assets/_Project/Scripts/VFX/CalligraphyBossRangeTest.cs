@@ -36,7 +36,7 @@ public sealed class CalligraphyBossRangeTest : MonoBehaviour
             player.OnDamaged+=OnDamaged;player.SetPracticeProtection(this,true);
         }
         Running=true;lastDamage=Time.time;player.HealFull();
-        if(!player.GetComponent<CalligraphyPlayerBladeTrail>())player.gameObject.AddComponent<CalligraphyPlayerBladeTrail>();
+        if(!player.GetComponent<AnimeSwordArc>())player.gameObject.AddComponent<AnimeSwordArc>();
         if(!Boss)
         {
             var go=Instantiate(bossPrefab,spawnPosition,Quaternion.identity);Boss=go.GetComponent<CalligraphyBossCombat>();
