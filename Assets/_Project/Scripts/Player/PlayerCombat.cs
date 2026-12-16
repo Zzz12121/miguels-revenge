@@ -920,7 +920,8 @@ public partial class PlayerCombat : MeleeCombat
     }
 
     [Header("揮刀的空氣波動（判定傷害的那一刻，打沒打到都有）")]
-    public bool strikeAirWave = true;
+    [Tooltip("預設關：揮刀改用動畫風刀氣（AnimeSwordArc），不再有空氣扭曲波")]
+    public bool strikeAirWave = false;
     [Tooltip("波動半徑 = 判定球半徑 × 這個")]
     [Range(.2f, 1.5f)] public float strikeWaveScale = .75f;
     [Tooltip("扭曲強度：一般刀 / 第三刀、重擊、跳劈落地")]
@@ -934,7 +935,7 @@ public partial class PlayerCombat : MeleeCombat
     protected override void OnStrikeMoment(Vector3 center, float radius, int index, bool landing)
     {
         OnStrike?.Invoke(center, radius);
-        if (!strikeAirWave) return;
+        if (!strikeAirWave || AnimeSwordArc.Enabled) return;   // 改用動畫風刀氣：不產生空氣扭曲波
         bool big = landing || index == 2 || heavySwing;
         Vector3 at = center + Vector3.up * (landing ? -.3f : .2f); // 判定球中心大約在腰的高度；跳劈落地放低一點
         float r = radius * strikeWaveScale * (big ? 1.3f : 1f);

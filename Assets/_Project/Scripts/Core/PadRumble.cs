@@ -48,6 +48,20 @@ public sealed class PadRumble : MonoBehaviour
         host.Add(lowMotor, highMotor, seconds);
     }
 
+    /// <summary>
+    /// 招式做完：剩下的震動截短成 tail 秒的尾巴（招式期間一直在震的，結束時不要拖著）
+    /// </summary>
+    public static void Release(float tail = .06f)
+    {
+        if (host == null) return;
+        float now = Time.unscaledTime;
+        if (host.until <= now + tail) return;
+        float t = Mathf.Clamp01((now - host.startedAt) / Mathf.Max(.001f, host.length));
+        float k = (1f - t) * (1f - t);
+        host.low *= k; host.high *= k;
+        host.startedAt = now; host.length = tail; host.until = now + tail;
+    }
+
     /// <summary>打中敵人（技能連續打很多下時，間隔太短的會合併，不會變成一直震）</summary>
     public static void Hit(float strength = 1f)
     {
@@ -72,13 +86,15 @@ public sealed class PadRumble : MonoBehaviour
         length = Mathf.Max(remain, seconds);
         startedAt = now;
         until = now + length;
-        // 馬上開始震（不等下一幀 Update）：打中的那一幀如果卡了一下（第一次載入血花特效之類），震動才不會整個被吃掉
+        // 馬上開始震（不等下一幀 Update）：打中的那一幀如果卡了一下（第一次載入血花特效之類），震動才不會整個被吃掉。
+        // 但不要每次都強制送：招式期間每一幀都會呼叫 Pulse，藍牙手把一秒收到幾十個指令會排隊，
+        // 招式做完送出的「停」要排很久才輪到 → 動作做完了手把還在震。變化不大、剛送過的就交給 Motors 的節流
         var pad = PadInput.Pad;
         if (pad != null)
         {
-            if (rumbling != null && rumbling != pad) Motors(rumbling, 0f, 0f);
+            if (rumbling != null && rumbling != pad) Motors(rumbling, 0f, 0f, true);
             rumbling = pad;
-            Motors(pad, low, high, true);
+            Motors(pad, low, high, Time.unscaledTime - sentAt > .1f);
         }
     }
 
@@ -94,6 +110,7 @@ public sealed class PadRumble : MonoBehaviour
     {
         if (player == null && Time.unscaledTime >= nextFind) { nextFind = Time.unscaledTime + 1f; Hook(); }
 
+        ConfirmStop();
         var pad = PadInput.Pad;
         float now = Time.unscaledTime;
         if (pad == null || now >= until || !Allowed()) { if (rumbling != null) Stop(); return; }
@@ -107,8 +124,22 @@ public sealed class PadRumble : MonoBehaviour
     void Stop()
     {
         low = high = 0f; until = 0f; length = 0f;
-        if (rumbling != null) Motors(rumbling, 0f, 0f, true);
+        if (rumbling != null) { Motors(rumbling, 0f, 0f, true); confirmPad = rumbling; confirmAt = Time.unscaledTime + .12f; confirmCount = 2; }
         rumbling = null;
+    }
+
+    // 停下來之後再補送兩次「停」（藍牙偶爾掉包：只送一次的話，掉了就會一直震下去）
+    Gamepad confirmPad;
+    float confirmAt;
+    int confirmCount;
+
+    void ConfirmStop()
+    {
+        if (confirmCount <= 0 || rumbling != null || Time.unscaledTime < confirmAt) return;
+        if (confirmPad != null && confirmPad.added) Motors(confirmPad, 0f, 0f, true);
+        confirmCount--;
+        confirmAt = Time.unscaledTime + .15f;
+        if (confirmCount <= 0) confirmPad = null;
     }
 
     void Hook()

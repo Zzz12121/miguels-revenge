@@ -10,6 +10,8 @@ public sealed class CalligraphyPlayerBladeTrail : MonoBehaviour
     void LateUpdate()
     {
         var lib=CalligraphyVfxLibrary.Current;
+        // 玩家有動畫風刀氣（AnimeSwordArc）時由它畫：這條舊的拖尾不畫，免得兩個疊在一起
+        if(AnimeSwordArc.Enabled && GetComponent<AnimeSwordArc>()){if(trail && trail.emitting){trail.emitting=false;trail.Clear();}return;}
         if(!weapon || !combat || !weapon.BladeTip || !lib || !lib.bladeTrail)return;
         if(!trail)
         {

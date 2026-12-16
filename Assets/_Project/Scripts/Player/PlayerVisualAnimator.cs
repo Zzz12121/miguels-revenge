@@ -298,8 +298,9 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
     void Awake()
     {
         ResolveReferences();
-        if (combat != null && GetComponent<CalligraphyPlayerBladeTrail>() == null)
-            gameObject.AddComponent<CalligraphyPlayerBladeTrail>();
+        // 揮刀的刀氣：動畫風的弧形刀氣（AnimeSwordArc），取代原本的刀尖拖尾（CalligraphyPlayerBladeTrail）
+        if (combat != null && GetComponent<AnimeSwordArc>() == null)
+            gameObject.AddComponent<AnimeSwordArc>();
         shieldBow = GetComponent<PlayerShieldBowAnimator>();
         if (shieldBow == null) shieldBow = gameObject.AddComponent<PlayerShieldBowAnimator>();
         paladinShield = GetComponent<PlayerPaladinShield>();

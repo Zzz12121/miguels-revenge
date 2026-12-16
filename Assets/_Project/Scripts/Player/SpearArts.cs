@@ -229,6 +229,7 @@ public sealed class SpearArts : MonoBehaviour
         CombatVFX.EndTrail(tipTrail); tipTrail = null;
         if (!Playing) return;
         Playing = false;
+        PadRumble.Release();   // 招式做完：震動不要拖著
         float now = Time.unscaledTime;
         if (playingCharge) nextCharge = now + chargeCooldown; else nextPlunge = now + plungeCooldown;   // 冷卻從招式結束才開始算
         PlayerLoadout.ArtPose = default;
