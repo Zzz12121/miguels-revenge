@@ -260,7 +260,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
                         float dealt = baseDamage * backstabMultiplier;
                         damageable.TakeDamage(dealt, point);
                         combat.ReportSkillHit(dealt, damageable, point, true, countsAsSkill: false);   // 頓幀、震動、音效、戰鬥紀錄跟普攻一樣
-                        PadRumble.Pulse(.9f, .7f, .25f);
+                        PadRumble.Pulse(.9f, .7f, .18f);
                         CombatVFX.Slash(transform.position + Vector3.up * 1.1f, transform.forward, new Color(.85f, .95f, 1f));
                         CombatVFX.Impact(point, new Color(1f, .75f, .35f));
                         ThirdPersonCamera.ShakeMain(.22f, .18f);
@@ -278,6 +278,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
     {
         if (!Playing) return;
         Playing = false;
+        PadRumble.Release();   // 招式做完：震動不要拖著
         nextUse = Time.unscaledTime + cooldown;   // 冷卻從招式結束才開始算
         if (model != null) { model.localPosition = modelPos; model.localRotation = modelRot; }
         if (health != null) health.SetSkillInvulnerability(this, false);

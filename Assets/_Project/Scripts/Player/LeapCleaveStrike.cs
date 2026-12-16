@@ -32,7 +32,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     [Header("時間")]
     public float dashSeconds = .26f;
     public float leapSeconds = .36f;
-    public float chargeSeconds = .38f;
+    public float chargeSeconds = .22f;   // 在敵人頭上停頓蓄力多久（原本 0.38 秒，太拖）
     public float strikeSeconds = .13f;
     public float recoverSeconds = .32f;
     [Tooltip("蓄力時世界變慢多少（1 = 不變慢）")]
@@ -254,7 +254,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
                     nextSpark = t + .05f;
                     CombatVFX.Puff(rightHand.position, Random.onUnitSphere, Color.Lerp(new Color(.6f, .85f, 1f, .6f), new Color(1f, .95f, .8f, .9f), u), true);
                 }
-                PadRumble.Pulse(.15f + .45f * u, .1f + .3f * u, .08f);
+                PadRumble.Pulse(.1f + .35f * u, .06f + .24f * u, .05f);
                 yield return null;
             }
             if (slowed) { Time.timeScale = savedTimeScale; slowed = false; }
@@ -287,7 +287,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
                 CombatVFX.Puff(groundPoint + Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward * .6f + Vector3.up * .05f,
                                Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward, new Color(.75f, .7f, .6f, .6f));
             ThirdPersonCamera.ShakeMain(.45f, .35f);
-            PadRumble.Pulse(1f, .8f, .35f);
+            PadRumble.Pulse(1f, .8f, .22f);
             GameAudio.Play("SFX/Gen/hit_heavy_1", groundPoint, 1f, .7f, .05f, 1f, 35f);
             ShockNearby(groundPoint, damageable);
 
@@ -336,6 +336,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
         CombatVFX.EndTrail(handTrail); handTrail = null;
         if (!Playing) return;
         Playing = false;
+        PadRumble.Release();   // 招式做完：震動不要拖著
         nextUse = Time.unscaledTime + cooldown;   // 冷卻從招式結束才開始算
         if (slowed) { Time.timeScale = savedTimeScale; slowed = false; }
         if (pose != null) { pose.arch = 0f; pose.strike = 0f; }
