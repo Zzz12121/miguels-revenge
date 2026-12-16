@@ -152,6 +152,15 @@ public class MerchantNPC : MonoBehaviour
     ThirdPersonCamera cam;
     Mode mode = Mode.Idle;
     bool hasTalked;
+
+    /// <summary>
+    /// 跟這個人講過話了（記在存檔的旗標 talk.met.名字）：第一次的介紹 / 說明只講一次，重新進場景、讀檔也不會重講。
+    /// VillageChatter、ShrineTrial、跑腿這些自己決定台詞的，也看同一個旗標
+    /// </summary>
+    public static string MetFlag(string speaker) => "talk.met." + speaker;
+    public bool HasMet => hasTalked || (!string.IsNullOrEmpty(speakerName) && StoryProgress.Has(MetFlag(speakerName)));
+    /// <summary>VillageChatter 已經裝過了（村民的對話庫只裝一次）</summary>
+    [System.NonSerialized] public bool chatterInstalled;
     string[] lines;
     int lineIndex;
     float lineStartTime;
@@ -165,7 +174,7 @@ public class MerchantNPC : MonoBehaviour
     public bool InConversation => mode != Mode.Idle;
 
     /// <summary>開始在商人頭上顯示指引標記（第一次對話後消失）</summary>
-    public void StartGuide() => guiding = !hasTalked;
+    public void StartGuide() => guiding = !HasMet;
 
     /// <summary>不管有沒有講過話都顯示指引標記，下一次對話時消失（任務進度用）</summary>
     public void ShowGuideMarker() => guiding = true;
@@ -260,9 +269,10 @@ public class MerchantNPC : MonoBehaviour
         inventory = player.GetComponent<PlayerInventory>();
         items = player.GetComponent<PlayerItems>();
         var overrideLines = LinesOverride?.Invoke(this);
-        lines = overrideLines ?? (linesProvider != null ? linesProvider() : hasTalked || guideLines.Length == 0 ? repeatLines : guideLines);
+        lines = overrideLines ?? (linesProvider != null ? linesProvider() : HasMet || guideLines.Length == 0 ? repeatLines : guideLines);
         choice = overrideLines != null ? null : choiceProvider != null ? choiceProvider() : null;
         hasTalked = true;
+        if (overrideLines == null && !string.IsNullOrEmpty(speakerName)) StoryProgress.Set(MetFlag(speakerName));
         guiding = false;
         lineIndex = 0;
         lineStartTime = Time.unscaledTime;

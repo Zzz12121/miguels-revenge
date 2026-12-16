@@ -4,6 +4,7 @@ using UnityEngine;
 /// 拉索的外觀：一條麻繩，前端綁著三爪的鐵鉤爪（EnergyTetherSkill 在 Rope 外觀時用）。
 /// EnergyTetherSkill 每幀告訴它鉤爪在哪裡、繩子鬆多少（Show），用完 Hide。
 /// 在所有姿勢（動畫、PlayerLoadout、SwingBodyAccent）擺完之後才畫：右手臂伸向鉤爪，繩子從右手掌拉出去。
+/// 丟出去之前先甩鉤（Spin）：右手舉到肩膀外側，鉤爪拉著繩子在手邊繞圈，轉到最上面往前的那一刻放手（EnergyTetherSkill.ThrowHook）。
 /// 鉤爪、繩子都是程式做的，不需要任何資源。
 /// 外觀（Skins）：預設是麻繩鐵鉤；在行商那裡用錢買的鉤索造型由 PlayerCosmetics 呼叫 SetSkin 換上。
 /// </summary>
@@ -60,22 +61,46 @@ public sealed class TetherRopeVisual : MonoBehaviour
     Animator animator;
     Transform upperArm, foreArm, hand, middleFinger;
 
-    bool active;
+    bool active, spinning;
     Vector3 hookPoint, hookDir = Vector3.forward;
     float slack, armWeight;
+    Vector3 spinAim = Vector3.forward;
+    float spinAngle, spinRadius;
+    Vector3 armAim;          // 手臂伸向哪裡（平滑過的：甩鉤 → 丟出去時手臂往前揮，不會一下子跳過去）
+    bool armAimValid;
 
     /// <summary>鉤爪的尖端在 point、朝 direction 飛（或插在那裡）；slack = 繩子鬆的程度（0 = 拉直、1 = 剛丟出去、甩動得最厲害）</summary>
     public void Show(Vector3 point, Vector3 direction, float ropeSlack)
     {
         active = true;
+        spinning = false;
         hookPoint = point;
         if (direction.sqrMagnitude > 1e-6f) hookDir = direction.normalized;
         slack = Mathf.Clamp01(ropeSlack);
     }
 
+    /// <summary>
+    /// 丟出去之前甩鉤爪：右手舉在肩膀外側前上方畫小圈，鉤爪拉直繩子在手邊繞大圈（從後面往上、最上面往前、前面往下）。
+    /// aim = 要丟的方向；angle = 轉到哪裡（弧度，0 = 正上方、正往前甩的那一刻）；radius = 繩子放出多長
+    /// </summary>
+    public void Spin(Vector3 aim, float angle, float radius)
+    {
+        active = true;
+        spinning = true;
+        aim.y = 0f;
+        if (aim.sqrMagnitude > 1e-6f) spinAim = aim.normalized;
+        spinAngle = angle;
+        spinRadius = Mathf.Max(0.05f, radius);
+        slack = 0f;
+    }
+
+    /// <summary>鉤爪現在在哪裡（甩鉤放手的那一刻，從這裡飛出去）</summary>
+    public Vector3 HookPoint => hookPoint;
+
     public void Hide()
     {
         active = false;
+        spinning = false;
         if (rope != null) rope.enabled = false;
         if (hook != null) hook.gameObject.SetActive(false);
     }
@@ -110,9 +135,19 @@ public sealed class TetherRopeVisual : MonoBehaviour
 
     void LateUpdate()
     {
-        armWeight = Mathf.MoveTowards(armWeight, active ? 1f : 0f, Time.unscaledDeltaTime * (active ? 9f : 5f));
-        if (armWeight > .001f) PoseArm(armWeight * armReach);
+        float dt = Time.unscaledDeltaTime;
+        armWeight = Mathf.MoveTowards(armWeight, active ? 1f : 0f, dt * (active ? 9f : 5f));
+        if (active)
+        {
+            Vector3 want = spinning ? SpinHandTarget() : hookPoint;
+            // 甩鉤的時候手跟得很緊；放手之後手臂往前揮（慢一點點跟上飛出去的鉤爪）
+            armAim = armAimValid ? Vector3.Lerp(armAim, want, 1f - Mathf.Exp(-(spinning ? 30f : 16f) * dt)) : want;
+            armAimValid = true;
+        }
+        else if (armWeight <= .001f) armAimValid = false;
+        if (armWeight > .001f && armAimValid) PoseArm(armWeight * (spinning ? 1f : armReach));
         if (!active) return;
+        if (spinning) PlaceSpinningHook();
 
         Vector3 tail = hookPoint - hookDir * (.24f * hookScale); // 繩子綁在鉤爪尾端的環上
         hook.gameObject.SetActive(true);
@@ -121,12 +156,34 @@ public sealed class TetherRopeVisual : MonoBehaviour
         DrawRope(HandPoint, tail);
     }
 
-    /// <summary>右手臂伸向鉤爪：先把手肘拉直，再把整隻手臂轉向鉤爪（收起來之後朝最後的位置慢慢放下）</summary>
+    Vector3 SpinRight => Vector3.Cross(Vector3.up, spinAim).normalized;
+
+    /// <summary>甩鉤時右手要到的地方：右肩外側、前上方，跟著鉤爪畫小圈</summary>
+    Vector3 SpinHandTarget()
+    {
+        ResolveBones();
+        Vector3 shoulder = upperArm != null ? upperArm.position : transform.position + Vector3.up * 1.4f;
+        float c = Mathf.Cos(spinAngle), s = Mathf.Sin(spinAngle);
+        return shoulder + Vector3.up * .5f + SpinRight * .32f + spinAim * .22f
+               + (spinAim * s + Vector3.up * c) * .12f;
+    }
+
+    /// <summary>甩鉤：鉤爪在手邊繞圈（圓的平面往外側斜 35°，從後面的鏡頭看得到整個圈），尖端朝外、繩子拉直</summary>
+    void PlaceSpinningHook()
+    {
+        Vector3 center = HandPoint;
+        Vector3 up = (Vector3.up * Mathf.Cos(35f * Mathf.Deg2Rad) + SpinRight * Mathf.Sin(35f * Mathf.Deg2Rad)).normalized;
+        Vector3 radial = spinAim * Mathf.Sin(spinAngle) + up * Mathf.Cos(spinAngle);
+        hookPoint = center + radial * (spinRadius + .24f * hookScale);
+        hookDir = radial;
+    }
+
+    /// <summary>右手臂伸向鉤爪（甩鉤時伸向肩膀外上方）：先把手肘拉直，再把整隻手臂轉向那裡（收起來之後朝最後的位置慢慢放下）</summary>
     void PoseArm(float w)
     {
         ResolveBones();
         if (upperArm == null || foreArm == null || hand == null) return;
-        Vector3 target = hookPoint;
+        Vector3 target = armAim;
         Vector3 bend = hand.position - foreArm.position, straight = foreArm.position - upperArm.position;
         if (bend.sqrMagnitude > 1e-6f && straight.sqrMagnitude > 1e-6f)
             foreArm.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(bend, straight), w * .8f) * foreArm.rotation;

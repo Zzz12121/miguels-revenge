@@ -32,6 +32,15 @@ public class PlayerPerks : MonoBehaviour
         Prayer, Resolve, DemonForm,
     }
 
+    /// <summary>
+    /// 三選一的基礎能力（能力植物 UpgradePlant、跟僧侶修行 MonkLessonMenu 共用）：
+    /// 跑速 ×(1 + BasicSpeedBonus)、攻擊倍率 + BasicAttackBonus、最大生命 + BasicHealthBonus。
+    /// 2026-12 調整：跑速 15% → 12%（微降），攻擊 25% → 30%、生命 30 → 35（微升）
+    /// </summary>
+    public const float BasicSpeedBonus = 0.12f, BasicAttackBonus = 0.3f, BasicHealthBonus = 35f;
+    /// <summary>進階能力「輕盈腳步」的跑速加成（15% → 12%）</summary>
+    public const float SpeedUpBonus = 0.12f;
+
     [Header("數值")]
     [Range(0f, 1f)] public float dodgeChance = 0.1f;
     [Tooltip("護盾用掉之後多久再長出來 (秒)")]
@@ -46,7 +55,7 @@ public class PlayerPerks : MonoBehaviour
 
     [Header("跑速路線")]
     public float quickRecoveryBonus = 0.4f, quickRecoveryTime = 1f;
-    public float tailwindBonus = 0.25f;
+    public float tailwindBonus = 0.2f;   // 25% → 20%
     [Tooltip("喘息不止：站著 / 走路時每秒回復的精力比例")]
     public float secondWindRegen = 0.3f;
 
@@ -59,10 +68,10 @@ public class PlayerPerks : MonoBehaviour
 
     [Tooltip("巧匠天工：蓄力重擊的傷害倍率")]
     public float heavyAttackScale = 2f;
-    public float powerUpDamage = 10f;
+    public float powerUpDamage = 12f;   // 10 → 12
 
     [Header("血量路線")]
-    public float healthUpAmount = 40f;
+    public float healthUpAmount = 45f;   // 40 → 45
     public float prayerInterval = 15f, prayerHeal = 10f;
     public float resolveThreshold = 0.6f, resolveReduction = 0.15f;
     [Tooltip("惡魔型態：生命上限變成原本的幾成")]
@@ -401,10 +410,12 @@ public class PlayerPerks : MonoBehaviour
             perkListT = Mathf.MoveTowards(perkListT, perkListOpen ? 1f : 0f, Time.unscaledDeltaTime * 4f);
         float k = Mathf.SmoothStep(0f, 1f, perkListT);
 
-        // 圖示：小地圖下方、靠右
+        // 圖示：小地圖下方、靠右。跟其他角落的 HUD 一起照螢幕大小放大（GameUI.Hud）：下面都是放大前的像素
+        // 小地圖（畫布照螢幕縮放 uiScale、再放大 Minimap.Scale）底下那行「M 小地圖」的下緣 = (25 + 327 × Scale) × uiScale
         float uiScale = Mathf.Sqrt(Screen.width / 1920f * (Screen.height / 1080f));
+        using var hud = GameUI.Hud();
         const float icon = 64f, margin = 30f;
-        var r = new Rect(Screen.width - margin - icon, 340f * uiScale + 14f, icon, icon);
+        var r = new Rect(GameUI.HudW - margin - icon, ((25f + 327f * Minimap.Scale) * uiScale + 2f) / GameUI.HudScale, icon, icon);
         EnsurePerkDisc();
         var prev = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, 0.35f);
@@ -418,7 +429,7 @@ public class PlayerPerks : MonoBehaviour
         if (MenuSkin.Font != null) perkIconText.font = perkBadge.font = perkHint.font = MenuSkin.Font;
         perkIconText.normal.textColor = MenuSkin.Ink;
         GUI.color = Color.white;
-        GUI.Label(new Rect(r.x, r.y + 1f, icon, icon), "能", perkIconText);
+        GameUI.HudLabel(new Rect(r.x, r.y + 1f, icon, icon), "能", perkIconText);
 
         // 右下角朱紅小圓：幾項能力
         var badge = new Rect(r.xMax - 22f, r.yMax - 22f, 24f, 24f);
@@ -426,10 +437,10 @@ public class PlayerPerks : MonoBehaviour
         GUI.DrawTexture(badge, perkDiscShadow);
         perkBadge.normal.textColor = new Color(1f, 0.94f, 0.86f);
         GUI.color = Color.white;
-        GUI.Label(badge, rows.Count.ToString(), perkBadge);
+        GameUI.HudLabel(badge, rows.Count.ToString(), perkBadge);
         // 底下的按鍵提示
         perkHint.normal.textColor = new Color(1f, 0.96f, 0.88f, 0.75f);
-        GUI.Label(new Rect(r.x - 20f, r.yMax + 2f, icon + 40f, 18f), perkListOpen ? "I 收起" : "I 能力", perkHint);
+        GameUI.HudLabel(new Rect(r.x - 20f, r.yMax + 2f, icon + 40f, 18f), perkListOpen ? "I 收起" : "I 能力", perkHint);
 
         // 能力的狀態（護盾就緒、冷卻幾秒……）：圖示底下，靠右一行一行
         float statusY = r.yMax + 24f;
@@ -437,7 +448,7 @@ public class PlayerPerks : MonoBehaviour
         GUI.color = Color.white;
         foreach (var (text, color) in statusLines)
         {
-            GameUI.Shadowed(new Rect(Screen.width - margin - 340f, statusY, 340f, 22f), text, statusStyle, color);
+            GameUI.Shadowed(new Rect(GameUI.HudW - margin - 340f, statusY, 340f, 22f), text, statusStyle, color);
             statusY += 22f;
         }
 
@@ -446,7 +457,7 @@ public class PlayerPerks : MonoBehaviour
         {
             const float w = 300f, rowH = 22f;
             float fullH = rows.Count * rowH + 30f;
-            var paper = new Rect(Screen.width - margin - w, statusY + (statusLines.Count > 0 ? 6f : 0f), w, Mathf.Max(24f, fullH * k));
+            var paper = new Rect(GameUI.HudW - margin - w, statusY + (statusLines.Count > 0 ? 6f : 0f), w, Mathf.Max(24f, fullH * k));
             using (GameUI.PaperPanel(paper, false, k))
             {
                 GUI.BeginClip(paper);
@@ -522,17 +533,17 @@ public class PlayerPerks : MonoBehaviour
             case Path.Speed:
                 return new[]
                 {
-                    O(Perk.SpeedUp,       "輕盈腳步", "跑速 +15%", "跑速 +15%"),
+                    O(Perk.SpeedUp,       "輕盈腳步", $"跑速 +{SpeedUpBonus * 100f:0}%", $"跑速 +{SpeedUpBonus * 100f:0}%"),
                     O(Perk.HighJump,      "一步登天", "空中再按空白鍵\n可以二段跳", "二段跳"),
                     O(Perk.Dodge,         "疾行奔走", "10% 機率\n閃避攻擊", "10% 閃避"),
                     O(Perk.QuickRecovery, "迅返戰場", "翻滾後 1 秒內\n跑速 +40%", "翻滾後加速 40%"),
-                    O(Perk.Tailwind,      "乘風啟航", "衝刺速度 +25%", "衝刺 +25%"),
+                    O(Perk.Tailwind,      "乘風啟航", "衝刺速度 +20%", "衝刺 +20%"),
                     O(Perk.SecondWind,    "喘息不止", "精力回復\n每秒 20% → 30%", "精力回復 30%/s"),
                 };
             case Path.Power:
                 return new[]
                 {
-                    O(Perk.PowerUp,      "鋒利劍芒", "攻擊力 +10", "攻擊 +10"),
+                    O(Perk.PowerUp,      "鋒利劍芒", "攻擊力 +12", "攻擊 +12"),
                     O(Perk.HeavyAttack,  "巧匠天工", "長按左鍵蓄力\n重擊傷害 ×2", "蓄力重擊 ×2"),
                     O(Perk.Berserk,      "浴血奮鬥", "血量低於 30%\n攻擊力 ×1.4", "低血攻擊 ×1.4"),
                     O(Perk.FullForce,    "滿盈痛擊", "精力高於 75%\n攻擊力 +20%", "高精力攻擊 +20%"),
@@ -542,7 +553,7 @@ public class PlayerPerks : MonoBehaviour
             case Path.Health:
                 return new[]
                 {
-                    O(Perk.HealthUp,  "強健體魄", "最大生命 +40", "生命 +40"),
+                    O(Perk.HealthUp,  "強健體魄", "最大生命 +45", "生命 +45"),
                     O(Perk.Shield,    "榮耀加身", "每 12 秒獲得\n一層護盾", "12 秒護盾"),
                     O(Perk.Lifesteal, "嗜血狂妄", "血量低於 40%\n攻擊吸血 10%", "低血吸血 10%"),
                     O(Perk.Prayer,    "治癒之祈", "每 15 秒\n回復 10 點生命", "每 15 秒 +10 HP"),
@@ -583,7 +594,7 @@ public class PlayerPerks : MonoBehaviour
         switch (perk)
         {
             case Perk.SpeedUp:
-                if (ctrl != null) { ctrl.walkSpeed *= 1.15f; ctrl.sprintSpeed *= 1.15f; }
+                if (ctrl != null) { ctrl.walkSpeed *= 1f + SpeedUpBonus; ctrl.sprintSpeed *= 1f + SpeedUpBonus; }
                 break;
             case Perk.Tailwind:
                 if (ctrl != null) ctrl.sprintSpeed *= 1f + tailwindBonus;

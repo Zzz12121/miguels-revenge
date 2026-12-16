@@ -18,6 +18,30 @@ public sealed class AnimeSwordArc : MonoBehaviour
 {
     public static bool Enabled = true;
 
+    /// <summary>刀柄端、刀尖（世界座標）；回傳 false = 照原本的刀（PlayerWeaponPresenter 的 BladePivot / BladeTip）</summary>
+    public delegate bool BladeSource(out Vector3 hilt, out Vector3 tip);
+    /// <summary>
+    /// 手上換成別的武器（長槍、小刀）時由 PlayerLoadout 設定：刀氣照真正拿在手上的武器畫。
+    /// 沒設定、或回傳 false 時跟原本一樣取大刀的刀身（拿長槍時大刀藏起來了，刀氣會畫在看不見的大刀上）
+    /// </summary>
+    public BladeSource bladeOverride;
+
+    /// <summary>
+    /// true = 自己的 LateUpdate（31600）不取樣，改由別人在所有擺姿勢的程式之後呼叫 LateTick（PlayerLoadout 掛的 ArcLateSampler 設定）：
+    /// 31600 之後 PlayerLoadout（32000，長槍雙手 IK）、SwingBodyAccent（32100，揮刀時轉身體）還會動手和武器，
+    /// 太早取樣的刀氣會畫在刀「還沒轉過去」的地方，跟畫面上的刀錯開。預設 false，跟原本一樣
+    /// </summary>
+    [System.NonSerialized] public bool sampleLate;
+    bool lateTicking;
+
+    /// <summary>sampleLate 時由外部在這一幀最後呼叫：取樣、更新刀氣（就是原本 LateUpdate 做的事）</summary>
+    public void LateTick()
+    {
+        lateTicking = true;
+        try { LateUpdate(); }
+        finally { lateTicking = false; }
+    }
+
     [Header("形狀（以刀柄→刀尖的長度為 1）")]
     [Tooltip("外層柔光從哪裡開始、延伸到多遠（>1 = 超出刀尖）")]
     public float glowInner = .35f, glowOuter = 1.55f;
@@ -104,15 +128,19 @@ public sealed class AnimeSwordArc : MonoBehaviour
 
     void LateUpdate()
     {
+        if (sampleLate && !lateTicking) return;
         float now = Time.unscaledTime;
         if (weapon == null) weapon = GetComponentInChildren<PlayerWeaponPresenter>(true);
-        bool drawing = Enabled && weapon != null && combat != null && weapon.BladeTip != null && weapon.BladePivot != null && weapon.IsDrawn
+        Vector3 overrideHilt = default, overrideTip = default;
+        bool overridden = bladeOverride != null && bladeOverride(out overrideHilt, out overrideTip);
+        bool drawing = Enabled && weapon != null && combat != null && (overridden || weapon.BladeTip != null && weapon.BladePivot != null) && weapon.IsDrawn
                        && combat.IsAttacking && !combat.bowMode
                        && (combat.Phase == MeleeCombat.AttackPhase.Active || combat.IsDashSlash || combat.IsAirSlash || combat.IsPlunging);
 
         if (drawing)
         {
-            var s = new Sample { hilt = weapon.BladePivot.position, tip = weapon.BladeTip.position, time = now };
+            var s = overridden ? new Sample { hilt = overrideHilt, tip = overrideTip, time = now }
+                               : new Sample { hilt = weapon.BladePivot.position, tip = weapon.BladeTip.position, time = now };
             if (current == null) { current = Take(); arcs.Add(current); }
             var list = current.samples;
             // 刀幾乎沒動（頓幀）：只更新最後一點的時間，不堆重複的點

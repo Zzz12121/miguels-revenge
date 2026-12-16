@@ -111,7 +111,8 @@ public class VillageMapGiver : MonoBehaviour
 
     string[] Lines()
     {
-        var lines = new List<string>(!talked || npc.repeatLines == null || npc.repeatLines.Length == 0 ? npc.guideLines : npc.repeatLines);
+        bool first = !talked && !npc.HasMet;   // 講過了記在存檔（MerchantNPC.HasMet），重新進村子不會重講
+        var lines = new List<string>(first || npc.repeatLines == null || npc.repeatLines.Length == 0 ? npc.guideLines : npc.repeatLines);
         talked = true;
         if (!VillageMap.Owned)
             lines.Add("對了，你是外地來的吧？村子不大，可是巷子彎來彎去的。我這裡有一張全村的地圖，是從後山頂上畫下來的。");
@@ -352,10 +353,12 @@ public class VillageMapScreen : MonoBehaviour
         if (!VillageMap.Owned || GameUI.OverlayOpen || StoryDialogue.Active || PaintingSlideshow.Active || Time.timeScale <= 0f) return;
         if (Event.current.type != EventType.Repaint) return;
         if (paper == null) paper = MakePaper();
-        float s = Screen.height / 1080f;
+        // 跟 F1 操作說明一起照螢幕大小放大（GameUI.Hud）：下面都是放大前的像素
+        using var hud = GameUI.Hud();
+        const float s = 1f;
         float w = 132f * s, h = w * paper.height / paper.width;
-        // 操作說明收起來時在 Screen.height - 40（展開時從 - 91 開始）：紙放在它上面
-        var r = new Rect(20f * s, Screen.height - 100f - h, w, h);
+        // 操作說明收起來時在 HudH - 40（展開時從 - 91 開始）：紙放在它上面
+        var r = new Rect(20f * s, GameUI.HudH - 100f - h, w, h);
         var saved = GUI.matrix;
         GUIUtility.RotateAroundPivot(-4f, r.center);
         GUI.color = new Color(0f, 0f, 0f, 0.35f);
@@ -365,7 +368,7 @@ public class VillageMapScreen : MonoBehaviour
         GUI.matrix = saved;
         // 按鍵：紙的右下角一個小方塊，旁邊「地圖」
         if (iconLabelStyle == null) iconLabelStyle = new GUIStyle(GameUI.Small) { alignment = TextAnchor.MiddleLeft };
-        iconLabelStyle.fontSize = Mathf.Max(10, Mathf.RoundToInt(17f * s));
+        iconLabelStyle.fontSize = 17;
         string key = InputBindings.DisplayName(GameAction.VillageMap);
         float kw = Mathf.Max(26f * s, iconLabelStyle.CalcSize(new GUIContent(key)).x + 12f * s);
         var kr = new Rect(r.xMax - kw * 0.6f, r.yMax - 20f * s, kw, 26f * s);

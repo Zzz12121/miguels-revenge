@@ -11,6 +11,8 @@
   P2_Feast.png          其二　與民同醉：道士與村民飲酒作樂
   P3_Centipede.png      其三　百足現世：蜈蚣怪物出現，擊敗道士
   P4_BlackRobes.png     其四　黑衣奪骸：黑衣人集團奪走道士的遺體
+  ../../Resources/StoryPaintings/P5_Duel.png  其五　道場論劍：米格爾與道人在道場過招（女書生講故事用，原圖 Paintings_Source_Duel.png）
+  ../../Resources/StoryPaintings/P6_DragonSlain.png  其六　眾志斬龍：大家一起在海邊打倒黑龍（原圖 Paintings_Source_Dragon.png）
   Poem.png              弔玄清（詩）
   ../T_JV_DojoGateVortex.png  村長家後院大門的傳送門光面（墨色漩渦，有透明度）
 同樣的程式每次畫出一樣的圖（固定亂數種子）。文字用 Windows 內建的標楷體 kaiu.ttf。
@@ -935,8 +937,74 @@ def split_source(seam=2):
         print('saved', path, worn.size)
 
 
+# ---------------------------------------------------------------- 女書生講故事用的後兩幅（Canva AI 照前四幅的風格生成）
+
+STORY_SOURCES = [
+    # (原圖, 輸出, 題字, 題字放在哪一邊, 做舊的亂數種子)
+    ('Paintings_Source_Duel.png', 'P5_Duel.png', '道場論劍', 'left', 471),
+    ('Paintings_Source_Dragon.png', 'P6_DragonSlain.png', '眾志斬龍', 'right', 488),
+]
+
+
+def title_and_seal(img, title, side, seed):
+    """跟前四幅一樣：角落直書四個字的題目（墨色、筆畫邊緣有一點暈開），下面蓋一顆小小的朱印"""
+    w, h = img.size
+    size = int(h * 0.058)
+    x = int(w * 0.045) if side == 'left' else int(w * 0.955)
+    y0 = int(h * 0.06)
+    ink = Image.new('L', (w, h), 0)
+    d = ImageDraw.Draw(ink)
+    font = ImageFont.truetype(FONT, size)
+    for i, ch in enumerate(title):
+        d.text((x, y0 + i * size * 1.12), ch, font=font, fill=255, anchor='mt')
+    # 墨暈：稍微糊一點再加一層淡淡的外暈
+    core = np.asarray(ink.filter(ImageFilter.GaussianBlur(0.6)), np.float32) / 255.0
+    halo = np.asarray(ink.filter(ImageFilter.GaussianBlur(2.2)), np.float32) / 255.0 * 0.25
+    a = np.clip(core * 0.92 + halo, 0, 1)
+    rgb = np.asarray(img.convert('RGB'), np.float32) / 255.0
+    ink_col = np.array([0.12, 0.11, 0.10], np.float32)
+    rgb = rgb * (1 - a[..., None]) + ink_col * a[..., None]
+    # 朱印：題目下面，紅底白字（兩個字），邊緣不整齊、印泥有點斑駁
+    seal = int(size * 0.95)
+    sx0 = x - seal // 2
+    sy0 = int(y0 + len(title) * size * 1.12 + size * 0.35)
+    m = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(m).rounded_rectangle((sx0, sy0, sx0 + seal, sy0 + seal), radius=max(2, seal // 10), fill=255)
+    sfont = ImageFont.truetype(FONT, int(seal * 0.42))
+    txt = Image.new('L', (w, h), 0)
+    td = ImageDraw.Draw(txt)
+    for i, ch in enumerate('墨記'):
+        td.text((sx0 + seal // 2, sy0 + seal * (0.06 + i * 0.46)), ch, font=sfont, fill=255, anchor='mt')
+    sm = np.asarray(m, np.float32) / 255.0
+    st = np.asarray(txt, np.float32) / 255.0
+    blot = smooth_noise(w, h, 3, seed + 11)
+    sm = np.clip(sm * (0.75 + 0.35 * blot) - st * 0.95, 0, 1) * 0.85
+    red = np.array(SEAL_RED, np.float32)
+    rgb = rgb * (1 - sm[..., None]) + red * sm[..., None]
+    return Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGB')
+
+
+STORY_OUT = os.path.join(ROOT, 'Assets', '_Project', 'Resources', 'StoryPaintings')   # 女書生講故事時才載入（Resources）
+
+
+def story_paintings(size=(766, 510)):
+    """P5、P6：縮成跟前四幅一樣大，題字、蓋印，再做舊。輸出到 Resources/StoryPaintings"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    os.makedirs(STORY_OUT, exist_ok=True)
+    for src, name, title, side, seed in STORY_SOURCES:
+        img = Image.open(os.path.join(here, src)).convert('RGB').resize(size, Image.LANCZOS)
+        img = title_and_seal(img, title, side, seed)
+        worn = wear(img, seed)
+        path = os.path.join(STORY_OUT, name)
+        worn.save(path, optimize=True)
+        print('saved', path, worn.size)
+
+
 if __name__ == '__main__':
     import sys
+    if '--story' in sys.argv:          # 只重做女書生講故事的後兩幅
+        story_paintings()
+        sys.exit(0)
     paint_gate_vortex()
     if '--procedural' in sys.argv:
         paint_sea_dragon()
@@ -945,4 +1013,5 @@ if __name__ == '__main__':
         paint_black_robes()
     else:
         split_source()
+    story_paintings()
     paint_poem()

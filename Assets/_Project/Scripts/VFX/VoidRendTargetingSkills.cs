@@ -688,28 +688,35 @@ public sealed partial class VoidRendSkillDemo
                 controlsToggledFrame = Time.frameCount;
             }
         }
+        // 跟選單、拿到物品的提示同一塊布（GameUI.PaperPanel）：範圍裡的字自動變成墨色的標楷體；圖載不到時退回深色面板
+        // 左下角：跟其他角落的 HUD 一起照螢幕大小放大（GameUI.Hud，座標用 HudW / HudH）
         if (!controlsExpanded && !IsTargeting)
         {
             // 收起來時只留一個小標籤
             var tab = new GUIStyle(controls) { fontSize = 13 };
-            GUI.Box(new Rect(18f, Screen.height - 40f, 150f, 26f), GUIContent.none);
-            GUI.Label(new Rect(28f, Screen.height - 38f, 140f, 22f), PadInput.UsingPadRecently ? "View：操作說明" : "F1：操作說明", tab);
+            using (GameUI.Hud())
+            using (GameUI.PaperPanel(new Rect(18f, GameUI.HudH - 40f, 150f, 26f)))
+                GameUI.HudLabel(new Rect(28f, GameUI.HudH - 38f, 140f, 22f), PadInput.UsingPadRecently ? "View：操作說明" : "F1：操作說明", tab);
             return;
         }
-        GUI.Box(new Rect(18f, Screen.height - 91f, Mathf.Min(1180f, Screen.width - 36f), 67f), GUIContent.none);
-        var owner=practiceController?practiceController:(Component)this;
-        string sprint=RangeInputSettings.KeyName(RangeInputSettings.Binding(owner,RangeInputSettings.Action.Sprint));
-        string jump=RangeInputSettings.KeyName(RangeInputSettings.Binding(owner,RangeInputSettings.Action.Jump));
-        string roll=RangeInputSettings.KeyName(RangeInputSettings.Binding(owner,RangeInputSettings.Action.Roll));
-        // 按鍵名稱照暫停選單「設定」裡的按鍵；最近用手把就顯示手把按鍵
-        bool pad = PadInput.UsingPadRecently;
-        string N(GameAction a) => InputBindings.DisplayName(a, pad);
-        if (!RangeInputSettings.IsRange(owner) || pad) { sprint = N(GameAction.Sprint); jump = N(GameAction.Jump); roll = N(GameAction.Roll); }
-        string moveLine = (pad ? "左搖桿 移動" : "WASD 移動") + $"　{sprint}：衝刺　{jump}：跳躍　{roll}：翻滾　{N(GameAction.Attack)}：攻擊　{N(GameAction.Block)}：格擋"
-            + (RangeInputSettings.IsRange(owner) && !pad ? "　K：按鍵設定" : "　Esc / Start：暫停・設定");
-        GUI.Label(new Rect(31f, Screen.height - 83f, Screen.width-50f, 24f), moveLine, controls);
-        GUI.Label(new Rect(31f, Screen.height - 56f, Screen.width-50f, 24f),
-            SkillHelpLine(pad, N), controls);
+        using (GameUI.Hud())
+        // 右邊留給右下角的道具格（寬 220 + 邊距 24）：放大之後才不會蓋在一起
+        using (GameUI.PaperPanel(new Rect(18f, GameUI.HudH - 91f, Mathf.Min(1180f, GameUI.HudW - 290f), 67f)))
+        {
+            var owner=practiceController?practiceController:(Component)this;
+            string sprint=RangeInputSettings.KeyName(RangeInputSettings.Binding(owner,RangeInputSettings.Action.Sprint));
+            string jump=RangeInputSettings.KeyName(RangeInputSettings.Binding(owner,RangeInputSettings.Action.Jump));
+            string roll=RangeInputSettings.KeyName(RangeInputSettings.Binding(owner,RangeInputSettings.Action.Roll));
+            // 按鍵名稱照暫停選單「設定」裡的按鍵；最近用手把就顯示手把按鍵
+            bool pad = PadInput.UsingPadRecently;
+            string N(GameAction a) => InputBindings.DisplayName(a, pad);
+            if (!RangeInputSettings.IsRange(owner) || pad) { sprint = N(GameAction.Sprint); jump = N(GameAction.Jump); roll = N(GameAction.Roll); }
+            string moveLine = (pad ? "左搖桿 移動" : "WASD 移動") + $"　{sprint}：衝刺　{jump}：跳躍　{roll}：翻滾　{N(GameAction.Attack)}：攻擊　{N(GameAction.Block)}：格擋"
+                + (RangeInputSettings.IsRange(owner) && !pad ? "　K：按鍵設定" : "　Esc / Start：暫停・設定");
+            GameUI.HudLabel(new Rect(31f, GameUI.HudH - 83f, GameUI.HudW - 50f, 24f), moveLine, controls);
+            GameUI.HudLabel(new Rect(31f, GameUI.HudH - 56f, GameUI.HudW - 50f, 24f),
+                SkillHelpLine(pad, N), controls);
+        }
 
         if (!IsTargeting) return;
         PadInput.DrawPointer();
@@ -722,9 +729,18 @@ public sealed partial class VoidRendSkillDemo
         };
         GUIStyle hint = new GUIStyle(title) { fontSize = 16, fontStyle = FontStyle.Normal };
         Rect panel = new Rect(Screen.width * 0.5f - 260f, 24f, 520f, 72f);
-        GUI.Box(panel, GUIContent.none);
-        GUI.Label(new Rect(panel.x, panel.y + 7f, panel.width, 30f), "時間凝結：用滑鼠選擇目標", title);
-        GUI.Label(new Rect(panel.x, panel.y + 39f, panel.width, 24f), "左鍵確認｜Esc 取消｜5 秒後自動取消", hint);
+        using (GameUI.PaperPanel(panel))
+        {
+            if (GameUI.OnPaperNow)
+            {
+                // 布上：標題朱紅、說明墨色（不經過 PaperTint，朱紅才不會被壓暗）
+                GUI.contentColor = Color.white;
+                title.normal.textColor = MenuSkin.Cinnabar;
+                hint.normal.textColor = MenuSkin.Ink;
+            }
+            GUI.Label(new Rect(panel.x, panel.y + 7f, panel.width, 30f), "時間凝結：用滑鼠選擇目標", title);
+            GUI.Label(new Rect(panel.x, panel.y + 39f, panel.width, 24f), "左鍵確認｜Esc 取消｜5 秒後自動取消", hint);
+        }
 
         if (hoveredTarget != null && skillCamera != null)
         {

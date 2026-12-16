@@ -60,7 +60,8 @@ public class CombatLog : MonoBehaviour
 
     static string FilePath => PathFor(SaveSystem.ActiveSlot);
     /// <summary>那一個存檔欄位的戰鬥紀錄檔（slot &lt; 0 = 沒選欄位）</summary>
-    public static string PathFor(int slot) => Path.Combine(Application.persistentDataPath, slot >= 0 ? $"combat_history_{slot + 1}.json" : "combat_history.json");
+    public static string PathFor(int slot) => Path.Combine(Application.persistentDataPath,
+        slot == SaveSystem.QuickSlot ? "combat_history_quick.json" : slot >= 0 ? $"combat_history_{slot + 1}.json" : "combat_history.json");
     static string loadedPath;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -100,6 +101,9 @@ public class CombatLog : MonoBehaviour
         try { File.WriteAllText(loadedPath ?? FilePath, JsonUtility.ToJson(data, true)); }
         catch (System.Exception e) { Debug.LogWarning($"[CombatLog] 存不了戰鬥紀錄：{e.Message}"); }
     }
+
+    /// <summary>下次用到時重新從檔案讀（刪掉某一欄的紀錄檔之後呼叫，記憶體裡的舊紀錄才不會又被寫回去）</summary>
+    public static void Reload() { data = null; loadedPath = null; }
 
     /// <summary>清掉全部紀錄（測試用）</summary>
     public static void Clear()
@@ -184,6 +188,24 @@ public class CombatLog : MonoBehaviour
         dealt = taken = 0f;
         hits = 0;
         opponents.Clear();
+        nextBossScan = 0f;
+        TrackShownBosses();
+    }
+
+    float nextBossScan;
+
+    /// <summary>
+    /// 技能（虛空連斬……）造成的傷害不經過 OnDealtHit，打了強敵這裡也不知道。畫面上亮著血條（BossHealth.ShowBar）、還沒倒下的強敵，
+    /// 打起來就一律算進這一場的對手：強敵沒倒下就不算勝利。
+    /// 以前在道場用技能把老師父打到一半，他逃走、水墨分身散掉，對手只剩被普攻打過的分身（全倒）→ 記成「打倒了道場老師父」還自動存檔
+    /// </summary>
+    void TrackShownBosses()
+    {
+        if (player == null) return;
+        Vector3 at = player.transform.position;
+        foreach (var b in FindObjectsByType<BossHealth>(FindObjectsSortMode.None))
+            if (b != null && b.ShowBar && !b.IsDead && (b.transform.position - at).sqrMagnitude < 80f * 80f)
+                Track(b, 0f);
     }
 
     void OnDealtHit(float damage, IDamageable target)
@@ -229,6 +251,8 @@ public class CombatLog : MonoBehaviour
     {
         var c = target as Component;
         if (c == null) return;
+        // 書法老者的本體（CalligraphyBossCombat）用的是遭遇戰的血量（BossHealth）：當成同一個對手，不會一個人算兩個
+        if (c is CalligraphyBossCombat form && form.encounterHealth != null) c = form.encounterHealth;
         if (!opponents.TryGetValue(c, out var o))
         {
             o = new Opponent { target = c, name = NameOf(c, out bool boss), boss = boss, training = IsTraining(c) };
@@ -255,6 +279,7 @@ public class CombatLog : MonoBehaviour
     void Update()
     {
         if (!active) return;
+        if (Time.time >= nextBossScan) { nextBossScan = Time.time + 0.5f; TrackShownBosses(); }
         foreach (var o in opponents.Values)
             if (!o.killed && o.target != null && ((IDamageable)o.target).IsDead) { o.killed = true; lastActivity = Time.time; }
         if (Time.time - lastActivity > EndAfterQuiet) Finish(null);
@@ -329,11 +354,19 @@ public class CombatLog : MonoBehaviour
         {
             var o = LastDefeat?.opponent;
             if (string.IsNullOrEmpty(o) || o.StartsWith("（") || o == "不明的對手") return "黑衣人";
-            int k = o.IndexOf(" ×");
-            if (k > 0) o = o.Substring(0, k);
-            if (o.EndsWith(" 等")) o = o.Substring(0, o.Length - 2);
-            return o;
+            return PlainName(o);
         }
+    }
+
+    /// <summary>對手的名字去掉幾隻、「等」（「骷髏兵 ×3 等」→「骷髏兵」）：存檔的原因、村民說話用，不提打了幾個</summary>
+    public static string PlainName(string opponent)
+    {
+        if (string.IsNullOrEmpty(opponent)) return opponent;
+        string o = opponent;
+        if (o.EndsWith(" 等")) o = o.Substring(0, o.Length - 2);
+        int k = o.IndexOf(" ×");
+        if (k > 0) o = o.Substring(0, k);
+        return o;
     }
 
     // ---------------- 名稱 ----------------
@@ -367,9 +400,13 @@ public class CombatLog : MonoBehaviour
     static readonly BindingFlags AnyInstance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     /// <summary>對手的名字：先找物件上的 bossName / enemyName（道場老師父、時間吞噬者…），再照類型、物件名稱猜</summary>
+    /// <summary>用自己類型的名字、不往上找 bossName 的（水墨分身掛在老者底下，以前也被叫成「道場老師父」）</summary>
+    static readonly string[] OwnNameTypes = { "CalligraphyClone" };
+
     static string NameOf(Component c, out bool boss)
     {
         boss = false;
+        if (System.Array.IndexOf(OwnNameTypes, c.GetType().Name) >= 0 && TypeNames.TryGetValue(c.GetType().Name, out var own)) return own;
         string found = null;
         foreach (var mb in c.GetComponentsInParent<MonoBehaviour>())
         {

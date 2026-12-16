@@ -518,6 +518,44 @@ public class PlayerLoadout : MonoBehaviour
         UpdateArrowDraw();
         UpdateBowString();
         UpdateHolster(melee);
+        HookArc();
+    }
+
+    // ---------------- 刀氣（AnimeSwordArc）照手上真正的武器畫 ----------------
+
+    AnimeSwordArc arc;
+    /// <summary>長槍的刀氣只畫槍頭那一段（從槍尖往後這麼長）：整支槍那麼長的刀氣會把人整個蓋住</summary>
+    const float SpearArcReach = 0.85f;
+
+    /// <summary>
+    /// 刀氣接到這裡：拿長槍 / 小刀時照手上那把武器畫（不是藏起來的大刀）；
+    /// 取樣時間改到所有擺姿勢的程式之後（ArcLateSampler），刀氣才會貼著畫面上的刀
+    /// </summary>
+    void HookArc()
+    {
+        if (arc != null) return;
+        arc = GetComponent<AnimeSwordArc>() ?? GetComponentInChildren<AnimeSwordArc>(true);
+        if (arc == null) return;
+        arc.bladeOverride = ArcBlade;
+        var late = arc.GetComponent<ArcLateSampler>() ?? arc.gameObject.AddComponent<ArcLateSampler>();
+        late.arc = arc;
+    }
+
+    /// <summary>拿長槍 / 小刀時：武器的握把端（長槍是槍頭那一段的後端）、尖端（Tip）現在在哪。拿大刀時回傳 false，照原本的刀身</summary>
+    bool ArcBlade(out Vector3 hilt, out Vector3 tip)
+    {
+        hilt = tip = default;
+        var melee = MeleeFor(Current);
+        if (melee == Melee.Greatsword || !weapons.TryGetValue(melee, out var go) || go == null || !go.activeInHierarchy) return false;
+        var tipMarker = go.transform.Find("Tip");
+        if (tipMarker == null) return false;
+        Vector3 grip = go.transform.position, tipW = tipMarker.position;
+        Vector3 axis = tipW - grip;
+        float len = axis.magnitude;
+        if (len < 0.05f) return false;
+        tip = tipW;
+        hilt = melee == Melee.Spear ? tipW - axis / len * Mathf.Min(len, SpearArcReach) : grip;
+        return true;
     }
 
     // ---------------- 收武器 / 拿出武器（劇情動作：喝藥、睡覺、看書…） ----------------
@@ -718,10 +756,15 @@ public class PlayerLoadout : MonoBehaviour
     // ---------------- 出招的進度 ----------------
 
     bool attacking;
+    /// <summary>這一刀是跳劈：落地後（IsPlunging 已經關掉）剩下的半刀和收招也還算跳劈，長槍不會突然換成單手戳</summary>
+    bool plungeLatch;
+    float plungeLatchSwing = -1f;
 
     void TrackAttack(Melee melee)
     {
-        attacking = melee != Melee.Greatsword && combat.IsAttacking && !combat.IsAirSlash && !combat.IsPlunging && !combat.IsDashSlash;
+        if (combat.IsPlunging) { plungeLatch = true; plungeLatchSwing = swingAt; }
+        else if (!combat.IsAttacking || swingAt != plungeLatchSwing) plungeLatch = false;
+        attacking = melee != Melee.Greatsword && combat.IsAttacking && !combat.IsAirSlash && !combat.IsPlunging && !combat.IsDashSlash && !plungeLatch;
         if (attacking && attackStart < 0f) attackStart = Time.time;
         if (!attacking) attackStart = -1f;
         if (animator == null) animator = presenter != null ? presenter.GetComponentInChildren<Animator>(true) : GetComponentInChildren<Animator>(true);
@@ -803,6 +846,33 @@ public class PlayerLoadout : MonoBehaviour
         return (Quaternion.AngleAxis(-elevation, side) * h).normalized;
     }
 
+    float specialW, specialPull, specialExtend, specialRaise;
+
+    /// <summary>
+    /// 長槍的空中攻擊 / 跳劈 / 衝刺斬用的雙手持槍姿勢（跟 SpearArts 的往下刺同一套 ArtPose）：
+    /// 抬手時往後收、出手時往前推、收招時收回來；空中攻擊和跳劈把槍舉到胸口、槍尖朝前下方，跳劈一路舉著往下刺到落地
+    /// </summary>
+    SpearArtPose SpecialSpearPose(float dt)
+    {
+        Vector3 fwd = transform.forward;
+        bool plunge = combat.IsPlunging || plungeLatch;
+        var ph = combat.Phase;
+        float rec = ph == MeleeCombat.AttackPhase.Recovery ? Mathf.Clamp01(combat.RecoveryProgress) : 0f;
+        float pull = ph == MeleeCombat.AttackPhase.Anticipation ? 1f : 0f;
+        float extend = ph == MeleeCombat.AttackPhase.Active ? 1f : ph == MeleeCombat.AttackPhase.Recovery ? 1f - rec : 0f;
+        float raise = combat.IsDashSlash ? 0f : plunge ? 1f - .5f * rec : .75f * (1f - rec);
+        // 跳劈在空中停住的那段：槍舉著、半推出去，落地才刺到底
+        if (combat.IsPlunging && ph == MeleeCombat.AttackPhase.Active) { pull = .25f; extend = .55f; }
+        specialW = Mathf.MoveTowards(specialW, 1f, dt * 10f);
+        specialPull = Mathf.MoveTowards(specialPull, pull, dt * 9f);
+        specialExtend = Mathf.MoveTowards(specialExtend, extend, dt * 12f);
+        specialRaise = Mathf.MoveTowards(specialRaise, raise, dt * 7f);
+        Vector3 dir = combat.IsDashSlash ? SpearAim(fwd)
+                    : plunge ? (fwd * .38f - Vector3.up * .92f).normalized
+                    : (fwd * .7f - Vector3.up * .72f).normalized;
+        return new SpearArtPose { weight = specialW, pull = specialPull, extend = specialExtend, raise = specialRaise, dir = dir };
+    }
+
     /// <summary>手掌中心（手腕往手指方向 60%）：槍桿要穿過這裡，看起來才是握在手裡</summary>
     static Vector3 Palm(Transform wrist, Transform finger) => finger != null ? Vector3.Lerp(wrist.position, finger.position, 0.6f) : wrist.position;
 
@@ -818,9 +888,12 @@ public class PlayerLoadout : MonoBehaviour
         if (!weapons.TryGetValue(Melee.Spear, out var spear) || spear == null) return;
         // 每幀先回到掛在手上的樣子，再擺成雙手拿
         spear.transform.SetLocalPositionAndRotation(spearRestPos, spearRestRot);
-        bool special = combat.IsAttacking && !attacking; // 空中攻擊、下劈、衝刺斬：交給原本的動作
+        bool special = combat.IsAttacking && !attacking; // 空中攻擊、下劈、衝刺斬
         var art = ArtPose;
         bool artOn = art.weight > 0.001f && melee == Melee.Spear;   // 長槍組合技：一定雙手拿著、照它要的姿勢
+        // 長槍的空中攻擊、跳劈、衝刺斬：以前交給大刀的單手動作（看起來變成拿刀），現在一樣雙手拿槍，改成往下 / 往前刺
+        if (!artOn && special && melee == Melee.Spear) { art = SpecialSpearPose(dt); artOn = true; }
+        else specialW = specialPull = specialExtend = specialRaise = 0f;
         bool hold = melee == Melee.Spear && presenter != null && (presenter.IsDrawn || artOn) && spear.activeInHierarchy && !Dead && !SkillDrawing && (!special || artOn);
         spearHoldW = Mathf.MoveTowards(spearHoldW, hold ? 1f : 0f, dt * 6f);
         if (spearHoldW <= 0.001f || melee != Melee.Spear || upperArm == null) return;
@@ -1771,30 +1844,59 @@ public class PlayerLoadout : MonoBehaviour
             knifeIcon = Resources.Load<Texture2D>("UI/JV_Icon_Knife");
         }
 
-        // 右下角：弓（箭射完變小刀）+ 剩下幾支箭（兩排各 10 支，用掉的變暗）
+        // 右下角：弓（箭射完變小刀）+ 剩下幾支箭（兩排各 10 支，用掉的變淡）
+        // 跟道具格同一塊布（PaperPanel），圖示用墨色畫；疊在道具格上面（道具多的時候往上推，不會蓋住）
+        // 跟道具格一起照螢幕大小放大（GameUI.Hud）：下面都是放大前的像素
+        using var hud = GameUI.Hud();
         const int PerRow = 10;
         const float ArrowW = 8f, ArrowH = 22f, Gap = 15f;
-        var box = new Rect(Screen.width - 250f, Screen.height - 160f, 230f, 58f);
-        GameUI.Panel(box);
+        float boxY = GameUI.HudH - 160f;
+        if (PlayerItems.HudTop > 0f) boxY = Mathf.Min(boxY, PlayerItems.HudTop - 58f - 12f);
+        var box = new Rect(GameUI.HudW - 250f, boxY, 230f, 58f);
         var prev = GUI.color;
-        var icon = Arrows > 0 ? bowIcon : knifeIcon;
-        GUI.color = Color.white;
-        if (icon != null) GUI.DrawTexture(new Rect(box.x + 6f, box.y + 5f, 48f, 48f), icon, ScaleMode.ScaleToFit, true);
-        for (int i = 0; i < MaxArrows; i++)
+        using (GameUI.PaperPanel(box))
         {
-            int row = i / PerRow, col = i % PerRow;
-            var r = new Rect(box.x + 64f + col * Gap, box.y + 5f + row * (ArrowH + 4f), ArrowW, ArrowH);
-            GUI.color = i < Arrows ? Color.white : new Color(1f, 1f, 1f, 0.16f);
-            if (arrowIcon != null) GUI.DrawTexture(r, arrowIcon, ScaleMode.ScaleToFit, true);
-            else GUI.DrawTexture(new Rect(r.x + 3f, r.y, 2f, r.height), Texture2D.whiteTexture);
+            Color ink = GameUI.OnPaperNow ? MenuSkin.Ink : Color.white;
+            var icon = Arrows > 0 ? bowIcon : knifeIcon;
+            GUI.color = ink;
+            if (icon != null) GUI.DrawTexture(new Rect(box.x + 6f, box.y + 5f, 48f, 48f), icon, ScaleMode.ScaleToFit, true);
+            for (int i = 0; i < MaxArrows; i++)
+            {
+                int row = i / PerRow, col = i % PerRow;
+                var r = new Rect(box.x + 64f + col * Gap, box.y + 5f + row * (ArrowH + 4f), ArrowW, ArrowH);
+                GUI.color = i < Arrows ? ink : new Color(ink.r, ink.g, ink.b, GameUI.OnPaperNow ? 0.2f : 0.16f);
+                if (arrowIcon != null) GUI.DrawTexture(r, arrowIcon, ScaleMode.ScaleToFit, true);
+                else GUI.DrawTexture(new Rect(r.x + 3f, r.y, 2f, r.height), Texture2D.whiteTexture);
+            }
         }
 
         if (notice >= 0f && Time.unscaledTime - notice < 3f)
         {
             hudStyle ??= new GUIStyle(GameUI.Small) { fontSize = 17, alignment = TextAnchor.MiddleRight };
             GUI.color = new Color(GameUI.Accent.r, GameUI.Accent.g, GameUI.Accent.b, Mathf.Clamp01(3f - (Time.unscaledTime - notice)));
-            GUI.Label(new Rect(box.x - 140f, box.y - 30f, box.width + 130f, 26f), "箭射完了，換成小刀（撿回地上的箭，或回鐵匠鋪補箭）", hudStyle);
+            GameUI.HudLabel(new Rect(box.x - 140f, box.y - 30f, box.width + 130f, 26f), "箭射完了，換成小刀（撿回地上的箭，或回鐵匠鋪補箭）", hudStyle);
         }
         GUI.color = prev;
+    }
+}
+
+/// <summary>
+/// 刀氣（AnimeSwordArc）在這一幀所有擺姿勢的程式（PlayerLoadout 32000、SwingBodyAccent 32100、TetherRopeVisual 32200、
+/// BenchSeat 32350、PlayerDynamicBones 32500、喝藥 32600、WeaponForge 32650）都跑完之後才取樣、更新：
+/// 刀氣貼著畫面上真正的刀 / 槍。拿掉或關掉這個元件，刀氣回到原本自己的時間取樣
+/// </summary>
+[DefaultExecutionOrder(32690)]
+public sealed class ArcLateSampler : MonoBehaviour
+{
+    public AnimeSwordArc arc;
+
+    void OnEnable() { if (arc != null) arc.sampleLate = true; }
+    void OnDisable() { if (arc != null) arc.sampleLate = false; }
+
+    void LateUpdate()
+    {
+        if (arc == null) { enabled = false; return; }
+        arc.sampleLate = true;
+        if (arc.isActiveAndEnabled) arc.LateTick();
     }
 }

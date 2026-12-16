@@ -55,6 +55,7 @@ public class TrainingDummy : MonoBehaviour, IDamageable
     Phase phase;
     PlayerHealth player;
     Vector3 home;
+    Quaternion homeRot;
     float groundY, phaseTime, cooldown, lastHit = float.NegativeInfinity, recoil, wakeT = -1f, bow;
     Vector3 fighterScale;
 
@@ -64,6 +65,7 @@ public class TrainingDummy : MonoBehaviour, IDamageable
     {
         player = PlayerHealth.Find();
         home = transform.position;
+        homeRot = transform.rotation;
         groundY = home.y;
         if (fighter != null)
         {
@@ -128,6 +130,46 @@ public class TrainingDummy : MonoBehaviour, IDamageable
         CombatVFX.Impact(transform.position + Vector3.up * 1.2f, new Color(0.75f, 0.55f, 0.3f));
         GameAudio.Play("SFX/RPG/creak2", transform.position, 1f, 0.8f, 0.05f, 1f, 30f);
         if (Cleared && clearedMarker != null) clearedMarker.SetActive(true);
+    }
+
+    /// <summary>
+    /// 祠堂的師父重新啟動（ShrineTrial）：木頭人收起來、變回原位的一根木樁，打一下又會活過來、重新算次數
+    /// </summary>
+    public void ResetDummy()
+    {
+        Hits = 0;
+        IsAwake = false;
+        phase = Phase.Idle;
+        recoil = bow = 0f;
+        wakeT = -1f;
+        lastHit = float.NegativeInfinity;
+        transform.SetPositionAndRotation(new Vector3(home.x, groundY, home.z), homeRot);
+        if (fighter != null)
+        {
+            fighter.transform.localScale = fighterScale;
+            fighter.SetActive(false);
+        }
+        if (postVisual != null) postVisual.SetActive(true);
+        if (clearedMarker != null) clearedMarker.SetActive(false);
+    }
+
+    /// <summary>存檔記著這個木樁人偶打過關了：進場景時直接是過關的樣子（木頭人站在木樁的位置鞠躬、頭綁紅布）</summary>
+    public void RestoreCleared()
+    {
+        if (Cleared) return;
+        Hits = hitsRequired;
+        IsAwake = true;
+        wakeT = -1f;
+        bow = 1f;
+        phase = Phase.Idle;
+        if (postVisual != null) postVisual.SetActive(false);
+        if (fighter != null)
+        {
+            fighter.SetActive(true);
+            fighter.transform.localScale = fighterScale;
+            FindBones();
+        }
+        if (clearedMarker != null) clearedMarker.SetActive(true);
     }
 
     void Update()

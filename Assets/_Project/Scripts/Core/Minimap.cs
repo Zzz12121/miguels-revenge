@@ -54,6 +54,9 @@ public class Minimap : MonoBehaviour
     RenderTexture rt;
     Canvas canvas;
     RectTransform mapRoot, markerRoot, playerArrow;
+
+    /// <summary>小地圖整體放大的倍數（畫布的單位）：能力圖示（PlayerPerks）照這個排在小地圖底下</summary>
+    public static float Scale => GameUI.HudSize;
     readonly List<Marker> markers = new List<Marker>();
     float nextScan;
     bool visible = true;
@@ -131,9 +134,12 @@ public class Minimap : MonoBehaviour
         EnsureSprites();
         canvas = UIKit.CreateCanvas("MinimapCanvas", 5, transform);
 
-        // 右上角
+        // 右上角：畫布本身已經照螢幕大小縮放，再跟其他角落的 HUD 一起放大 GameUI.HudSize 倍（外框離畫面邊緣一樣 25 px）
+        float k = Scale;
+        float centerOffset = -(uiSize + 10f) * k * 0.5f - 25f;
         var frame = UIKit.Rect("Frame", canvas.transform, Vector2.one, Vector2.one,
-                               new Vector2(-uiSize * 0.5f - 30f, -uiSize * 0.5f - 30f), Vector2.one * (uiSize + 10f));
+                               new Vector2(centerOffset, centerOffset), Vector2.one * (uiSize + 10f));
+        frame.localScale = Vector3.one * k;
         var frameImg = frame.gameObject.AddComponent<Image>();
         frameImg.sprite = circleSprite;
         frameImg.color = new Color(1f, 0.82f, 0.42f, 0.85f);

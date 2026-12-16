@@ -32,6 +32,17 @@ public class SlidingDoor : MonoBehaviour
         GameAudio.Play("SFX/RPG/doorOpen_1", transform.position, 0.9f, 1.1f, 0f, 1f, 30f);
     }
 
+    /// <summary>直接是打開的樣子（不播聲音、不滑動）：存檔記著這扇門開過，進場景時用</summary>
+    public void OpenInstant()
+    {
+        IsOpen = true;
+        if (blocker != null) blocker.enabled = false;
+        progress = 1f;
+        if (closedPositions == null) return;
+        for (int i = 0; i < panels.Length; i++)
+            panels[i].localPosition = closedPositions[i] + openOffsets[i];
+    }
+
     void Update()
     {
         if (!IsOpen || progress >= 1f) return;

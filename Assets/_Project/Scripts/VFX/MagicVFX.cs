@@ -231,24 +231,29 @@ public static class MagicVFX
         return ps;
     }
 
-    /// <summary>黑龍的火：一直噴（Stop 收掉）。粒子從白黃 → 橘 → 暗紅 → 灰煙，越飛越大</summary>
-    public static ParticleSystem Flame(Transform parent)
+    /// <summary>
+    /// 黑龍的火：一直噴（Stop 收掉）。粒子從白黃 → 橘 → 暗紅 → 灰煙，越飛越大。
+    /// reach = 噴多遠的倍數（1 = 大約 17 m）：速度、壽命各拉長一部分，粒子數照比例多，火才不會變稀
+    /// </summary>
+    public static ParticleSystem Flame(Transform parent, float reach = 1f)
     {
+        reach = Mathf.Max(0.3f, reach);
+        float speedK = Mathf.Sqrt(reach), lifeK = reach / speedK;
         var ps = Make("VFX_DragonFlame", parent.position, true, 0f);
         ps.transform.SetParent(parent, true);
         var m = ps.main;
         m.loop = true;
-        m.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.85f);
-        m.startSpeed = new ParticleSystem.MinMaxCurve(18f, 26f);
+        m.startLifetime = new ParticleSystem.MinMaxCurve(0.55f * lifeK, 0.85f * lifeK);
+        m.startSpeed = new ParticleSystem.MinMaxCurve(18f * speedK, 26f * speedK);
         m.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
         m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-        m.maxParticles = 600;
+        m.maxParticles = Mathf.RoundToInt(600 * Mathf.Max(1f, lifeK));
         var sh = ps.shape;
         sh.shapeType = ParticleSystemShapeType.Cone;
         sh.angle = 11f;
         sh.radius = 0.35f;
         var e = ps.emission;
-        e.rateOverTime = 160f;
+        e.rateOverTime = 160f * Mathf.Max(1f, lifeK);
         var col = ps.colorOverLifetime;
         col.enabled = true;
         var g = new Gradient();

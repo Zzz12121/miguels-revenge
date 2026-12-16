@@ -99,9 +99,16 @@ public static class GameAudio
         Host().PlayMusic(clip, volume, fadeIn);
     }
 
+    /// <summary>
+    /// 換掉戰鬥曲（可以是 null）：Boss、區域戰鬥要播的曲子先交給它，回傳真正要播的。
+    /// 例如日式的關卡把預設的 Boss 曲 / 戰鬥曲換成那一關的日式戰鬥曲（WafuBattleMusic）
+    /// </summary>
+    public static System.Func<AudioClip, AudioClip> BattleMusicOverride;
+
     /// <summary>播放戰鬥音樂：音量會再乘上 BattleMusicVolume</summary>
     public static void PlayBattleMusic(AudioClip clip, float volume = 0.5f, float fadeIn = 1.5f)
     {
+        if (BattleMusicOverride != null && clip != null) clip = BattleMusicOverride(clip) ?? clip;
         PlayMusic(clip, volume * BattleMusicVolume, fadeIn);
     }
 

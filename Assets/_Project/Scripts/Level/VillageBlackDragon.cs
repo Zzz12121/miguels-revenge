@@ -714,7 +714,9 @@ public sealed class VillageBlackDragon : MonoBehaviour
     }
 
     [Header("噴火")]
-    public float breathDamage = 9f, breathLength = 17f, breathAngle = 20f, breathTime = 2.4f;
+    public float breathDamage = 9f, breathLength = 26f, breathAngle = 20f, breathTime = 2.4f;   // 噴得更遠：17 → 26 m（火的特效一起拉長）
+    /// <summary>MagicVFX.Flame 原本的火大約噴到這麼遠（m）：breathLength 比它長多少，火的特效就拉長多少</summary>
+    const float FlameBaseReach = 17f;
 
     /// <summary>噴火：轉向玩家、張嘴蓄力（嘴邊冒火星），一道火往前噴，火裡的玩家一直被燒；村民被火掃到也會被推開</summary>
     IEnumerator FireBreath(Transform target)
@@ -741,7 +743,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         }
         var holder = new GameObject("DragonFlameMouth").transform;
         holder.SetParent(transform, false);
-        flame = MagicVFX.Flame(holder);
+        flame = MagicVFX.Flame(holder, breathLength / FlameBaseReach);
         var roar = GameAudio.Play("SFX/Magic/wind_short", transform.position, 1f, 0.35f, 0.02f, 0.6f, 150f);
         float tick = 0f;
         for (float t = 0f; t < breathTime; t += Time.deltaTime)

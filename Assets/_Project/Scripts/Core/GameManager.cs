@@ -549,11 +549,16 @@ public class GameManager : MonoBehaviour
         LoadScene(TutorialDirector.SceneName, false);
     }
 
-    /// <summary>快速遊戲：全新、不寫存檔的進度，抵達道場門前，由玩家自行推門。</summary>
+    /// <summary>
+    /// 快速遊戲：全新的進度，抵達道場門前，由玩家自行推門。
+    /// 存在快速遊戲自己的存檔（SaveSystem.QuickSlot，不佔主畫面的三個存檔欄）：重新開始時先清掉上一次的快速遊戲存檔和戰鬥紀錄
+    /// </summary>
     public void StartQuickGame()
     {
         if (IsLoading || !Application.CanStreamedLevelBeLoaded(DojoGateArrival.DojoScene)) return;
-        SaveSystem.ActiveSlot = -1;
+        SaveSystem.DeleteSlot(SaveSystem.QuickSlot);
+        CombatLog.Reload();
+        SaveSystem.ActiveSlot = SaveSystem.QuickSlot;
         Lives = maxLives;
         PlayTime = 0f;
         levelEntryState = null;
@@ -568,17 +573,35 @@ public class GameManager : MonoBehaviour
         LoadScene(DojoGateArrival.DojoScene, false);
     }
 
+    /// <summary>快速遊戲有存檔：接著上一次的快速遊戲玩（讀不到就開新的）</summary>
+    public void ContinueQuickGame()
+    {
+        if (IsLoading) return;
+        SaveSystem.ActiveSlot = SaveSystem.QuickSlot;
+        CombatLog.Reload();
+        if (!LoadSavedGame()) StartQuickGame();
+    }
+
     /// <summary>教學完成後停止戰鬥，使用現有紙布選單與鍵盤／手把導覽。</summary>
     public void ShowTutorialCompletion(bool canResume = false)
     {
         if (IsLoading || IsOverlayOpen) return;
         UIKit.Washi = true;
         UnityEngine.Events.UnityAction fourth = canResume ? ResumeTutorial : () => LeaveTutorial(StartTutorial);
-        OpenOverlay("教學完成", MenuSkin.Ink, "選擇接下來的旅程",
+        var options = new System.Collections.Generic.List<(string, UnityEngine.Events.UnityAction)>
+        {
             ("返回主畫面", () => LeaveTutorial(GoToMainMenu)),
             ("正式開始遊戲", () => LeaveTutorial(GoToSaveSelection)),
-            ("快速遊戲模式", () => LeaveTutorial(StartQuickGame)),
-            (canResume ? "回到新手訓練" : "再次新手訓練", fourth));
+        };
+        // 快速遊戲有自己的存檔：玩過的話可以接著玩，或重新開始
+        if (SaveSystem.HasSlot(SaveSystem.QuickSlot))
+        {
+            options.Add(("繼續快速遊戲", () => LeaveTutorial(ContinueQuickGame)));
+            options.Add(("重新開始快速遊戲", () => LeaveTutorial(StartQuickGame)));
+        }
+        else options.Add(("快速遊戲模式", () => LeaveTutorial(StartQuickGame)));
+        options.Add((canResume ? "回到新手訓練" : "再次新手訓練", fourth));
+        OpenOverlay("教學完成", MenuSkin.Ink, "選擇接下來的旅程", options.ToArray());
         // 結束教學的同一次 Enter 不要接著觸發第一個選項。
         if (Keyboard.current != null && Keyboard.current.enterKey.isPressed)
             StartCoroutine(ArmTutorialCompletion(overlay));
@@ -680,7 +703,8 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>主畫面「讀取存檔」用的存檔欄名稱：「存檔一」「存檔二」「存檔三」</summary>
-    public static string SlotName(int slot) => "存檔" + (slot switch { 0 => "一", 1 => "二", 2 => "三", _ => (slot + 1).ToString() });
+    public static string SlotName(int slot) => slot == SaveSystem.QuickSlot ? "快速遊戲存檔"
+        : "存檔" + (slot switch { 0 => "一", 1 => "二", 2 => "三", _ => (slot + 1).ToString() });
     /// <summary>暫停選單副標後面接的「　存檔一」（沒選欄位時是空的）</summary>
     static string SlotLabel => SaveSystem.ActiveSlot >= 0 ? "　" + SlotName(SaveSystem.ActiveSlot) : "";
 

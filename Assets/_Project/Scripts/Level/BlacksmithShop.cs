@@ -3,7 +3,8 @@ using UnityEngine;
 
 /// <summary>
 /// 鐵匠鋪門口的女鐵匠（掛在她的 MerchantNPC 上）：第一次對話教玩家怎麼換武器、說明每種武器的特性；
-/// 之後每次對話都可以選要帶哪一組（PlayerLoadout.Equip），選弓的時候箭補滿 20 支。
+/// 每次對話（包括第一次）都可以選要帶哪一組（PlayerLoadout.Equip），選弓的時候箭補滿 20 支。
+/// 說明只講一次（記在存檔：見過面、每種兵器講過用法），之後換兵器只交貨；想再聽可以選「問問兵器的用法」。
 /// 帶著打跑雙尾虎掉的虎皮、虎牙來，可以請她升級武器（WeaponForge）：每種武器的傷害多 15%，武器微微發橘光（只能升級一次）。
 /// </summary>
 [RequireComponent(typeof(MerchantNPC))]
@@ -11,6 +12,8 @@ public class BlacksmithShop : MonoBehaviour
 {
     MerchantNPC npc;
     bool met;
+
+    static string TraitsFlag(WeaponLoadout w) => "smith.traits." + (int)w;
 
     static string Name(WeaponLoadout w) => w == WeaponLoadout.BowKnife ? "弓與小刀" : w == WeaponLoadout.Spear ? "長槍" : "大刀";
 
@@ -55,14 +58,19 @@ public class BlacksmithShop : MonoBehaviour
     string[] Lines()
     {
         var lines = new List<string>();
-        if (!met)
+        if (!met && !npc.HasMet)
         {
             met = true;
             lines.AddRange(Intro);
-            foreach (var w in new[] { WeaponLoadout.Greatsword, WeaponLoadout.BowKnife, WeaponLoadout.Spear }) lines.AddRange(Traits(w));
-            lines.Add("想換哪一把，跟我說一聲就行。");
+            foreach (var w in new[] { WeaponLoadout.Greatsword, WeaponLoadout.BowKnife, WeaponLoadout.Spear })
+            {
+                lines.AddRange(Traits(w));
+                StoryProgress.Set(TraitsFlag(w));
+            }
+            lines.Add("想換哪一把，現在就跟我說。");
             return lines.ToArray();
         }
+        met = true;
         lines.Add($"你現在帶的是{Name(PlayerLoadout.Current)}。" + (PlayerLoadout.Current == WeaponLoadout.BowKnife
             ? (PlayerLoadout.Arrows > 0 ? $"箭還剩 {PlayerLoadout.Arrows} 支。" : "箭都射完了吧？")
             : ""));
@@ -70,7 +78,7 @@ public class BlacksmithShop : MonoBehaviour
             lines.Add("……等等，你背包裡那是虎皮跟虎牙？竹林那頭雙尾虎的？拿來給我，我幫你把兵器重新鍛一遍。");
         else if (!WeaponForge.Forged && (VillageWallet.Get(TigerLoot.PeltKey) > 0 || VillageWallet.Get(TigerLoot.FangKey) > 0))
             lines.Add($"虎皮、虎牙湊齊了（虎皮 {WeaponForge.PeltCost} 張、虎牙 {WeaponForge.FangCost} 顆）再來，我幫你把兵器重新鍛一遍。");
-        lines.Add("要換傢伙嗎？選了之後我會再跟你說說那把兵器怎麼用。");
+        lines.Add("要換傢伙嗎？");
         return lines.ToArray();
     }
 
@@ -83,6 +91,7 @@ public class BlacksmithShop : MonoBehaviour
             "大刀",
             refill ? $"弓與小刀（補滿 {PlayerLoadout.MaxArrows} 支箭）" : $"弓與小刀（箭 {PlayerLoadout.MaxArrows} 支）",
             "長槍",
+            "問問兵器的用法",
             "先不換",
         };
         if (canForge) options.Insert(3, $"升級兵器（虎皮 {WeaponForge.PeltCost}、虎牙 {WeaponForge.FangCost}）");
@@ -93,7 +102,9 @@ public class BlacksmithShop : MonoBehaviour
             onPick = i =>
             {
                 if (canForge && i == 3) return Forge();
-                if (i >= 3) return new[] { "好，需要的時候再來。" };
+                int k = canForge && i > 3 ? i - 1 : i;
+                if (k == 3) return Traits(PlayerLoadout.Current);   // 想再聽一次：講手上這把
+                if (k >= 4) return new[] { "好，需要的時候再來。" };
                 var w = i == 0 ? WeaponLoadout.Greatsword : i == 1 ? WeaponLoadout.BowKnife : WeaponLoadout.Spear;
                 bool same = w == PlayerLoadout.Current;
                 PlayerLoadout.Equip(w);
@@ -102,7 +113,12 @@ public class BlacksmithShop : MonoBehaviour
                 if (same && w == WeaponLoadout.BowKnife) reply.Add($"箭幫你補滿了，{PlayerLoadout.MaxArrows} 支。");
                 else if (same) reply.Add($"你手上本來就是{Name(w)}。我幫你重新磨了一下。");
                 else reply.Add($"拿去，{Name(w)}。換下來的我先擺回架上。");
-                reply.AddRange(Traits(w));
+                // 用法只講第一次（第一次見面已經全部講過；之後想聽再選「問問兵器的用法」）
+                if (!StoryProgress.Has(TraitsFlag(w)))
+                {
+                    StoryProgress.Set(TraitsFlag(w));
+                    reply.AddRange(Traits(w));
+                }
                 if (WeaponForge.Forged) reply.Add("鍛過的火氣還在刃上，這把一樣比一般的利。");
                 return reply.ToArray();
             },

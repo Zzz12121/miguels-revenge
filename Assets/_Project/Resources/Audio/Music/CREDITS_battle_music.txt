@@ -5,3 +5,7 @@ bgm_battle_sandworm.ogg
 bgm_battle_clock.wav
   "Determined Pursuit (epic orchestra loop)" by Emma_MA - CC0 1.0
   https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+
+wafu_battle_dojo.wav / wafu_battle_island.wav / wafu_battle_ink.wav / wafu_battle_dragon.wav
+  Synthesized for this game (no recordings): Art/Audio/make_wafu_battle_music.py
+  (Japanese miyako-bushi scale; shinobue / shakuhachi, koto, taiko), seamless loops

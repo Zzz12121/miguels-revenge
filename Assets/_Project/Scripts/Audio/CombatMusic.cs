@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// 一般戰鬥的音樂（不用在場景裡放東西，自動執行，每一關都有）：
-///   - 跟敵人打起來（CombatLog.InFight：打中敵人或被敵人打到）就換成緊湊的戰鬥曲（Music/bgm_battle_clock），
+///   - 跟敵人打起來（CombatLog.InFight：打中敵人或被敵人打到）就換成緊湊的戰鬥曲（Music/bgm_battle_clock；
+///     道場、霧海孤島、畫中河鎮換成那一關的日式戰鬥曲，WafuBattleMusic），
 ///     打完（對手都倒下，或 7 秒沒再交手）過 1.5 秒換回這一關的背景音樂
 ///   - 練習（木人、跟僧侶過招）不換；Boss 戰自己有音樂，已經在播別的戰鬥曲 / Boss 曲時不搶
 /// </summary>
@@ -50,14 +51,16 @@ public sealed class CombatMusic : MonoBehaviour
             return;
         }
 
-        if (!fighting || BattleMusic.Playing) return;
+        // 海邊最後一戰（開場、打完的對話也算）有自己的音樂（WafuBattleMusic）
+        if (!fighting || BattleMusic.Playing || FinalGathering.Running) return;
         // 已經在播戰鬥曲 / Boss 曲（名字有 battle、boss、fight）：不搶
         if (current != null)
         {
             string n = current.name.ToLowerInvariant();
             if (n.Contains("battle") || n.Contains("boss") || n.Contains("fight")) return;
         }
-        track ??= GameAudio.Clip(TrackPath);
+        // 每一場開打時重新決定（換了場景，曲子可能不一樣）
+        track = WafuBattleMusic.Resolve(GameAudio.Clip(TrackPath));
         if (track == null) return;
         BattleMusic.Begin(track, Volume, 1f, TrackPath);
         ours = true;

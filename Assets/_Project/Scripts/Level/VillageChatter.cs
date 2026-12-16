@@ -11,6 +11,9 @@ using UnityEngine;
 ///     跟村民說話時多一個選項「跟你說說道人的事」，米格爾講一句聽來的事，村民照自己的身分回應（每段每人一次，discuss.名字.第幾段）
 ///   - 有任務 / 商店台詞的人（linesProvider、商店）：原本的台詞照講，講完的選項裡多「閒聊」「跟你說說道人的事」；
 ///     商店的人選項最後一個是「看看貨」之類，照常打開商店
+///   - 原本就有選項的人（換兵器、跑腿、釣魚、過招、幫忙種田……）：玩家能做的事第一次對話就列出來，
+///     「閒聊」「跟你說說道人的事」插在最後一個選項（「先不用」之類）前面，兩邊都選得到
+///   - 每一套話題最後兩段是各自的本行（村長管帳、鐵匠淬火、藥師配藥……），田裡的農夫也有一套（VillageFarm）
 /// </summary>
 public static class VillageChatter
 {
@@ -37,10 +40,12 @@ public static class VillageChatter
     {
         switch (speaker)
         {
-            case "收網的漁夫": case "賣魚的阿伯": case "年輕漁夫": return "漁夫";
-            case "挑水的婦人": case "散步的老奶奶": case "賣花的姑娘": case "宅院的家僕": return "村婦";
-            case "村裡的小孩": case "跑腿的男孩": return "孩子";
+            case "收網的漁夫": case "賣魚的阿伯": case "年輕漁夫": case "休漁的漁夫": case "串門子的阿伯": return "漁夫";
+            case "挑水的婦人": case "散步的老奶奶": case "賣花的姑娘": case "宅院的家僕":
+            case "提菜籃的婦人": case "掃門口的大嬸": case "回娘家的姑娘": return "村婦";
+            case "村裡的小孩": case "跑腿的男孩": case "跑來跑去的孩子": return "孩子";
             case "巡邏的村丁": return "村丁";
+            case "老農夫": case "插秧的農婦": case "種菜的阿伯": case "拔草的農家少年": return "農夫";
             default: return Reactions.ContainsKey(speaker) ? speaker : null;
         }
     }
@@ -166,6 +171,15 @@ public static class VillageChatter
             new[] { "龍是衝著道人來的？那我得多派人守著海邊。" },
             new[] { "要打龍的話，算我一個——雖然我大概只能幫忙扛東西。" },
         },
+        ["農夫"] = new[]
+        {
+            new[] { "海上的雨？雨多的那幾年，田裡的秧全泡爛了，插一次爛一次。" },
+            new[] { "道人沒死？……那年送葬，我還把新收的米供在他墳前呢。" },
+            new[] { "整年下雨的那幾年，水田全變成了池塘，連田埂都看不見。原來是龍。" },
+            new[] { "地氣被吸乾……難怪那幾年，種下去的東西一夜就枯了，翻開土裡面都是白的。" },
+            new[] { "龍是衝著道人來的？……那這片田，是被連累的。唉，也怪不得誰。" },
+            new[] { "要打龍？那我把今年第一批新米留下來，等你們回來一起吃。" },
+        },
         ["砍竹人"] = new[]
         {
             new[] { "海上的雨？竹子倒是愛喝水，那幾年竹林長得特別好。" },
@@ -187,6 +201,8 @@ public static class VillageChatter
             new[] { "村長家後院那扇門，以前是給道場的人送米用的。", "後來道場沒人了，那扇門也就鎖了好多年。" },
             new[] { "@村長每天都在忙些什麼？", "看帳、調解吵架、聽大家抱怨……還有，替大家擔心。" },
             new[] { "每年秋天，村子會在海邊辦祭典，放燈籠到海上。", "說是給海裡的人引路。……今年，不知道還辦不辦得成。" },
+            new[] { "@當村長最難的是什麼？", "分東西。漁獲、田裡的收成、修船的木料……分得公平不難，難的是讓每個人都覺得公平。" },
+            new[] { "每個月初，我會把各家的帳攤在桌上，一筆一筆對。", "誰家欠了誰幾斗米、哪條船該輪到修——記不清楚，村子就會吵起來。" },
         },
         ["女鐵匠"] = new[]
         {
@@ -194,6 +210,8 @@ public static class VillageChatter
             new[] { "這間鋪子是我師父留下的。他是個怪人，打了一輩子鐵，卻從來不碰刀。", "他說刀是拿來殺人的。我倒覺得，刀是拿來守人的。" },
             new[] { "@你的手上好多傷疤。", "被火燙的、被鐵屑割的、被自己的錘子砸的……每一道我都記得。別盯著看，怪不好意思的。" },
             new[] { "你的兵器用得很兇啊。", "刃口的缺口告訴我，你是那種寧可自己受傷也要往前衝的人。……我欣賞。" },
+            new[] { "淬火的水要用井水，不能用海水。", "海水淬出來的刀脆，砍兩下就崩口。我師父為了這個跟我爭了一整個冬天——最後是他對。" },
+            new[] { "@鐵匠一天要打多少東西？", "多的時候從天亮敲到天黑：鋤頭、菜刀、船釘、門鉸鏈。村裡的鐵器壞了，全都往我這裡送。" },
         },
         ["藥師"] = new[]
         {
@@ -201,6 +219,8 @@ public static class VillageChatter
             new[] { "草藥有它們的脾氣。山上的長得硬，海邊的長得鹹。", "你帶回來的那些，我都會分開曬。" },
             new[] { "@你為什麼會當藥師？", "小時候妹妹發高燒，村裡沒人懂藥……後來她好了，我就決定了。" },
             new[] { "最近村裡的人常說睡不好、做惡夢。", "我配了安神的茶，可是……總覺得不是茶能解決的事。" },
+            new[] { "@配藥最難的是什麼？", "分量。同一味藥，多一錢是救命，少一錢是白喝，再多一錢就是毒。祖父說，藥師的手要比秤還準。" },
+            new[] { "每天天沒亮，我就得把藥材全翻一遍。", "受潮的要曬、曬過頭的要收、蟲蛀的整包丟掉。藥鋪裡的味道，就是這些草每天的脾氣。" },
         },
         ["僧侶"] = new[]
         {
@@ -208,6 +228,8 @@ public static class VillageChatter
             new[] { "施主可知道，棍為什麼是圓的？", "因為圓的東西傷人最輕。能不傷人，就不傷人。" },
             new[] { "@師父是怎麼來到這個村子的？", "貧僧本是行腳僧，走到這裡，雨停了，就留下來了。……那是很多年前的事了。" },
             new[] { "祠堂後面的習武場，以前熱鬧得很。", "現在只剩那些木頭人陪貧僧練棍。施主若有空，常來走走。" },
+            new[] { "貧僧每天早課誦經一個時辰，再打棍三百下。", "經是磨心的，棍是磨身的。少了哪一樣，人都會鈍。" },
+            new[] { "@出家人也要化緣嗎？", "要的。托著缽從村頭走到村尾，給什麼收什麼。漁夫給魚乾，貧僧謝過，轉送給茶屋換一碗熱粥。" },
         },
         ["女書生"] = new[]
         {
@@ -215,6 +237,8 @@ public static class VillageChatter
             new[] { "@你一直坐在這裡看書？", "這張長椅看得到石階、看得到海，也看得到每個經過的人。對寫書的人來說，這是最好的位置。" },
             new[] { "寫字跟練劍其實很像。", "一筆下去就收不回來了。所以下筆之前，要先想清楚。" },
             new[] { "我最喜歡的書，是一本講海外仙山的遊記。", "等這一切結束，我想出海去看看——就算只是想像中的仙山也好。" },
+            new[] { "抄書最怕的是錯一個字。", "錯一個字，後人讀到的就是另一件事了。所以我每抄完一頁，都要從頭再唸一遍。" },
+            new[] { "@寫村誌要去哪裡找資料？", "問人。井邊、茶屋、船上……老人家說的話最珍貴，他們一走，那些事就沒人記得了。" },
         },
         ["老漁夫"] = new[]
         {
@@ -222,6 +246,8 @@ public static class VillageChatter
             new[] { "@你都釣些什麼？", "什麼都釣，什麼都放。年紀大了，釣魚不是為了魚，是為了等。" },
             new[] { "這座棧橋，是我年輕時跟幾個兄弟一根一根釘起來的。", "那些兄弟……現在都在海裡了。" },
             new[] { "金目鯛啊，那可是海神的眼睛。", "釣到了別急著賣，先看看牠的眼睛——好看得很。" },
+            new[] { "@怎麼看今天能不能出海？", "清早先看山頭的雲，再看海鳥飛得高不高。雲壓著山、鳥貼著水，今天就乖乖在家補網。" },
+            new[] { "下餌要看潮。漲潮魚往岸邊來，退潮就得划出去追。", "年輕人總以為釣魚靠運氣——運氣是留給懂潮水的人的。" },
         },
         ["行商"] = new[]
         {
@@ -229,6 +255,8 @@ public static class VillageChatter
             new[] { "外地的城裡，大家穿的衣服可花俏了。", "帽子上插羽毛、腰上掛鈴鐺，走起路來叮叮噹噹的。" },
             new[] { "@行商都走哪些路？", "翻過北邊的山是驛道，沿著海往東是鹽場。最遠我去過京城——那裡的人說話都好快。" },
             new[] { "做生意最重要的不是貨，是信用。", "我說這頂帽子好，它就一定好。你可以相信我。" },
+            new[] { "跑商最怕的不是強盜，是下雨。", "貨一淋濕就不值錢了。所以我的箱子裡層都塗了桐油，一滴水也滲不進去。" },
+            new[] { "@你怎麼知道什麼貨好賣？", "看人。漁村缺鐵器、山村缺鹽、城裡什麼都不缺，就缺新鮮玩意兒。帶對了貨，一趟頂三趟。" },
         },
         ["茶屋老闆娘"] = new[]
         {
@@ -236,6 +264,8 @@ public static class VillageChatter
             new[] { "@糰子是怎麼做的？", "米磨成粉、揉成團、蒸熟、串起來、刷上醬汁。說起來簡單，揉的力道可是秘密喔。" },
             new[] { "來茶屋的客人，坐下來就會開始說心事。", "我聽過好多人的故事。……你的故事，什麼時候說給我聽？" },
             new[] { "下雨天的時候，茶屋最熱鬧。", "大家都來躲雨，一杯茶可以坐上一整個下午。" },
+            new[] { "每天開店前，我先燒一大鍋水，第一壺茶自己喝。", "那壺茶的味道就是今天的天氣：水甜就是好天，水澀就要下雨了。" },
+            new[] { "@茶屋的帳怎麼算？", "大多是賒的。漁夫打到魚才有錢，所以牆上掛了一排木牌，誰欠幾杯一看就知道。從來沒有人賴過帳。" },
         },
         ["守祠的師父"] = new[]
         {
@@ -243,6 +273,8 @@ public static class VillageChatter
             new[] { "@習武場的木頭人是誰做的？", "是我。……一刀一刀刻出來的。它們陪我練了大半輩子。" },
             new[] { "練武之人最忌心浮。", "心一浮，刀就重；刀一重，人就慢。你記住這句話。" },
             new[] { "鳥居之後就是神域。", "進祠堂之前，記得在手水舍洗手、漱口。" },
+            new[] { "祠堂的香爐每天要清一次灰。", "香灰不能亂倒，要埋在祠堂後面的老松樹下。那棵樹，是用一百年的香灰養大的。" },
+            new[] { "@木頭人的機關是怎麼做的？", "裡面是竹子做的彈簧，外面纏著麻繩。打中一下繩子一鬆，它就活過來。……打過的跟我說一聲，我幫你重新上好。" },
         },
         ["漁夫"] = new[]
         {
@@ -250,6 +282,8 @@ public static class VillageChatter
             new[] { "補網是最累的活。破一個洞，魚就全跑了。" },
             new[] { "@出海怕不怕？", "怕啊。可是不出海就沒飯吃。怕歸怕，船還是要開。" },
             new[] { "魚價天天在變。行商來的那幾天，價錢最好。" },
+            new[] { "@網要怎麼補？", "梭子穿過去、繞一圈、拉緊，一個結一個結打。網眼要一樣大——大了魚會跑，小了連小魚都撈上來，明年就沒魚了。" },
+            new[] { "天沒亮出海，最要緊的是看燈。", "岸上的燈籠就是回家的路。起霧的時候，大家都靠村長家門口那盞燈認方向。" },
         },
         ["村婦"] = new[]
         {
@@ -257,6 +291,8 @@ public static class VillageChatter
             new[] { "最近花開得好，賣花的姑娘說，今年的山茶特別紅。" },
             new[] { "@村裡最近有什麼事嗎？", "還不是那些……大家都說海那邊不太平。你出門要多小心。" },
             new[] { "宅院那邊的人家講究得很，連掃地都要掃成同一個方向。" },
+            new[] { "@每天都在忙些什麼？", "挑水、洗衣、曬魚乾、煮三頓飯，晚上還要補孩子的衣服。手停下來的時候，大概就是睡著的時候。" },
+            new[] { "曬魚乾要挑大太陽的日子，先抹鹽、再翻面。", "翻得勤，魚乾才不會發臭。這手藝是我婆婆一條魚一條魚教我的。" },
         },
         ["孩子"] = new[]
         {
@@ -264,6 +300,8 @@ public static class VillageChatter
             new[] { "我長大要當劍客！像你一樣！" },
             new[] { "@你在跑什麼？", "幫村長送信！跑最快的人可以拿到一顆糖喔！" },
             new[] { "竹林裡有老虎！大人說不可以去。……可是我好想看看。" },
+            new[] { "@你們每天都在做什麼？", "撿貝殼、幫娘挑小桶的水、跑去碼頭看船回來！……還有被叫去背書，那個最討厭。" },
+            new[] { "我會幫賣魚的阿伯剝蝦殼！剝十隻可以吃一隻！", "我現在剝得好快，阿伯說我長大可以去賣魚。" },
         },
         ["村丁"] = new[]
         {
@@ -271,6 +309,17 @@ public static class VillageChatter
             new[] { "這頂竹笠是我娘編的，下雨天也不怕。" },
             new[] { "@巡邏都在看什麼？", "看陌生人、看火燭、看有沒有人偷魚乾……最近，看海。" },
             new[] { "晚上的海邊很安靜，安靜得讓人不舒服。" },
+            new[] { "@村丁晚上也要巡嗎？", "要。兩個人一班，半夜換班。敲梆子報時，順便看哪家的燈籠忘了熄——失火可比強盜可怕。" },
+            new[] { "我們每個月要練一次槍，對著稻草紮的靶子戳一百下。", "說實話，我戳稻草比戳人在行多了。" },
+        },
+        ["農夫"] = new[]
+        {
+            new[] { "@田裡都種些什麼？", "南邊是水田種稻，北邊是旱地，種蘿蔔、白菜、南瓜、玉米。輪著種，地才不會累。" },
+            new[] { "插秧要彎著腰、倒退著走，一排一排插。", "插太深秧苗會悶死，太淺一陣風就倒——這腰啊，每年春天都要痛上一個月。" },
+            new[] { "那幾年田裡什麼都長不出來，大家都以為這塊地死了。", "今年總算冒出新芽了。看著它們一天比一天高，比什麼都高興。" },
+            new[] { "田邊那桶水是從山上的溪挑下來的。", "海邊的井水鹹，澆下去菜會黃，只能一桶一桶從溪邊挑。" },
+            new[] { "@種田最怕什麼？", "怕旱、怕澇、怕蟲、怕野豬……最怕的是一年忙到頭，收成還不夠吃。" },
+            new[] { "收割的時候，全村都會來幫忙。", "割下來的稻子掛在架子上曬，曬乾了打穀、去殼，才是一碗白飯。你吃的每一粒米，都是這樣來的。" },
         },
         ["砍竹人"] = new[]
         {
@@ -278,6 +327,8 @@ public static class VillageChatter
             new[] { "竹林裡的老虎？……我遠遠看過一次，兩條尾巴，眼睛像燈籠。我就再也不往裡面走了。" },
             new[] { "@竹子都拿來做什麼？", "蓋房子、編籃子、做水管、紮竹筏。竹子什麼都能做，就是不能吃——竹筍除外。" },
             new[] { "風吹過竹林的聲音，跟海浪一模一樣。" },
+            new[] { "@砍竹子有什麼訣竅？", "斧頭斜著下，一刀見底。砍完要把竹頭削平，雨水才不會積在裡面，讓整叢竹子爛根。" },
+            new[] { "竹子要選冬天砍。", "冬天的竹子水分少、不生蟲，做成竹竿、竹筏能用好多年。春天砍的，一個夏天就蛀空了。" },
         },
     };
 
@@ -287,12 +338,27 @@ public static class VillageChatter
     static string TopicFlag(string speaker, int i) => "talk." + speaker + "." + i;
     static string DiscussFlag(string speaker, int beat) => "discuss." + speaker + "." + beat;
 
+    /// <summary>
+    /// 共用一套話題的人從不同的地方開始講（不然田裡四個人第一個話題都一樣），挑跟自己的活最有關的那一段先講，之後照順序輪一圈
+    /// </summary>
+    static readonly Dictionary<string, int> TopicStartAt = new Dictionary<string, int>
+    {
+        { "插秧的農婦", 1 }, { "種菜的阿伯", 4 }, { "拔草的農家少年", 5 },
+        // 空屋前面走動的村民（VillageHouseWalkers）：跟同一套的人錯開
+        { "提菜籃的婦人", 2 }, { "掃門口的大嬸", 3 }, { "回娘家的姑娘", 5 }, { "休漁的漁夫", 4 }, { "串門子的阿伯", 2 }, { "跑來跑去的孩子", 3 },
+    };
+
     /// <summary>下一個還沒講過的話題（-1 = 都講完了）</summary>
     static int NextTopic(string speaker)
     {
         string key = Key(speaker);
-        if (key == null || !Topics.TryGetValue(key, out var list)) return -1;
-        for (int i = 0; i < list.Length; i++) if (!StoryProgress.Has(TopicFlag(speaker, i))) return i;
+        if (key == null || !Topics.TryGetValue(key, out var list) || list.Length == 0) return -1;
+        int start = TopicStartAt.TryGetValue(speaker, out int s0) ? s0 % list.Length : 0;
+        for (int k = 0; k < list.Length; k++)
+        {
+            int i = (start + k) % list.Length;
+            if (!StoryProgress.Has(TopicFlag(speaker, i))) return i;
+        }
         return -1;
     }
 
@@ -331,7 +397,7 @@ public static class VillageChatter
         ["女鐵匠"] = new[] { "那一箭射進龍鱗的時候，我手都在抖——不是怕，是痛快。", "現在爐子裡打的都是鋤頭、魚叉。好久沒打過這麼安心的東西了。" },
         ["藥師"] = new[] { "那天我的藥箱都快見底了，你們一個個帶著傷還往前衝……", "現在來找我的，都是著涼、扭到腳的小毛病。這樣的日子，真好。" },
         ["僧侶"] = new[] { "阿彌陀佛。那一天，施主從半空落下的那一刀，貧僧到現在還記得。", "習武場又熱鬧起來了，村裡的孩子吵著要學棍。施主有空也來指點指點。" },
-        ["女書生"] = new[] { "最後那一刻，大家的臉我都記下來了——一個也沒漏。", "《漁村誌》的最後一頁寫好了：「這一天，村子重見天日。」……接下來，我想寫寫這之後的日子。" },
+        ["女書生"] = new[] { "最後那一刻，大家的臉我都記下來了——一個也沒漏。", "《漁村誌》的最後一頁寫好了：「這一天，村子重見天日。」……接下來，我想寫寫這之後的日子。", "對了，這整個故事我請人畫成了畫。哪天有空再來找我，我從頭說給你聽。" },
         ["老漁夫"] = new[] { "五十年……我終於看著那條龍倒下了。海裡的兄弟們，也該安心了。", "這陣子海很平，魚也回來了。明天一早出海，要不要一起？" },
         ["行商"] = new[] { "聽說了嗎？你們在海邊斬了一條龍！這消息我從東邊一路聽到西邊。", "海路通了，貨也好運了。下回的貨，算你便宜點。" },
         ["茶屋老闆娘"] = new[] { "那天大家躲在村長家，我泡了一壺又一壺的茶，手都停不下來。", "現在啊，茶總算泡得出甜味了。來，坐下喝一杯。" },
@@ -341,6 +407,7 @@ public static class VillageChatter
         ["孩子"] = new[] { "我從村長家的窗戶看到了！你跳得好高，然後一刀——唰！", "現在大人都讓我們去海邊玩了！我長大也要學刀！" },
         ["村丁"] = new[] { "那天我守在村長家門口，聽著海邊的吼聲，腿一直在抖。", "現在巡邏只要趕趕野狗，晚上也睡得著了。" },
         ["砍竹人"] = new[] { "那天山上的竹子被龍吼震得沙沙響，我抱著斧頭躲在林子裡。", "現在雨不下了，竹子長得又直又硬，正好拿去修船。" },
+        ["農夫"] = new[] { "那天大家躲在村長家，龍吼得田裡的水都起了波紋。", "現在稻子抽穗了，菜也長得肥。今年的收成，會是這十年來最好的一次。" },
     };
 
     /// <summary>打倒黑龍之後見面的第一句：說那一戰、說戰後的日子（沒有 = null）</summary>
@@ -368,6 +435,7 @@ public static class VillageChatter
         ["孩子"] = new[] { new[] { "天怎麼黑黑的？娘說不可以去海邊玩。" }, new[] { "大人們都在說……那條龍是不是又要來了？" } },
         ["村丁"] = new[] { new[] { "這幾天巡邏，天黑得特別早。" }, new[] { "天氣這麼糟……村長交代過，真有什麼事，先把大家帶到他家去。" } },
         ["砍竹人"] = new[] { new[] { "山上的霧散不掉，竹子濕得砍不動。" }, new[] { "天氣這麼糟，是不是又要來了？我爹說龍來那年，整片竹林都爛了。" } },
+        ["農夫"] = new[] { new[] { "天這麼暗，秧苗都長不高……" }, new[] { "天氣這麼糟，是不是又要來了？那幾年田裡什麼都長不出來，我可不想再過一次。" } },
     };
 
     /// <summary>天色變暗的擔心（cycles = 打倒道士幾輪；沒有 = null）</summary>
@@ -382,19 +450,65 @@ public static class VillageChatter
     public static void Install()
     {
         foreach (var npc in Object.FindObjectsByType<MerchantNPC>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            InstallOne(npc);
+    }
+
+    /// <summary>裝到一個村民身上（之後才生出來的村民，例如田裡的農夫，自己呼叫；裝過的不會重裝）</summary>
+    public static void InstallOne(MerchantNPC npc)
+    {
+        if (npc == null || npc.chatterInstalled || Key(npc.speakerName) == null) return;
+        npc.chatterInstalled = true;
+        var n = npc;
+        bool scripted = n.linesProvider != null;
+        if (!scripted)
         {
-            if (npc == null || Key(npc.speakerName) == null) continue;
-            var n = npc;
-            bool scripted = n.linesProvider != null;
-            if (!scripted)
-            {
-                // 沒有任務台詞的人：自我介紹只講一次 → 一個一個話題 → 都講完了才回到原本的招呼
-                var intro = n.guideLines;
-                var hello = n.repeatLines;
-                n.linesProvider = () => PlainLines(n.speakerName, intro, hello);
-            }
-            var original = n.choiceProvider;
-            n.choiceProvider = () => original?.Invoke() ?? Choice(n, scripted);
+            // 沒有任務台詞的人：自我介紹只講一次 → 一個一個話題 → 都講完了才回到原本的招呼
+            var intro = n.guideLines;
+            var hello = n.repeatLines;
+            n.linesProvider = () => PlainLines(n.speakerName, intro, hello);
+        }
+        var original = n.choiceProvider;
+        n.choiceProvider = () => Merge(original?.Invoke(), n, scripted);
+    }
+
+    /// <summary>
+    /// 原本就有選項（換兵器、跑腿、釣魚、過招……）：照原本的問題和選項，「跟你說說道人的事」「閒聊」插在最後一個（「先不用」之類）前面。
+    /// 只有一個選項的（收下禮物）照原本的，不插
+    /// </summary>
+    static DialogueChoice Merge(DialogueChoice orig, MerchantNPC npc, bool scripted)
+    {
+        if (orig == null) return Choice(npc, scripted);
+        if (orig.options == null || orig.options.Length < 2) return orig;
+        Extras(npc.speakerName, scripted, out var labels, out var actions);
+        if (labels.Count == 0) return orig;
+        int last = orig.options.Length - 1, extra = labels.Count;
+        var options = new List<string>(orig.options);
+        options.InsertRange(last, labels);
+        return new DialogueChoice
+        {
+            question = orig.question,
+            options = options.ToArray(),
+            onPick = i => i < last ? orig.onPick?.Invoke(i)
+                        : i < last + extra ? actions[i - last]()
+                        : orig.onPick?.Invoke(i - extra),
+        };
+    }
+
+    /// <summary>還能聊的：跟你說說道人的事（有新聽到的）、閒聊（有任務台詞的人，還有話題沒講）</summary>
+    static void Extras(string speaker, bool scripted, out List<string> labels, out List<System.Func<string[]>> actions)
+    {
+        labels = new List<string>();
+        actions = new List<System.Func<string[]>>();
+        int beat = NextBeat(speaker);
+        if (beat >= 0)
+        {
+            labels.Add("跟你說說道人的事");
+            actions.Add(() => Discuss(speaker, beat));
+        }
+        if (scripted && NextTopic(speaker) >= 0)
+        {
+            labels.Add("閒聊");
+            actions.Add(() => TakeTopic(speaker));
         }
     }
 
@@ -412,20 +526,7 @@ public static class VillageChatter
     /// <summary>講完台詞後的選項：跟你說說道人的事 / 閒聊（有任務台詞的人）/ 離開（商店的人：打開商店）</summary>
     static DialogueChoice Choice(MerchantNPC npc, bool scripted)
     {
-        string speaker = npc.speakerName;
-        var options = new List<string>();
-        var actions = new List<System.Func<string[]>>();
-        int beat = NextBeat(speaker);
-        if (beat >= 0)
-        {
-            options.Add("跟你說說道人的事");
-            actions.Add(() => Discuss(speaker, beat));
-        }
-        if (scripted && NextTopic(speaker) >= 0)
-        {
-            options.Add("閒聊");
-            actions.Add(() => TakeTopic(speaker));
-        }
+        Extras(npc.speakerName, scripted, out var options, out var actions);
         if (options.Count == 0) return null;
         bool shop = npc.customShop != null || npc.sellsGoods;
         options.Add(shop ? npc.customShop != null ? npc.customShop.HintLabel : "看看商品" : "沒事了");

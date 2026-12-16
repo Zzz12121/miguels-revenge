@@ -14,7 +14,7 @@ using UnityEngine.UI;
 ///     潑墨和法相一直慢慢呼吸、主角輕輕起伏
 ///   - 選到的選項後面刷上一筆朱紅（從左往右刷開），滑鼠移上去、方向鍵 / W S、手把十字鍵或左搖桿選，Enter / 空白鍵 / 手把 A 確定
 ///   - 開始遊戲：主畫面上跳出「選擇存檔」的面板（皮紙上三塊破布 = 三個存檔欄，SaveSystem），每一欄寫著存在哪裡、玩了多久、
-///     總共倒下幾次、上次存檔是因為什麼（「和村長說完話」「打倒了雙尾虎」）、什麼時候存的；空的寫「空白／開始新的旅程」。
+///     上次存檔是因為什麼（「和村長說完話」「打倒了雙尾虎」）、什麼時候存的（不寫倒下、打了幾次）；空的寫「空白／開始新的旅程」。
 ///     選一欄（滑鼠點、左右鍵 / 十字鍵 + Enter / A）→ 墨潑滿整個畫面，接著進入遊戲（GameManager.StartSlot：空的 = 開新遊戲，有存檔 = 接著玩）。
 ///     選到 / 移上去的那塊染成朱紅、被風吹，右上角有「清除」（按兩次才刪；鍵盤 Delete / 手把 Y）；Esc / 手把 B / 「返回」關掉面板
 ///   - 選項：和遊戲中暫停選單的「設定」同一個畫面（ControlsSettingsMenu）
@@ -392,7 +392,7 @@ public class MainMenu : MonoBehaviour
         public RectTransform rect;
         public Image cloth;
         public ClothFlutter flutter;
-        public Text name, place, time, defeats, lastEvent, savedAt, erase;
+        public Text name, place, time, lastEvent, savedAt, erase;
         public Vector2 home;
         public SaveData data;
     }
@@ -464,9 +464,8 @@ public class MainMenu : MonoBehaviour
                 erase = SlotText("Erase", rt, "清除", 20, new Vector2(CardW * 0.5f - 80f, 176f), new Vector2(130f, 28f), TextAnchor.MiddleRight),
                 place = SlotText("Place", rt, "", 34, new Vector2(0f, 88f), new Vector2(CardW - 40f, 46f), TextAnchor.MiddleCenter, FontStyle.Bold),
                 time = SlotText("Time", rt, "", 24, new Vector2(0f, 38f), new Vector2(CardW - 40f, 34f), TextAnchor.MiddleCenter),
-                defeats = SlotText("Defeats", rt, "", 24, new Vector2(0f, 2f), new Vector2(CardW - 40f, 34f), TextAnchor.MiddleCenter),
-                lastEvent = SlotText("LastEvent", rt, "", 22, new Vector2(0f, -72f), new Vector2(CardW - 56f, 70f), TextAnchor.MiddleCenter),
-                savedAt = SlotText("SavedAt", rt, "", 20, new Vector2(0f, -148f), new Vector2(CardW - 40f, 30f), TextAnchor.MiddleCenter),
+                lastEvent = SlotText("LastEvent", rt, "", 22, new Vector2(0f, -34f), new Vector2(CardW - 56f, 70f), TextAnchor.MiddleCenter),
+                savedAt = SlotText("SavedAt", rt, "", 20, new Vector2(0f, -116f), new Vector2(CardW - 40f, 30f), TextAnchor.MiddleCenter),
             };
             s.lastEvent.horizontalOverflow = HorizontalWrapMode.Wrap;   // 原因長的話折成兩行（字不跟著布飄）
             slots[i] = s;
@@ -492,7 +491,6 @@ public class MainMenu : MonoBehaviour
             {
                 s.place.text = "空　白";
                 s.time.text = "開始新的旅程";
-                s.defeats.text = "";
                 s.lastEvent.text = "";
                 s.savedAt.text = "";
                 continue;
@@ -503,9 +501,9 @@ public class MainMenu : MonoBehaviour
             if (cut >= 0 && cut < place.Length - 1) place = place.Substring(cut + 1);
             s.place.text = place;
             s.time.text = $"遊玩 {FormatTime(s.data.playTime)}";
-            int defeats = s.data.story != null ? s.data.story.defeats : 0;
-            s.defeats.text = defeats > 0 ? $"總共倒下 {defeats} 次" : "還沒倒下過";
-            s.lastEvent.text = $"上次存檔：{(string.IsNullOrEmpty(s.data.lastEvent) ? "—" : s.data.lastEvent)}";
+            // 舊存檔的原因可能寫著打了幾個（「和道場老師父 ×3的戰鬥結束」）：顯示時拿掉
+            string lastEvent = string.IsNullOrEmpty(s.data.lastEvent) ? "—" : System.Text.RegularExpressions.Regex.Replace(s.data.lastEvent, @"\s*×\s*\d+", "");
+            s.lastEvent.text = $"上次存檔：{lastEvent}";
             s.savedAt.text = s.data.savedAt;
         }
     }
@@ -603,7 +601,6 @@ public class MainMenu : MonoBehaviour
             s.name.color = Ink(1f);
             s.place.color = Ink(s.data != null ? 1f : 0.75f);
             s.time.color = Ink(0.85f);
-            s.defeats.color = s.data != null && s.data.story != null && s.data.story.defeats > 0 ? new Color(SlotCinnabar.r, SlotCinnabar.g, SlotCinnabar.b, 0.9f) : Ink(0.7f);
             s.lastEvent.color = Ink(0.85f);
             s.savedAt.color = Ink(0.6f);
             bool armed = armedSlot == i;

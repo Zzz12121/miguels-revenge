@@ -455,6 +455,7 @@ public sealed class BossRematchScene : MonoBehaviour
 
         // 村民的閒聊 / 分享道人往事（接在修行的選項後面）、最後一戰前的海邊集合
         VillageChatter.Install();
+        ScholarTale.Install();
         FinalGathering.Install();
     }
 

@@ -339,7 +339,7 @@ public static class GameUI
         GUI.color = new Color(Accent.r, Accent.g, Accent.b, alpha);
         GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = new Color(1f, 1f, 1f, alpha);
-        GUI.Label(r, key, KeyCap);
+        HudLabel(r, key, KeyCap);
         GUI.color = prev;
     }
 
@@ -350,11 +350,77 @@ public static class GameUI
         if (!paperActive)   // 破紙上不畫黑影
         {
             GUI.color = new Color(0f, 0f, 0f, 0.8f * color.a);
-            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, style);
+            HudLabel(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, style);
         }
         GUI.color = color;
-        GUI.Label(r, text, style);
+        HudLabel(r, text, style);
         GUI.color = prev;
+    }
+
+    // ---------------------------------------------------------------- 四個角落的 HUD：跟著螢幕大小放大
+
+    /// <summary>角落的 HUD 在 900p 的畫面上整體放大多少</summary>
+    public const float HudSize = 1.2f;
+
+    /// <summary>
+    /// 角落 HUD（左上：血條、精力條、技能條、招式冷卻、任務框；左下：F1 操作說明、地圖；右上：小地圖、能力；右下：道具格、弓箭、自動存檔）的縮放：
+    /// 跟著畫面高度（900p = 1）再乘上 HudSize。小視窗最小 0.8 倍，字才不會小到看不清楚
+    /// </summary>
+    public static float HudScale => Mathf.Clamp(Screen.height / 900f, 0.8f, 4f) * HudSize;
+    /// <summary>HUD 座標裡的畫面寬、高：在 Hud() 範圍裡用這個代替 Screen.width / Screen.height（靠右、靠下的東西才會貼著邊）</summary>
+    public static float HudW => Screen.width / HudScale;
+    public static float HudH => Screen.height / HudScale;
+
+    /// <summary>
+    /// using (GameUI.Hud()) { … }：範圍裡的 GUI 座標放大 HudScale 倍（以畫面左上角為原點），原本的像素數字照用。
+    /// 位置照 HudW / HudH 算；字用 HudLabel 畫（換成放大後的字型大小，不會糊）；在 OnGUI 裡用 GL 畫的東西用 HudPixelMatrix()
+    /// </summary>
+    public static HudScope Hud() => new HudScope(HudScale);
+
+    public readonly struct HudScope : System.IDisposable
+    {
+        readonly Matrix4x4 prev;
+
+        public HudScope(float scale)
+        {
+            prev = GUI.matrix;
+            GUI.matrix = prev * Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+        }
+
+        public void Dispose() => GUI.matrix = prev;
+    }
+
+    /// <summary>GL 的像素座標，跟 Hud() 一樣：左上角原點、y 往下、放大 HudScale 倍（在 GL.PushMatrix 之後呼叫）</summary>
+    public static void HudPixelMatrix() => GL.LoadPixelMatrix(0f, HudW, HudH, 0f);
+
+    /// <summary>
+    /// 放大的範圍裡畫字：GUI.matrix 直接放大的字是把小字的點陣拉大（會糊），
+    /// 這裡把矩形換回螢幕座標、字型大小和內距一起放大，用原本的矩陣畫。沒有放大（或有旋轉）時就是 GUI.Label。
+    /// BeginGroup / BeginClip 裡面不要用（座標是相對的）
+    /// </summary>
+    public static void HudLabel(Rect r, string text, GUIStyle style)
+    {
+        var m = GUI.matrix;
+        float s = m.m00;
+        if (Mathf.Abs(s - 1f) < 0.001f || Mathf.Abs(m.m01) > 1e-4f || Mathf.Abs(m.m10) > 1e-4f || Mathf.Abs(m.m11 - s) > 1e-4f)
+        {
+            GUI.Label(r, text, style);
+            return;
+        }
+        Vector3 p = m.MultiplyPoint3x4(new Vector3(r.x, r.y, 0f));
+        int size = style.fontSize;
+        var font = style.font != null ? style.font : GUI.skin.font;
+        int baseSize = size > 0 ? size : font != null && font.fontSize > 0 ? font.fontSize : 13;
+        var pad = style.padding;
+        int pl = pad.left, pr = pad.right, pt = pad.top, pb = pad.bottom;
+        style.fontSize = Mathf.Max(1, Mathf.RoundToInt(baseSize * s));
+        pad.left = Mathf.RoundToInt(pl * s); pad.right = Mathf.RoundToInt(pr * s);
+        pad.top = Mathf.RoundToInt(pt * s); pad.bottom = Mathf.RoundToInt(pb * s);
+        GUI.matrix = Matrix4x4.identity;
+        GUI.Label(new Rect(p.x, p.y, r.width * s, r.height * s), text, style);
+        GUI.matrix = m;
+        style.fontSize = size;
+        pad.left = pl; pad.right = pr; pad.top = pt; pad.bottom = pb;
     }
 
     /// <summary>進度條（喝藥水等）</summary>
@@ -370,6 +436,15 @@ public static class GameUI
 
     /// <summary>畫面中間偏上的大訊息（檢查點、能力提升…）</summary>
     public static void Banner(string text, Color color, float alpha = 1f)
+    {
+        // 畫面中間的橫幅：不跟著角落 HUD 放大（在 Hud() 範圍裡被呼叫也一樣）
+        var matrix = GUI.matrix;
+        GUI.matrix = Matrix4x4.identity;
+        try { DrawBanner(text, color, alpha); }
+        finally { GUI.matrix = matrix; }
+    }
+
+    static void DrawBanner(string text, Color color, float alpha)
     {
         var style = new GUIStyle(Title) { fontSize = 28 };
         if (MenuSkin.Cloth != null)

@@ -100,10 +100,14 @@ public sealed class BenchSeat : MonoBehaviour
         float top = SeatTop;
         seatPoint = transform.TransformPoint(new Vector3(x, 0f, 0f));
         seatPoint.y = top;
-        // 人站到椅子前面（腳要踩的地方），轉身背對椅子
+        // 人站到椅子前面（腳要踩的地方），轉身背對椅子。
+        // 玩家的 transform 是膠囊的中心、腳在下面（FeetY）：要把「腳」放到地上，不是把中心放到地上
+        // （以前把中心放到地面，整個人沉進地裡 1 m，坐下時小腿跟著插進地面）
         Vector3 stand = seatPoint + facing * (box != null ? box.size.z * 0.5f + 0.32f : 0.55f);
-        stand.y = health.transform.position.y;
-        if (Physics.Raycast(stand + Vector3.up * 1.5f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) stand.y = hit.point.y + 0.02f;
+        float feetBelow = health.transform.position.y - health.FeetY;
+        float ground = GroundAt(stand, top);
+        if (float.IsNegativeInfinity(ground)) ground = health.FeetY;
+        stand.y = ground + feetBelow + 0.02f;
         var cc = health.GetComponent<CharacterController>();
         bool was = cc != null && cc.enabled;
         if (cc != null) cc.enabled = false;
@@ -123,6 +127,23 @@ public sealed class BenchSeat : MonoBehaviour
         sitting = true;
         leaving = false;
         GameAudio.Play("SFX/RPG/cloth2", seatPoint, 0.6f, 0.9f, 0.05f, 0.3f);
+    }
+
+    static readonly RaycastHit[] groundHits = new RaycastHit[16];
+
+    /// <summary>椅子前面的地面高度：從比椅面高一點往下找，跳過玩家自己的碰撞體（膠囊）和這張椅子；找不到 = 負無限大</summary>
+    float GroundAt(Vector3 p, float seatTop)
+    {
+        float best = float.NegativeInfinity;
+        Vector3 from = new Vector3(p.x, seatTop + 0.4f, p.z);
+        int n = Physics.RaycastNonAlloc(from, Vector3.down, groundHits, 3f, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = groundHits[i].collider;
+            if (c == null || c.transform.IsChildOf(health.transform) || c.transform.IsChildOf(transform)) continue;
+            best = Mathf.Max(best, groundHits[i].point.y);
+        }
+        return best;
     }
 
     void StandUp(bool unlock)
@@ -219,6 +240,9 @@ public sealed class BenchSeat : MonoBehaviour
         if (thigh == null || knee == null || foot == null) return;
         float hipWidth = Mathf.Abs(Vector3.Dot(thigh.position - hips.position, right));
         Vector3 target = footBase + facing * 0.12f + right * side * (hipWidth + 0.04f) + Vector3.up * ankleHeight;
+        // 地面不平（椅子前面有點斜）：每隻腳踩它自己正下方的地面，不會一隻腳插進地裡
+        float g = GroundAt(target, SeatTop);
+        if (!float.IsNegativeInfinity(g) && Mathf.Abs(g - footBase.y) < 0.3f) target.y = g + ankleHeight;
         Quaternion flat = foot.rotation; // 站著的腳掌是平的：IK 之後轉回來，腳掌才會平踩在地上
         TwoBone(thigh, knee, foot, target, knee.position + facing * 0.5f + Vector3.up * 0.3f, w);
         foot.rotation = Quaternion.Slerp(foot.rotation, flat, w);
