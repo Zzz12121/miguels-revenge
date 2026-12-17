@@ -18,7 +18,7 @@ public sealed class DojoMasterBoss : MonoBehaviour
 {
     [Header("Boss")]
     public string bossName = "道場老師父";
-    public float maxHealth = 15000f;  // 與河鎮共用總血量；50% 逃跑後延續 7500 / 15000
+    public float maxHealth = 22500f;  // 首輪在道場與故城共用，半血 11250 轉場，剩 5% 喚醒卷軸。
     [Tooltip("Boss 音樂（不填 = Resources/Audio/Music/boss_fight_music，跟森林島一樣）")]
     public AudioClip bossMusic;
     public float musicVolume = 0.5f;

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>Articulated serpentine dragon. Every ring follows an earlier point on the head's path.</summary>
-public sealed class CalligraphyInkDragon : MonoBehaviour
+public sealed partial class CalligraphyInkDragon : MonoBehaviour
 {
     public bool Impacted {get;private set;}
     public float speed=22,bodyWave=.65f,bodyDelay=.028f;
@@ -32,20 +32,19 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
     float damage;
     Vector3 pursuitPosition,pursuitDirection;
     float nextContact,passUntil;
-    // 畫中世界的墨龍：不再一直追著玩家咬，而是「繞圈 → 鎖定（前搖）→ 直線衝刺」輪流來。
-    // 同一時間只有一隻在衝；鎖定那一刻記下玩家的位置，衝的方向就不再改，往側邊閃就躲得掉
+    // 每條龍依自己的衝刺方向拉升折返，再依序進場。
     /// <summary>每隻龍兩次衝刺之間隔多久（畫中世界設：龍的數量 × 每隻錯開的秒數，讓全部的龍一隻接一隻輪流）</summary>
     [System.NonSerialized] public float chargeInterval=12.5f;
     // 蓄力（鎖定後頭往後縮一下）+ 衝過去至少要花的時間：鎖定那一刻起到打中至少 0.75 秒，看到龍縮頭再往旁邊跑來得及
-    const float AimSeconds=1.1f,CoilSeconds=.3f,MinLungeSeconds=.45f,ChargeSpeedScale=1.6f,OrbitRadius=15f,PassBeyond=12f;
-    int chargeState;          // 0 繞圈、1 鎖定前搖、3 蓄力、2 衝刺
+    const float AimSeconds=1.1f,CoilSeconds=.3f,MinLungeSeconds=.45f,ChargeSpeedScale=1.6f,PassBeyond=12f;
+    int chargeState;          // 0 回掠、1 鎖定前搖、3 蓄力、2 衝刺
     float chargeT,nextChargeAt,chargeSpeed;
     Vector3 chargeTarget,chargeDir;
     bool ChargeMode=>paintingWorld && !giant;
     /// <summary>同一個畫中世界：下一隻龍最早什麼時候可以開始鎖定（兩次衝刺至少隔 MinChargeGap 秒，不會兩隻一起衝）</summary>
     static readonly System.Collections.Generic.Dictionary<CalligraphyPaintingWorld,float> chargeSlot=new();
     const float MinChargeGap=2.4f;
-    /// <summary>同一個畫中世界現在正在蓄力 / 衝刺的那一隻：牠回去繞圈之前，下一隻鎖定完也要先等著（不會兩隻一起衝）</summary>
+    /// <summary>同一個畫中世界現在正在蓄力 / 衝刺的那一隻：牠掠過目標之前，下一隻鎖定完也要先等著（不會兩隻一起衝）</summary>
     static readonly System.Collections.Generic.Dictionary<CalligraphyPaintingWorld,CalligraphyInkDragon> lunging=new();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetChargeSlots(){chargeSlot.Clear();lunging.Clear();}
@@ -76,6 +75,11 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
         flightDuration=Vector3.Distance(start,target)/speed;previous=from;
         pursuitPosition=from;pursuitDirection=axis;
         for(int i=0;i<Rings;i++)centers[i]=Path(-i*.045f);
+        if(ChargeMode)
+        {
+            SetFlight();
+            if(MakeRiverSpirit(from))return;
+        }
         mesh=CalligraphyGeometry.Loft(new Vector3[Rings],MakeRadii(),Sides);mesh.MarkDynamic();
         body=CalligraphyGeometry.MeshObject("Continuous ink spine",transform,mesh,ink.sculptureMaterial);
         var h=new GameObject("Horned dragon head");h.transform.SetParent(transform,false);head=h.transform;
@@ -140,15 +144,109 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
             if(warning)for(int i=0;i<warning.positionCount;i++)warning.SetPosition(i,warning.GetPosition(i)+shift);
         }
         diving=true;travel=0;
-        // 第一次衝：也要排隊（排不到就先繞圈）
+        // 第一次衝：也要排隊（排不到就先滑翔）
         if(ChargeMode){if(TakeChargeSlot()){chargeState=1;chargeT=0;}else{chargeState=0;chargeT=0;nextChargeAt=age;}}
     }
-    /// <summary>
-    /// 畫中世界的墨龍一幀：
-    ///   繞圈：在玩家四周 15 m 外繞（碰到不會痛），等輪到自己
-    ///   鎖定：放慢、頭轉向玩家（1.1 秒的前搖），最後一刻記下玩家的位置
-    ///   衝刺：沿著鎖定的方向直線衝過去、衝過頭 12 m 才回去繞圈（中途不轉彎）
-    /// </summary>
+    // Keep the committed sweep straight through the victim. Beyond the body the
+    // snout levels out so the full run-out remains visible above the paper.
+    Vector3 coast,departureAxis,bankAxis;
+    float homeAt,flightSeed,roll;
+    int sorties;
+    internal float RunOut {get;private set;}
+    internal float LateralReach {get;private set;}
+    internal float Climb {get;private set;}
+    internal int Flybacks=>sorties;
+    float PassDistance=>PassBeyond+flightSeed*3.6f;
+    void SetFlight()
+    {
+        flightSeed=Mathf.Repeat(.179f+transform.GetSiblingIndex()*.618034f,.999f);
+    }
+    void Bank(Vector3 tangent,float dt)
+    {
+        float turn=Vector3.Dot(Vector3.Cross(pursuitDirection,tangent),Vector3.up);
+        float bank=Mathf.Clamp(-turn/Mathf.Max(.001f,dt)*22,-37,37);
+        roll=Mathf.Lerp(roll,bank,1-Mathf.Exp(-dt*4.3f));
+        pursuitDirection=tangent;
+    }
+    void BeginFlyback()
+    {
+        coast=pursuitPosition;
+        departureAxis=Vector3.ProjectOnPlane(chargeDir,Vector3.up);
+        if(departureAxis.sqrMagnitude<.001f)departureAxis=Vector3.forward;
+        else departureAxis.Normalize();
+        float side=(transform.GetSiblingIndex()+sorties)%2==0?1:-1;
+        bankAxis=Vector3.Cross(Vector3.up,departureAxis)*side;
+        homeAt=age;
+        RunOut=Vector3.Dot(coast-chargeTarget,departureAxis);
+        sorties++;
+        chargeState=0;chargeT=0;
+        nextChargeAt=age+chargeInterval;
+        ReleaseLunge();
+    }
+    void FlyBack(Vector3 playerNow,float dt)
+    {
+        if(sorties==0)
+        {
+            // An opening slot may already be occupied. Glide into position.
+            Bank(Vector3.RotateTowards(pursuitDirection,(playerNow-pursuitPosition).normalized,dt,0),dt);
+            pursuitPosition+=pursuitDirection*speed*.24f*dt;
+            return;
+        }
+        float t=Mathf.Clamp01((age-homeAt)/Mathf.Max(1,chargeInterval));
+        float spread=12.4f+7.9f*flightSeed;
+        float height=7.14f+5.61f*flightSeed;
+        var f=departureAxis;var lateral=bankAxis;var up=Vector3.up;
+        // Do not drag the completed part of the path after a moving player. Only
+        // the last approach sees the new position, with a bounded correction.
+        var anchor=chargeTarget;
+        var crest=anchor+f*(25.2f+flightSeed*4.8f)+lateral*(spread*.63f)+up*height;
+        var pass=anchor+lateral*(spread*.76f)+up*(3.1f+flightSeed*2.91f);
+        var far=anchor-f*(24.1f+flightSeed*5.3f)-lateral*(spread*.59f)+up*(height+3.8f);
+        var goal=anchor-f*19.4f+lateral*(spread*.87f)+up*(height*.63f)
+            +Vector3.ClampMagnitude(playerNow-anchor,12);
+        var a=coast;var b=crest;
+        var m=chargeSpeed*(f*.93f+up*.31f);
+        var n=lateral*9.31f+up*2.35f-f*3.51f;
+        float begin=0,end=.147f;
+        var dive=-f*13.67f-lateral*4.8f-up*.61f;
+        var rise=-lateral*1.83f+up*5.47f-f*6.41f;
+        if(t>=.147f)
+        {
+            a=crest;b=pass;m=n;n=dive;begin=.147f;end=.41f;
+            if(t>=.41f)
+            {
+                a=pass;b=far;m=dive;n=rise;begin=.41f;end=.652f;
+                if(t>=.652f)
+                {
+                    a=far;b=goal;m=rise;n=(playerNow-goal).normalized*6.53f;begin=.652f;end=1;
+                }
+            }
+        }
+        float u=(t-begin)/(end-begin);
+        float handle=(end-begin)*chargeInterval/3;
+        var point=InkGesture.Curve(a,a+m*handle,b-n*handle,b,u);
+        if(t>=1)point=pursuitPosition+(playerNow-pursuitPosition).normalized*(dt*3);
+        var delta=point-pursuitPosition;
+        if(delta.sqrMagnitude>1e-8f)Bank(delta.normalized,dt);
+        pursuitPosition=point;
+        LateralReach=Mathf.Max(LateralReach,Mathf.Abs(Vector3.Dot(point-anchor,lateral)));
+        Climb=Mathf.Max(Climb,point.y-anchor.y);
+    }
+    void Approach(float dt)
+    {
+        // Staggered arrivals move in broad descending curves instead of hanging
+        // motionless in the distance until their first turn.
+        float u=Mathf.Clamp01(age/Mathf.Max(.01f,delay));
+        float bend=(transform.GetSiblingIndex()%2==0?1:-1)*Mathf.Min(13,delay*2.07f);
+        Vector3 inbound=(target-start).normalized;
+        var cross=Vector3.Cross(inbound,Vector3.up).normalized;
+        var point=start+cross*(bend*Mathf.Sin(u*Mathf.PI))+
+            Vector3.up*(Mathf.Sin(u*Mathf.PI*1.25f)*Mathf.Abs(bend)*.53f)+
+            inbound*(u*Mathf.Min(17,delay*2.41f));
+        var delta=point-pursuitPosition;
+        if(delta.sqrMagnitude>.0000001f)Bank(Vector3.RotateTowards(pursuitDirection,delta.normalized,dt*1.69f,0),dt);
+        pursuitPosition=point;
+    }
     void ChargeStep(float dt)
     {
         Vector3 pl=player.transform.position+Vector3.up;
@@ -159,12 +257,13 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
         {
             case 0:
             {
-                Vector3 off=pursuitPosition-pl;off.y=0;
-                if(off.sqrMagnitude<.01f)off=-pursuitDirection;
-                Vector3 orbit=pl+Quaternion.AngleAxis(40,Vector3.up)*off.normalized*OrbitRadius+Vector3.up*4;
-                desired=(orbit-pursuitPosition).normalized;
-                if(age>=nextChargeAt && TakeChargeSlot()){chargeState=1;chargeT=0;CalligraphyAudio.DragonDive(pursuitPosition,false);}
-                break;
+                FlyBack(pl,dt);
+                if(age>=nextChargeAt && TakeChargeSlot())
+                {
+                    chargeState=1;chargeT=0;
+                    CalligraphyAudio.DragonDive(pursuitPosition,false);
+                }
+                return;
             }
             case 1:
                 desired=(pl-pursuitPosition).normalized;
@@ -174,6 +273,7 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
                     // 記下玩家這一刻的位置，之後方向就不再改
                     chargeTarget=pl;chargeDir=(chargeTarget-pursuitPosition).normalized;
                     pursuitDirection=chargeDir;chargeState=3;chargeT=0;damaged=false;lunging[paintingWorld]=this;
+                    InkFoley.Play(InkFoley.Sound.Sigh,pursuitPosition,.481f,1.16f);
                 }
                 break;
             case 3:
@@ -184,16 +284,31 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
                     float dist=Vector3.Distance(pursuitPosition,chargeTarget);
                     chargeSpeed=Mathf.Clamp(dist/MinLungeSeconds,speed*.5f,speed*ChargeSpeedScale);
                     chargeState=2;chargeT=0;damaged=false;
+                    InkFoley.Play(InkFoley.Sound.Wake,pursuitPosition,.674f,1.27f);
                 }
                 break;
             default:
                 desired=chargeDir;sp=chargeSpeed;turn=0;
-                if(Vector3.Dot(pursuitPosition-chargeTarget,chargeDir)>PassBeyond || chargeT>4f)
-                {chargeState=0;chargeT=0;nextChargeAt=age+chargeInterval;ReleaseLunge();}
+                if(Vector3.Dot(pursuitPosition-chargeTarget,chargeDir)>PassDistance || chargeT>4f)
+                {
+                    BeginFlyback();
+                    return;
+                }
                 break;
         }
         if(turn>0)pursuitDirection=Vector3.RotateTowards(pursuitDirection,desired,turn*dt,0).normalized;
+        roll=Mathf.MoveTowards(roll,0,dt*62);
         pursuitPosition+=pursuitDirection*sp*dt;
+        if(chargeState==2)
+        {
+            float past=Vector3.Dot(pursuitPosition-chargeTarget,chargeDir);
+            if(past>1.72f)
+            {
+                float ground=chargeTarget.y-.49f;
+                float rise=Mathf.Max(0,past-2.16f);
+                pursuitPosition.y=Mathf.Max(ground,pursuitPosition.y)+rise*dt*.044f*chargeSpeed;
+            }
+        }
     }
 
     Vector3 Path(float t)
@@ -219,7 +334,8 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
         if(!giant && player)
         {
             target=player.transform.position+Vector3.up;
-            if(diving && ChargeMode)ChargeStep(Time.deltaTime);
+            if(ChargeMode&&!diving)Approach(Time.deltaTime);
+            else if(diving && ChargeMode)ChargeStep(Time.deltaTime);
             else if(diving)
             {
                 Vector3 desired=(target-pursuitPosition).normalized;
@@ -246,6 +362,13 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
             centers[i]+=side*(Mathf.Sin(age*4-i*.38f)*bodyWave*scale*(i/(float)Rings));
             centers[i]+=Vector3.Cross(axis,side)*(Mathf.Sin(age*3-i*.3f)*.16f*scale*i/Rings);
         }
+        if(spirit!=null)DrawRiverSpirit();
+        else DrawOriginalBody();
+        CheckImpact();
+    }
+
+    void DrawOriginalBody()
+    {
         head.position=centers[0];head.rotation=Quaternion.LookRotation((centers[0]-centers[1]).normalized,Mathf.Abs(axis.y)>.9f?Vector3.forward:Vector3.up);
         jaw.localRotation=Quaternion.Euler(15+Mathf.Sin(age*5)*14+(diving?16:0),0,0);
         for(int i=0;i<Rings;i++)
@@ -302,15 +425,26 @@ public sealed class CalligraphyInkDragon : MonoBehaviour
             for(int k=0;k<12;k++){float u=k/11f;whiskerPoints[k]=new Vector3(sign*(.24f+u*1.5f),-.02f+Mathf.Sin(u*6+age*3)*u*.16f,.95f-u*u*1.9f);}
             whiskers[i].SetPositions(whiskerPoints);
         }
-        // Impact now uses the original package explosion sequence, not the old Taiji seal.
+    }
+    void CheckImpact()
+    {
+        // Keep collision, attack order and contact timings independent of the painted skin.
         if(warning)warning.enabled=!Impacted;
         emitClock-=Time.deltaTime;
-        if(emitClock<=0)
+        if(emitClock<=0&&spirit==null)
         {
             emitClock=.28f;ink.Emit(centers[18],-axis*2,.6f*scale,1.8f);
         }
         if(diving && !damaged && player && CanDamage && ChargeHurts)
         {
+            // Only a released diving projectile can be split. The five domain dragons
+            // have their own flight cycle and must return for their next attack.
+            if(giant&&!Impacted&&PlayerInkArts.ScatterIncoming(previous,centers[0],1.8f*scale))
+            {
+                ink.Burst(centers[0],1.21f,16);
+                Destroy(gameObject);
+                return;
+            }
             Vector3 p=player.transform.position+Vector3.up;
             Vector3 segment=centers[0]-previous;
             float t=segment.sqrMagnitude>.0001f?Mathf.Clamp01(Vector3.Dot(p-previous,segment)/segment.sqrMagnitude):0;

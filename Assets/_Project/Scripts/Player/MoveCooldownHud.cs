@@ -10,7 +10,10 @@ using UnityEngine;
 /// 圓的右邊一塊斜的漆板寫目前配置的按鍵（手把 / 鍵盤自動切換）。
 /// 風格跟血條、精力條、技能條同一套：咖啡色外框、深咖啡內側、墨藍的冷卻、好了是金色；字用選單的字型。
 /// 圖示載不到的話退回原本的純色圓 +「盾」「劈」字。
+/// 拿弓時（BowStunts，兩招各自冷卻）：換成弓的兩招——前衝翻身（「翻」）、後翻（「退」），一樣轉圈 + 中間倒數秒數，
+/// 圖示 Resources/UI/Move_BowVault、Move_BowRetreat。
 /// 拿長槍時（SpearArts，一個武器兩招）：「盾」「劈」換成長槍的兩招——R2 + □（破陣突刺，「刺」）、□ 格擋 □（釘槍亂拳，「釘」），圖示 Move_SpearCharge / Move_SpearPlunge。
+/// 主線場景（InChapter）的按鍵名稱用 InkKeyGuide.Short 縮短。
 /// </summary>
 public sealed class MoveCooldownHud : MonoBehaviour
 {
@@ -28,9 +31,9 @@ public sealed class MoveCooldownHud : MonoBehaviour
     static readonly Color TextWarm = new Color(1f, 0.95f, 0.86f);
     const float PlateSlant = 5f, PlateH = 18f;   // 漆板跟血條一樣往右斜
 
-    static readonly string[] IconPaths = { "UI/Move_ShieldSlide", "UI/Move_LeapCleave", "UI/Move_SpearCharge", "UI/Move_SpearPlunge" };
-    // 每一格用哪張圖示：平常（盾、劈）/ 拿長槍（刺、貫）
-    static readonly int[] NormalIcons = { 0, 1 }, SpearIcons = { 2, 3 };
+    static readonly string[] IconPaths = { "UI/Move_ShieldSlide", "UI/Move_LeapCleave", "UI/Move_SpearCharge", "UI/Move_SpearPlunge", "UI/Move_BowVault", "UI/Move_BowRetreat" };
+    // 每一格用哪張圖示：平常（盾、劈）/ 拿長槍（刺、釘）/ 拿弓（翻、退）
+    static readonly int[] NormalIcons = { 0, 1 }, SpearIcons = { 2, 3 }, BowIcons = { 4, 5 };
 
     static MoveCooldownHud instance;
 
@@ -51,6 +54,9 @@ public sealed class MoveCooldownHud : MonoBehaviour
     LeapCleaveStrike leap;
     SpearArts arts;
     bool SpearMode => arts != null && arts.Active;
+    BowStunts bow;
+    PlayerCombat combat;
+    bool BowMode => bow != null && combat != null && combat.bowMode;
     float nextFind;
     Material mat;
     readonly float[] readyAt = { float.NegativeInfinity, float.NegativeInfinity };
@@ -65,6 +71,11 @@ public sealed class MoveCooldownHud : MonoBehaviour
     }
     GUIStyle center, label;
     Texture2D[] icons;
+    readonly (bool present, float remaining, float total, string glyph, string chord)[] moves = new (bool,float,float,string,string)[2];
+    float nextBindingRead;
+    bool wasSpear, wasPad, wasBow;
+    float interval = Spacing;
+    bool InChapter => health.gameObject.scene.name is "JapaneseVillage" or "DojoArena_ArchitecturePreview" or "ForestIsland" or "InkboundTown_Exploration";
 
     /// <summary>冷卻好的那一刻往外飄的金色光點</summary>
     struct Mote { public Vector2 pos, vel; public float age, life, r; }
@@ -103,7 +114,17 @@ public sealed class MoveCooldownHud : MonoBehaviour
             }
         }
         if (health != null && arts == null) arts = health.GetComponentInChildren<SpearArts>();
-        if (SpearMode)
+        if (health != null && (bow == null || combat == null))
+        {
+            bow = health.GetComponentInChildren<BowStunts>();
+            combat = health.GetComponentInChildren<PlayerCombat>();
+        }
+        if (BowMode)
+        {
+            Track(0, bow.CooldownRemainingFor(BowStunts.Stunt.Vault));
+            Track(1, bow.CooldownRemainingFor(BowStunts.Stunt.Retreat));
+        }
+        else if (SpearMode)
         {
             Track(0, arts.ChargeRemaining);
             Track(1, arts.PinRemaining);
@@ -160,23 +181,39 @@ public sealed class MoveCooldownHud : MonoBehaviour
     void OnGUI()
     {
         if (health == null || health.IsDead || GameUI.OverlayOpen || VitalsHud.Hidden) return;
-        if (slide == null && leap == null) return;
+        if (slide == null && leap == null && !BowMode) return;
         if (RangeInputSettings.IsRange(health)) return;   // 靶場不顯示（跟技能條一樣）
 
-        string N(GameAction a) => InputBindings.DisplayName(a);
-        bool spear = SpearMode;
-        int[] iconIdx = spear ? SpearIcons : NormalIcons;
-        var moves = spear
-            ? new[]
+        if (Event.current.type != EventType.Repaint) return;
+        bool bowMode = BowMode, spear = !bowMode && SpearMode, chapter = InChapter;
+        int[] iconIdx = bowMode ? BowIcons : spear ? SpearIcons : NormalIcons;
+        bool pad = PadInput.UsingPadRecently;
+        if (Time.unscaledTime >= nextBindingRead || wasSpear != spear || wasBow != bowMode || pad != wasPad || moves[0].chord == null)
+        {
+            string N(GameAction a)
             {
-                (true, arts.ChargeRemaining, arts.chargeCooldown, "刺", $"{N(GameAction.Sprint)} + {N(GameAction.Attack)}"),
-                (true, arts.PinRemaining, arts.pinCooldown, "釘", $"{N(GameAction.Attack)} {N(GameAction.Block)} {N(GameAction.Attack)}"),
+                string name = InputBindings.DisplayName(a);
+                return chapter ? InkKeyGuide.Short(name) : name;
             }
-            : new[]
-            {
-                (slide != null, slide != null ? slide.CooldownRemaining : 0f, slide != null ? slide.cooldown : 1f, "盾", $"{N(GameAction.Roll)} {N(GameAction.Attack)} {N(GameAction.Roll)}"),
-                (leap != null, leap != null ? leap.CooldownRemaining : 0f, leap != null ? leap.cooldown : 1f, "劈", $"{N(GameAction.Sprint)} + {N(GameAction.Jump)} {N(GameAction.Attack)}"),
-            };
+            string hit = N(GameAction.Attack), roll = N(GameAction.Roll);
+            string run = N(GameAction.Sprint), jump = N(GameAction.Jump);
+            moves[0].chord = bowMode ? $"{run} + {jump} {hit}" : spear ? $"{run} + {hit}" : $"{roll} {hit} {roll}";
+            moves[1].chord = bowMode ? $"{roll} {hit} {roll}" : spear ? $"{hit} {N(GameAction.Block)} {hit}" : $"{run} + {jump} {hit}";
+            wasPad = pad;
+            wasSpear = spear;
+            wasBow = bowMode;
+            nextBindingRead = Time.unscaledTime + .42f;
+        }
+        moves[0] = bowMode
+            ? (true, bow.CooldownRemainingFor(BowStunts.Stunt.Vault), bow.cooldown, "翻", moves[0].chord)
+            : spear
+            ? (true, arts.ChargeRemaining, arts.chargeCooldown, "刺", moves[0].chord)
+            : (slide, slide ? slide.CooldownRemaining : 0f, slide ? slide.cooldown : 1f, "盾", moves[0].chord);
+        moves[1] = bowMode
+            ? (true, bow.CooldownRemainingFor(BowStunts.Stunt.Retreat), bow.cooldown, "退", moves[1].chord)
+            : spear
+            ? (true, arts.PinRemaining, arts.pinCooldown, "釘", moves[1].chord)
+            : (leap, leap ? leap.CooldownRemaining : 0f, leap ? leap.cooldown : 1f, "劈", moves[1].chord);
 
         using var hud = GameUI.Hud();   // 跟血條一起照螢幕大小放大（下面的座標都是放大前的像素）
 
@@ -196,7 +233,6 @@ public sealed class MoveCooldownHud : MonoBehaviour
         }
 
         float t = Time.unscaledTime;
-        if (Event.current.type == EventType.Repaint)
         {
             // 1. 按鍵的漆板、外框（+ 沒有圖示時的純色底）
             BeginGL();
@@ -301,7 +337,8 @@ public sealed class MoveCooldownHud : MonoBehaviour
         GL.PopMatrix();
     }
 
-    static Vector2 Center(int i) => new Vector2(Left + R + i * Spacing, Top + R);
+    readonly GUIContent content = new();
+    Vector2 Center(int i) => new Vector2(Left + R + i * interval, Top + R);
 
     static void Shadowed(Rect r, string text, GUIStyle style)
     {

@@ -14,6 +14,7 @@ public sealed class InkboundGroundWash : MonoBehaviour
     void Start()
     {
         motor=GetComponent<ThirdPersonController>();health=GetComponent<PlayerHealth>();lastFoot=transform.position;
+        if(InkboundSumi.At(this))return;
         var go=new GameObject("Soft foot wash and pooled traces");drawing=go.transform;
         drawing.SetParent(transform,false);
         mesh=new Mesh{name="Town ground ink traces"};mesh.MarkDynamic();
@@ -29,9 +30,24 @@ public sealed class InkboundGroundWash : MonoBehaviour
     }
     void LateUpdate()
     {
-        if(!mesh || !motor || !health || Time.deltaTime<=0)return;
+        if(!motor || !health || Time.deltaTime<=0)return;
         Vector3 foot=new Vector3(transform.position.x,health.FeetY+.015f,transform.position.z);
         bool grounded=motor.IsGrounded;
+        if(!mesh)
+        {
+            var flow=InkboundSumi.At(this);
+            if(!flow||!grounded)return;
+            Vector3 travel=foot-lastFoot;
+            if(travel.sqrMagnitude<.65f*.65f)return;
+            if(travel.sqrMagnitude<2.7f)
+            {
+                Vector3 side=Vector3.Cross(Vector3.up,travel.normalized);
+                var here=foot+side*((cursor++ & 1)==0?.115f:-.115f);
+                flow.Pool(here,travel,.14f,.29f,contactOpacity*.63f,traceLifetime*1.07f);
+            }
+            lastFoot=foot;
+            return;
+        }
         positions[0]=foot;times[0]=grounded?Time.time:-100;
         if(grounded && Vector3.Distance(foot,lastFoot)>.72f)
         {

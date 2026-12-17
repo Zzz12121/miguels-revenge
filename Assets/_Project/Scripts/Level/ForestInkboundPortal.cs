@@ -23,7 +23,7 @@ public sealed class ForestInkboundPortal : MonoBehaviour
     [Header("位置")]
     [Min(3)] public float nearbyDistance=6;
     [Min(.5f)] public float triggerRadius=1.8f;
-    [Min(4)] public float arrivalHeight=18;
+    [HideInInspector] public float arrivalHeight; // Legacy prefab field. Arrival uses the scene spawn.
     public Stage State {get;private set;}
     public ForestPortalRune Rune {get;private set;}
     public Vector3 PortalPosition {get;private set;}
@@ -50,6 +50,8 @@ public sealed class ForestInkboundPortal : MonoBehaviour
     Vector3 entryPosition;
     PlayerState fallbackCarry;
     Animator sinkingAnimator;
+    Transform visual;
+    Vector3 visualStart;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatic()=>Current=null;
@@ -61,6 +63,8 @@ public sealed class ForestInkboundPortal : MonoBehaviour
         var flow=Instantiate(prefab).GetComponent<ForestInkboundPortal>();
         flow.name="Centipede defeated - passage to the painted town";Current=flow;flow.boss=defeated;
         StoryProgress.Current.centipedeDefeated=true;
+        // Called only after the real centipede burrows, or on a return to its cleared island.
+        UnknownScrollPickup.OfferAtFeet(PlayerHealth.Find(), false);
         flow.StartCoroutine(flow.OpenAfterDeath());return flow;
     }
     IEnumerator OpenAfterDeath()
@@ -121,6 +125,7 @@ public sealed class ForestInkboundPortal : MonoBehaviour
         player=p;motor=p.GetComponent<ThirdPersonController>();body=p.GetComponent<CharacterController>();
         originalInput=motor.inputEnabled;originalBody=body.enabled;entryPosition=p.transform.position;
         SkillAimCancellation.Cancel();
+        p.GetComponent<PlayerInkArts>()?.Interrupt();
         p.GetComponent<EnergyTetherSkill>()?.CancelForExternalTransition();
         suspended.Clear();submergedSurfaces.Clear();
         foreach(var skill in p.GetComponentsInChildren<MonoBehaviour>(true))
@@ -132,8 +137,8 @@ public sealed class ForestInkboundPortal : MonoBehaviour
     IEnumerator SinkAndTravel(PlayerHealth p)
     {
         State=Stage.Sinking;EnteredAt=Time.time;Acquire(p);
-        // Keep a standing pose while sinking instead of switching to the controller's
-        // airborne pose merely because its collision capsule is temporarily disabled.
+        // Keep the actual player on supported ground. The rune hides the figure at
+        // its peak, independent of animated bounds, weapon trails and the kill plane.
         sinkingAnimator=p.GetComponentsInChildren<Animator>().FirstOrDefault(a=>a.enabled&&a.avatar&&a.avatar.isHuman);
         if(sinkingAnimator)
         {
@@ -145,16 +150,8 @@ public sealed class ForestInkboundPortal : MonoBehaviour
             if(sinkingAnimator.HasState(0,Animator.StringToHash("Idle")))sinkingAnimator.Play("Idle",0,0);
             sinkingAnimator.Update(0);sinkingAnimator.enabled=false;
         }
-        float highest=Mathf.Max(body.height,2);
-        var posed=new Mesh();var points=new List<Vector3>();
-        foreach(var r in p.GetComponentsInChildren<Renderer>())
-        {
-            if(r is SkinnedMeshRenderer skin)
-            {skin.BakeMesh(posed);posed.GetVertices(points);foreach(var v in points)highest=Mathf.Max(highest,skin.transform.TransformPoint(v).y-PortalPosition.y);}
-            else if(r is MeshRenderer)highest=Mathf.Max(highest,r.bounds.max.y-PortalPosition.y);
-        }
-        Destroy(posed);
-        float depth=highest+.35f;
+        visual=sinkingAnimator&&sinkingAnimator.transform!=p.transform?sinkingAnimator.transform:null;
+        visualStart=visual?visual.localPosition:Vector3.zero;
         orbit=Camera.main?Camera.main.GetComponent<ThirdPersonCamera>():null;
         if(orbit)
         {
@@ -166,9 +163,13 @@ public sealed class ForestInkboundPortal : MonoBehaviour
         while(Time.time-EnteredAt<total)
         {
             float t=Time.time-EnteredAt,u=Mathf.Clamp01(t/sinkSeconds);
-            // Actual root moves below the terrain, while the camera stays at the surface.
-            Vector3 center=new Vector3(PortalPosition.x,entryPosition.y,PortalPosition.z);
-            p.transform.position=Vector3.Lerp(entryPosition,center,Mathf.SmoothStep(0,1,Mathf.Clamp01(t)))-Vector3.up*(depth*Mathf.SmoothStep(0,1,u));
+            if(visual)
+            {
+                // Only the rendered figure sinks. Moving a disabled capsule below the
+                // island would still trigger the independent fall/death rules.
+                var shift=Vector3.down*(Mathf.Clamp(body.height+.53f,2.32f,3.31f)*Mathf.SmoothStep(0,1,u));
+                visual.localPosition=visualStart+visual.parent.InverseTransformVector(shift);
+            }
             if(t<restartAfterEntry)Rune.TickIdle(Time.deltaTime,idleSourceSeconds);
             else
             {
@@ -179,8 +180,7 @@ public sealed class ForestInkboundPortal : MonoBehaviour
                     if(SubmergedAt<0)
                     {
                         SubmergedAt=Time.time;
-                        // Conservative animated renderer bounds can grow during descent. Finish
-                        // below the terrain and suppress any last hair/weapon/shadow fragments.
+                        // Hide any remaining weapon, hair and shadow fragments.
                         foreach(var r in p.GetComponentsInChildren<Renderer>())
                         {submergedSurfaces.Add((r,r.forceRenderingOff));r.forceRenderingOff=true;}
                     }
@@ -192,6 +192,7 @@ public sealed class ForestInkboundPortal : MonoBehaviour
             {r.GetPropertyBlock(beaconBlock);beaconBlock.SetFloat("_Intensity",1-Mathf.SmoothStep(0,1,u));r.SetPropertyBlock(beaconBlock);}
             yield return null;
         }
+        RestoreVisual();
         Rune.SetTime(Rune.SourceEnd+.05f);FinishedAt=Time.time;
         if(!Application.CanStreamedLevelBeLoaded(InkboundTownJourney.Scene))
         {Debug.LogError("[Forest portal] InkboundTown_Exploration must be enabled in Build Settings.");Cancel();yield break;}
@@ -209,28 +210,33 @@ public sealed class ForestInkboundPortal : MonoBehaviour
         // Old player belonged to the unloaded forest. Acquire the new scene's normal player rig.
         player=null;motor=null;body=null;orbit=null;cameraTarget=null;sinkingAnimator=null;suspended.Clear();submergedSurfaces.Clear();locked=false;
         if(cameraAnchor)Destroy(cameraAnchor.gameObject);cameraAnchor=null;
-        StartCoroutine(DropIntoTown());
+        StartCoroutine(EnterTown());
     }
-    IEnumerator DropIntoTown()
+    IEnumerator EnterTown()
     {
         State=Stage.ArrivalHold;
         var p=PlayerHealth.Find();
         if(!p){yield return null;p=PlayerHealth.Find();}
         if(!p){Debug.LogError("[Forest portal] Town player is missing.");Cancel();yield break;}
         Acquire(p);if(!GameManager.Instance)fallbackCarry?.Apply(p.gameObject);
-        ArrivalStart=p.transform.position+Vector3.up*arrivalHeight;p.transform.position=ArrivalStart;
+        ArrivalStart=p.transform.position;
         yield return null;
         orbit=Camera.main?Camera.main.GetComponent<ThirdPersonCamera>():null;
         if(orbit){orbit.ClearLock();orbit.SnapToTarget();}
         while(GameManager.Instance&&GameManager.Instance.IsLoading)yield return null;
-        State=Stage.Falling;DroppedAt=Time.time;body.enabled=originalBody;motor.EndScriptedMove(Vector3.zero);motor.ResetMotion();
-        // Use the existing controller's gravity, collision and landing animation.
-        float began=Time.time;
-        while(p&&!p.IsDead&&(!motor.IsGrounded||Time.time-began<.15f)&&Time.time-began<8)yield return null;
+        if(!p){Cancel();yield break;}
+        // Use the normal town spawn. No airborne stage or artificial gravity drop.
+        if(orbit)orbit.SnapToTarget();
         LandedAt=Time.time;Release(false);State=Stage.Complete;Destroy(gameObject);
+    }
+    void RestoreVisual()
+    {
+        if(visual)visual.localPosition=visualStart;
+        visual=null;
     }
     void Release(bool restorePosition)
     {
+        RestoreVisual();
         if(player)
         {
             if(restorePosition&&body&&!body.enabled)player.transform.position=entryPosition;

@@ -87,15 +87,19 @@ public sealed class VictoryCongratulations : MonoBehaviour
     }
 
     /// <summary>直接播勝利畫面（測試、或其他劇情也想用時）</summary>
-    public static void Show(string defeatedName)
+    public static void Show(string defeatedName) => Show(defeatedName,0);
+    public static void Show(string defeatedName, float autoDismiss)
     {
         if (Showing) return;
         var go = new GameObject("Congratulations Screen");
-        go.AddComponent<VictoryCongratulations>().Build(defeatedName);
+        var screen=go.AddComponent<VictoryCongratulations>();
+        screen.autoDismiss=autoDismiss;
+        screen.Build(defeatedName);
     }
 
     // ---------------- 畫面本體 ----------------
 
+    float autoDismiss;
     bool isScreen;
     Canvas canvas;
     CanvasGroup group;
@@ -345,7 +349,8 @@ public sealed class VictoryCongratulations : MonoBehaviour
         }
 
         // 提示 + 關閉
-        if (t >= HintAfter && !closing)
+        if (autoDismiss > 0f && t >= autoDismiss) Close();
+        if (t >= HintAfter && !closing && autoDismiss <= 0f)
         {
             bool pad = PadInput.UsingPadRecently;
             hint.text = pad ? $"按 {InputBindings.PathName("<Gamepad>/buttonSouth")} 繼續" : "按 Enter 繼續";

@@ -82,7 +82,8 @@ public sealed partial class VoidRendSkillDemo
             padChordLatched = true;
             padChordPending = true;
             // 先按 R1 的話牽引已經開始瞄準了：一起按 = 要放技能，把牽引的瞄準取消掉
-            if (!charging && !playing && !IsTargeting && SkillAimCancellation.IsAiming) SkillAimCancellation.Cancel();
+            // （拿弓的大招瞄準中按 R1 = 發射，不是取消：bowVolleyAiming 不算）
+            if (!charging && !playing && !IsTargeting && !bowVolleyAiming && SkillAimCancellation.IsAiming) SkillAimCancellation.Cancel();
         }
     }
     static bool PadR1Pressed => PadInput.Pad?.rightShoulder.wasPressedThisFrame ?? false;
@@ -114,6 +115,7 @@ public sealed partial class VoidRendSkillDemo
         { SetPadVoidRendArmed(false); return false; }
         if (PadL1Held && PlayerSkillAvailability.TryUse())
         {
+            if (BowEquipped) { BeginBowVolley(true); return true; }   // 拿弓：按住 L1 拉弓瞄準、R1 射五連爆裂箭
             BeginCharge();
             padCharge = charging;
             return true;
@@ -346,15 +348,16 @@ public sealed partial class VoidRendSkillDemo
     /// <summary>手把選了技能 1、還沒按住 L1：畫面下方中間提示下一步</summary>
     void DrawPadVoidRendArmedHint()
     {
-        if (!padVoidRendArmed || charging || playing || GameUI.OverlayOpen) return;
+        if (!padVoidRendArmed || charging || bowVolleyAiming || playing || GameUI.OverlayOpen) return;
         GUIStyle hint = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 17, fontStyle = FontStyle.Bold, normal = { textColor = pale } };
         Rect r = new Rect(Screen.width * .5f - 230f, Screen.height - 150f, 460f, 34f);
         Color old = GUI.color;
         GUI.color = new Color(0f, 0f, 0f, .55f); GUI.DrawTexture(r, Texture2D.whiteTexture);
         GUI.color = old;
         string L1 = InputBindings.PadName("leftShoulder"), R1 = InputBindings.PadName("rightShoulder");
+        string skill = UltimateName, hold = BowEquipped ? "拉弓" : "蓄力";
         GUI.Label(r, padWaitShoulderRelease
-            ? $"虛空連斬：先放開 {L1} {R1}，再按住 {L1} 蓄力"
-            : $"虛空連斬：按住 {L1} 蓄力瞄準、{R1} 發射（{InputBindings.PadName("buttonEast")} 取消）", hint);
+            ? $"{skill}：先放開 {L1} {R1}，再按住 {L1} {hold}"
+            : $"{skill}：按住 {L1} {hold}瞄準、{R1} 發射（{InputBindings.PadName("buttonEast")} 取消）", hint);
     }
 }

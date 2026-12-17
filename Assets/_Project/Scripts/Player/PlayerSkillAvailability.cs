@@ -11,7 +11,12 @@ public sealed class PlayerSkillAvailability : MonoBehaviour
     public bool NoticeVisible=>CalligraphyPaintingWorld.BlocksTether && Time.unscaledTime<noticeUntil;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]static void ResetStatics()=>instance=null;
     void Awake(){instance=this;}
-    void Start(){if(RangeInputSettings.IsRange(this) && !GetComponent<RangeInputSettings>())gameObject.AddComponent<RangeInputSettings>();}
+    void Start()
+    {
+        if(RangeInputSettings.IsRange(this)&&!GetComponent<RangeInputSettings>())gameObject.AddComponent<RangeInputSettings>();
+        if(GetComponent<PlayerHealth>()&&TryGetComponent<ThirdPersonController>(out var motor)&&!motor.aiControlled&&!GetComponent<PlayerInkArts>())
+            gameObject.AddComponent<PlayerInkArts>();
+    }
     public static bool TryUse()
     {
         if(RangeInputSettings.InputBlocked)return false;
@@ -19,12 +24,25 @@ public sealed class PlayerSkillAvailability : MonoBehaviour
         if(instance)instance.noticeUntil=Time.unscaledTime+2;
         return false;
     }
+    /// <summary>
+    /// 中斷玩家所有正在放的技能 / 大招 / 招式（被擊倒、進入畫中世界等）：
+    /// 瞄準 / 蓄力、虛空連斬、弓大招（含慢動作運鏡）、牽引、跳劈、繞背斬、弓的兩個連擊技
+    /// </summary>
     public static void CancelActive(PlayerHealth player)
     {
         SkillAimCancellation.Cancel();
+        player.GetComponent<PlayerInkArts>()?.Interrupt();
         foreach(var skill in FindObjectsByType<VoidRendSkillDemo>())
-            if(skill.caster==player.transform && skill.IsPlaying)skill.CancelSkill();
+        {
+            if(skill.caster!=player.transform)continue;
+            if(skill.IsPlaying)skill.CancelSkill();
+            skill.InterruptBowVolley();
+        }
+        BowVolleyCinematic.Stop();
         player.GetComponent<EnergyTetherSkill>()?.CancelForExternalTransition();
+        player.GetComponent<LeapCleaveStrike>()?.Interrupt();
+        player.GetComponent<ShieldSlideStrike>()?.Interrupt();
+        player.GetComponent<BowStunts>()?.Interrupt();
     }
     void Update()
     {

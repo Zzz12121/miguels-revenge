@@ -76,7 +76,8 @@ public partial class ThirdPersonCamera
             var owner = damageable as Component;
             if (!owner || damageable.IsDead || owner.transform.IsChildOf(target) ||
                 damageable is IImpactSurface && !(damageable is BossHealth) && !(damageable is EnemyHealth) ||
-                !CalligraphyWorldIsolation.Allows(owner.transform) || !seenLockTargets.Add(damageable) ||
+                !CalligraphyWorldIsolation.Allows(owner.transform) || InkboundBrushArts.LimbProxy(owner, collider) ||
+                !seenLockTargets.Add(damageable) ||
                 switching && owner == lockOwner) continue;
             Vector3 direction = collider.bounds.center - transform.position;
             float alignment = Vector3.Dot(transform.forward, direction.normalized);
@@ -129,7 +130,7 @@ public partial class ThirdPersonCamera
         }
         if (!lockOnEnabled || lockedDamageable == null || lockedDamageable.IsDead || !lockOwner.gameObject.activeInHierarchy ||
             !target || Vector3.Distance(target.position, lockOwner.transform.position) > lockRetainRange ||
-            targetMotor && (!targetMotor.inputEnabled || targetMotor.ActionsLocked))
+            targetMotor && (!targetMotor.inputEnabled || targetMotor.LockedOutsideSwordArt))
         {
             ClearLock();
             return;

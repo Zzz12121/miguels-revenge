@@ -296,15 +296,17 @@ public partial class ThirdPersonCamera : MonoBehaviour
         HandleLockInput();
     }
 
+    float townFraming, interiorFraming;
+
     void LateUpdate() // 在角色 Update 移動完之後才更新鏡頭，避免抖動
     {
         if (target == null || cameraTarget == null) return;
+        if (!targetMotor || targetMotor.transform != target) targetMotor = target.GetComponent<ThirdPersonController>();
         UpdateLockOn(Time.unscaledDeltaTime);
         if (impactImpulse) impactImpulse.Intensity = cameraShakeIntensity;
 
         // 注視點（平滑跟隨）
         Vector3 pivot = target.position + FramedOffset() + ClimbPivotShift() + LockFramingOffset;
-        if (targetMotor == null && target != null) targetMotor = target.GetComponent<ThirdPersonController>();
         AutoBehind();   // 進攻 / 翻滾 / 跳躍時轉到背後（ThirdPersonCamera.AutoBehind.cs）
         bool rolling = targetMotor != null && targetMotor.IsRolling;
         currentFollowSmooth = Mathf.MoveTowards(currentFollowSmooth <= 0f ? followSmoothTime : currentFollowSmooth,
@@ -339,12 +341,35 @@ public partial class ThirdPersonCamera : MonoBehaviour
             lookPoint = Vector3.Lerp(lookPoint, aimPoint, k);
             dist = Mathf.Lerp(distance, aimDistance, k);
         }
+        // A low roof has no collider in some houses. Limit the boom locally, leave wheel zoom and lock-on intact.
+        float townFov = 0;
+        var town = InkboundTownInkSettings.Current;
+        if (town && town.gameObject.scene == target.gameObject.scene && town.Sources != null)
+        {
+            var ground = target.position + Vector3.up * FeetOffset();
+            float ceiling = town.Sources.Ceiling(ground, 7f, .035f);
+            float room = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(3.72f, 5.47f, ceiling));
+            var giant = CalligraphyInkAvatarUltimate.StreetGiant;
+            float view = giant ? giant.StreetPresence(ground, rotation * Vector3.forward) : 0;
+            townFraming = Mathf.MoveTowards(townFraming, view, Time.deltaTime * 2.7f);
+            interiorFraming = Mathf.MoveTowards(interiorFraming, room, Time.deltaTime * (room > interiorFraming ? 4.9f : 1.77f));
+            float blend = 1f - aimBlend;
+            float indoors = blend * interiorFraming;
+            float open = blend * (1f - interiorFraming) * townFraming;
+            dist = Mathf.Lerp(dist, Mathf.Min(dist, 3.69f), indoors);
+            lookPoint.y += .73f * open;
+            townFov = 7.65f * open + 5.6f * indoors;
+        }
+        else townFraming = interiorFraming = 0;
+        float viewYaw = yaw, viewPitch = pitch;
+        FrameSwordArt(ref lookPoint, ref dist, ref viewPitch, ref viewYaw, ref townFov);
+        rotation = Quaternion.Euler(viewPitch, viewYaw, 0f);
         if (cinemachineCamera != null)
-            cinemachineCamera.Lens.FieldOfView = Mathf.Lerp(baseFov, aimFov, Mathf.SmoothStep(0f, 1f, aimBlend));
+            cinemachineCamera.Lens.FieldOfView = Mathf.Lerp(baseFov + townFov, aimFov, Mathf.SmoothStep(0f, 1f, aimBlend));
 
         // Cinemachine 的 Third Person Follow 會把鏡頭放在注視點正後方 distance 公尺（有牆就往前拉）
         bool fullView = keepPlayerVisible && follow != null && !CalligraphyPaintingWorld.BlocksTether;
-        if (fullView) KeepPlayerVisible(lookPoint, ref rotation, ref dist);   // 會調整角度（抬高）和距離
+        if (fullView) KeepPlayerVisible(lookPoint, ref rotation, ref dist, viewPitch, viewYaw);   // 會調整角度（抬高）和距離
         else { autoPitch = 0f; RestoreOccluders(true); }
         cameraTarget.SetPositionAndRotation(lookPoint, rotation);
         if (follow != null)

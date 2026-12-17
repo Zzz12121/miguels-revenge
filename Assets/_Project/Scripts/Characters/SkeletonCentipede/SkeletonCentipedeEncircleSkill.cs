@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>
 /// 百足駭骨技能「殘影圍殺」：
 ///   1. 衝到玩家周圍的圓上（Dash 蓄力姿勢 + 快速位移）
-///   2. 以極快速度繞玩家轉圈 encircleDuration 秒，沿路留下紅色殘影（這時候還沒有警示圈）
+///   2. 以極快速度繞玩家轉圈 encircleDuration 秒，沿路留下殘影（預設是本體貼圖的半透明殘影；naturalAfterimage 關掉 = 紅色發光殘影）（這時候還沒有警示圈）
 ///   3. 時間到 → 停下轉向玩家 → Pounce 撲擊。落地前 telegraphLead 秒（預設 0.5）在玩家腳下出現警示圈並鎖定位置，
 ///      Boss 撲向那個圈。落地時玩家還在圈裡、而且腳踩在地上才會受傷：這 0.5 秒內跳起來或跑出圈外就能躲過
 ///
@@ -55,6 +55,10 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     [ColorUsage(true, true)] public Color afterimageColor = new Color(2.2f, 0.12f, 0.08f, 0.55f);
     public float afterimageInterval = 0.05f;
     public float afterimageLifetime = 0.4f;
+    [Tooltip("勾起來 = 一般殘影：用本體的貼圖、半透明、慢慢淡掉；關掉 = 原本的紅色發光殘影（afterimageColor）")]
+    public bool naturalAfterimage = true;
+    [Tooltip("一般殘影的顏色（乘在本體貼圖上）與一開始的透明度")]
+    public Color naturalAfterimageTint = new Color(0.85f, 0.85f, 0.9f, 0.45f);
 
     [Header("警示圈 / 特效")]
     public Material telegraphMaterial;
@@ -65,6 +69,8 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     public float landingEffectScale = 3f;
     public float dustInterval = 0.12f;
     public float dustScale = 1.6f;
+    [Tooltip("繞圈時要不要噴原本的大團煙霧（dustPrefab）。關掉 = 改成只沿路徑貼地冒煙（同一張煙霧材質）+ 紅色火星（SkeletonCentipedeEncircleTrailFx），畫面不會被煙蓋滿")]
+    public bool heavyDust = false;
 
     public bool IsRunning { get; private set; }
 
@@ -133,6 +139,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
         foreach (var g in ghostPool) DestroyGhost(g);
         foreach (var g in activeGhosts) DestroyGhost(g);
         if (telegraph != null) Destroy(telegraph.gameObject);
+        foreach (var m in naturalMats.Values) if (m != null) Destroy(m);
     }
 
     public bool TryStart()
@@ -146,6 +153,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     {
         if (routine != null) StopCoroutine(routine);
         routine = null;
+        StopTrail();
         SetUntouchable(false);
         if (telegraph != null) telegraph.enabled = false;
         if (IsRunning)
@@ -218,6 +226,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
         }
 
         // 3. 撲擊：停下、轉向玩家、跳過去。落地前 telegraphLead 秒出現警示圈並鎖定位置
+        StopTrail();
         driver.SetMoveSpeed(0f);
         center = Center(player);
         Vector3 start = transform.position;
@@ -347,12 +356,29 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
             nextGhost = Time.time + afterimageInterval;
             SpawnGhost();
         }
-        if (dustPrefab != null && Time.time >= nextDust)
+        Vector3 ground = new Vector3(transform.position.x, GroundY(transform.position), transform.position.z);
+        if (!heavyDust)
+        {
+            if (trailFx == null) trailFx = SkeletonCentipedeEncircleTrailFx.Create(transform, SmokeMaterial(), haze: true);
+            trailFx.Emit(true, ground);
+        }
+        else if (dustPrefab != null && Time.time >= nextDust)
         {
             nextDust = Time.time + dustInterval;
             Spawn(dustPrefab, new Vector3(transform.position.x, GroundY(transform.position), transform.position.z), dustScale);
         }
     }
+
+    SkeletonCentipedeEncircleTrailFx trailFx;
+
+    /// <summary>沿用原本大團煙霧（dustPrefab）的材質，路徑煙看起來跟以前同一種煙</summary>
+    Material SmokeMaterial()
+    {
+        var r = dustPrefab != null ? dustPrefab.GetComponentInChildren<ParticleSystemRenderer>(true) : null;
+        return r != null ? r.sharedMaterial : null;
+    }
+
+    void StopTrail() { if (trailFx != null) trailFx.Emit(false, trailFx.transform.position); }
 
     void SpawnGhost()
     {
@@ -361,13 +387,36 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
         for (int i = 0; i < skins.Length; i++)
         {
             var skin = skins[i];
-            skin.BakeMesh(g.meshes[i], true);
+            // useScale 要用 false：Boss 被放大 5 倍時，true 烤出來的網格會小 5 倍（殘影變迷你）
+            skin.BakeMesh(g.meshes[i], false);
             var t = g.renderers[i].transform;
             t.SetPositionAndRotation(skin.transform.position, skin.transform.rotation);
         }
         g.bornAt = Time.time;
         g.go.SetActive(true);
         activeGhosts.Add(g);
+    }
+
+    readonly Dictionary<SkinnedMeshRenderer, Material> naturalMats = new Dictionary<SkinnedMeshRenderer, Material>();
+
+    /// <summary>一般殘影的材質：拿 afterimageMaterial（URP 粒子 Unlit）複製一份，改成一般半透明混合，貼上本體的貼圖</summary>
+    Material NaturalMaterial(SkinnedMeshRenderer skin)
+    {
+        if (naturalMats.TryGetValue(skin, out var cached) && cached != null) return cached;
+        var src = skin.sharedMaterial;
+        Texture tex = src == null ? null : src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.mainTexture;
+        var m = new Material(afterimageMaterial) { name = "SkeletonCentipede_AfterimageNatural", hideFlags = HideFlags.DontSave };
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        m.SetFloat("_Blend", 0f);   // Alpha
+        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+        if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        m.DisableKeyword("_ALPHAMODULATE_ON");
+        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        naturalMats[skin] = m;
+        return m;
     }
 
     Ghost CreateGhost()
@@ -386,7 +435,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
             g.meshes[i].MarkDynamic();
             part.AddComponent<MeshFilter>().sharedMesh = g.meshes[i];
             var mr = part.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = afterimageMaterial;
+            mr.sharedMaterial = naturalAfterimage ? NaturalMaterial(skins[i]) : afterimageMaterial;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             g.renderers[i] = mr;
@@ -407,12 +456,21 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
                 ghostPool.Enqueue(g);
                 continue;
             }
-            Color c = afterimageColor;
             float fade = 1f - u;
-            c.a *= fade * fade;
-            c.r *= fade;
-            c.g *= fade;
-            c.b *= fade;
+            Color c;
+            if (naturalAfterimage)
+            {
+                c = naturalAfterimageTint;   // 一般殘影：顏色不變，只有透明度淡掉
+                c.a *= fade * fade;
+            }
+            else
+            {
+                c = afterimageColor;
+                c.a *= fade * fade;
+                c.r *= fade;
+                c.g *= fade;
+                c.b *= fade;
+            }
             block.SetColor(BaseColorId, c);
             foreach (var r in g.renderers) r.SetPropertyBlock(block);
         }

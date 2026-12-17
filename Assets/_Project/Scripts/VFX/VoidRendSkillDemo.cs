@@ -180,21 +180,11 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
         if (showSkillHud) DrawTargetingUI();
         DrawChargeUI(); // 蓄力的準心和蓄力條一定要顯示（瞄準要用）
         DrawPadVoidRendArmedHint();
+        DrawBowVolleyUI();
     }
-
-    void OnEnable()
-    {
-        skillInputBuffer.Clear();
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ClearSceneSkillInput;
-    }
-
-    void ClearSceneSkillInput(UnityEngine.SceneManagement.Scene previous, UnityEngine.SceneManagement.Scene current)
-        => skillInputBuffer.Clear();
 
     void OnDisable()
     {
-        skillInputBuffer.Clear();
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ClearSceneSkillInput;
         StopAllCoroutines();
         if (IsTargeting) CancelTargeting();
         if (charging) CancelCharge();

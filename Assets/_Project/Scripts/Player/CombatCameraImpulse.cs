@@ -7,6 +7,7 @@ public sealed class CombatCameraImpulse : CinemachineExtension
     Vector3 direction;
     float strength, duration, startedAt;
     public float Intensity { get; set; } = 1f;
+    internal float Bank { get; set; }
 
     public void Play(Vector3 worldDirection, float amplitude, float seconds)
     {
@@ -21,7 +22,9 @@ public sealed class CombatCameraImpulse : CinemachineExtension
     protected override void PostPipelineStageCallback(CinemachineVirtualCameraBase camera,
         CinemachineCore.Stage stage, ref CameraState state, float deltaTime)
     {
-        if (stage != CinemachineCore.Stage.Finalize || Time.timeScale <= 0f || GameUI.OverlayOpen) return;
+        if (stage != CinemachineCore.Stage.Finalize || Intensity <= 0f) return;
+        if (Mathf.Abs(Bank) > .001f) state.OrientationCorrection *= Quaternion.AngleAxis(Bank, Vector3.forward);
+        if (Time.timeScale <= 0f || GameUI.OverlayOpen) return;
         float age = (Time.unscaledTime - startedAt) / Mathf.Max(.01f, duration);
         if (age < 0f || age >= 1f || Intensity <= 0f) return;
         float envelope = Mathf.Sin(Mathf.Min(1f, age * 8f) * Mathf.PI * .5f) * (1f - age) * (1f - age);

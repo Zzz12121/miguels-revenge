@@ -56,7 +56,8 @@ public sealed class RangeInputSettings : MonoBehaviour
         {
             case Key.W:case Key.A:case Key.S:case Key.D:
             case Key.UpArrow:case Key.DownArrow:case Key.LeftArrow:case Key.RightArrow:
-            case Key.K:case Key.Escape:case Key.F8:case Key.Enter:case Key.NumpadEnter:
+            case Key.K:case Key.Escape:case Key.F8:case Key.F5:case Key.F6:
+            case Key.F7:case Key.F9:case Key.F10:case Key.Enter:case Key.NumpadEnter:
             case Key.E:case Key.Q:case Key.G:case Key.M:
             case Key.Digit1:case Key.Digit2:case Key.Digit3:case Key.Digit4:
             case Key.Numpad1:case Key.Numpad2:case Key.Numpad3:case Key.Numpad4:return true;
@@ -106,7 +107,7 @@ public sealed class RangeInputSettings : MonoBehaviour
     void Update()
     {
         var keyboard=Keyboard.current;if(keyboard==null)return;
-        if(!IsOpen){if(keyboard.kKey.wasPressedThisFrame)Open();return;}
+        if(!IsOpen){if(!InkboundFinale.InSequence && keyboard.kKey.wasPressedThisFrame)Open();return;}
         if(Time.frameCount==openedFrame)return;
         if(keyboard.escapeKey.wasPressedThisFrame)
         {

@@ -11,6 +11,8 @@ public sealed class CalligraphyInkField : MonoBehaviour
     CalligraphyInkMist mist;
     public void Mist(Vector3 at,Vector3 velocity,float size,float life=3)
     {
+        var bath=localPlayback?null:InkboundSumi.At(this);
+        if(bath){bath.Emit(at,velocity,size,life,false,true);return;}
         if(!mist){mist=gameObject.AddComponent<CalligraphyInkMist>();mist.Initialize(originalInkMaterial);}
         mist.Emit(at,velocity,size,life);
     }
@@ -48,6 +50,7 @@ public sealed class CalligraphyInkField : MonoBehaviour
     void EnsurePool()
     {
         if(strands!=null && block!=null)return;
+        if(!localPlayback && gameObject.scene.name==InkboundTownJourney.Scene)return;
         block=new MaterialPropertyBlock();
         strands=new Strand[Mathf.Clamp(capacity,32,160)];
         // Nonserialized caches disappear after an Editor domain reload, while the children
@@ -72,7 +75,10 @@ public sealed class CalligraphyInkField : MonoBehaviour
     }
     public void Emit(Vector3 origin,Vector3 velocity,float size=1,float life=0,bool white=false)
     {
+        var bath=localPlayback?null:InkboundSumi.At(this);
+        if(bath){bath.Emit(origin,velocity,size,life>0?life:filamentLifetime,white);return;}
         EnsurePool();
+        if(strands==null)return;
         var s=strands[cursor];cursor=(cursor+1)%strands.Length;
         if(!s.line)return;
         if(velocity.sqrMagnitude<.8f)velocity=(velocity+Random.onUnitSphere*.5f).normalized*1.1f;
@@ -89,15 +95,19 @@ public sealed class CalligraphyInkField : MonoBehaviour
     }
     public void Burst(Vector3 at,float strength=1,int count=14)
     {
-        CalligraphyAudio.OnBurst(at,strength); // 墨水炸開的潑濺聲（只加聲音）
+        var bath=localPlayback?null:InkboundSumi.At(this);
+        if(bath){InkFoley.Wet(at,strength);bath.Burst(at,strength,count);return;}
+        CalligraphyAudio.OnBurst(at,strength);
         // Thin filaments carry the ink; avoid stacking opaque smoke clouds at every hit.
         for(int i=0;i<Mathf.Min(count,28);i++)
             Emit(at,Random.onUnitSphere*Random.Range(.6f,2.8f)*strength,Random.Range(.5f,1.3f)*strength,Random.Range(1.4f,3.2f),Random.value<whiteRatio);
     }
     public void Disturb(Vector3 at,Vector3 velocity,float radius,float duration=.25f)
-    { disturbance=at; disturbanceVelocity=Vector3.ClampMagnitude(velocity,12); disturbanceRadius=radius; disturbanceUntil=Time.time+duration; }
+    { if(!localPlayback)InkboundSumi.At(this)?.Swirl(at,velocity,radius,duration);
+        disturbance=at; disturbanceVelocity=Vector3.ClampMagnitude(velocity,12); disturbanceRadius=radius; disturbanceUntil=Time.time+duration; }
     public void Clear()
     {
+        if(!localPlayback)InkboundSumi.At(this)?.Clear();
         if(mist)mist.Clear();
         if(strands==null) return;
         foreach(var s in strands) {s.active=false;if(s.line)s.line.enabled=false;}
@@ -105,7 +115,9 @@ public sealed class CalligraphyInkField : MonoBehaviour
     }
     void Update()
     {
+        if(!localPlayback&&InkboundSumi.At(this)){ActiveCount=InkboundSumi.Current.Living;return;}
         EnsurePool();
+        if(strands==null)return;
         if(localPlayback)visualClock+=Time.deltaTime*visualSpeed;
         ActiveCount=0;
         foreach(var s in strands)

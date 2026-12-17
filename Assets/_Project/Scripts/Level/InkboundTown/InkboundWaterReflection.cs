@@ -12,11 +12,30 @@ public sealed class InkboundWaterReflection : MonoBehaviour
     RenderTexture texture;
     float next;
     bool rendering;
+    readonly Plane[] planes=new Plane[6];
+
+    bool RiverInView(Camera camera)
+    {
+        var pos=camera.transform.position;
+        // At streetside eye height a row of solid houses separates the market from the water.
+        if(Mathf.Abs(pos.x)>21f && pos.y<5.8f)return false;
+        GeometryUtility.CalculateFrustumPlanes(camera,planes);
+        for(int i=0;i<14;i++)
+        {
+            float z=-72+i*12;
+            var centre=new Vector3(Mathf.Sin((z+12)*.035f)*3.8f,waterHeight,z);
+            float radius=pos.y>11?210:35;
+            if((centre-pos).sqrMagnitude<radius*radius &&
+               GeometryUtility.TestPlanesAABB(planes,new Bounds(centre,new Vector3(14,.38f,12.2f))))return true;
+        }
+        return false;
+    }
     void LateUpdate()
     {
         Camera source=Camera.main;
         if(!source || rendering || Time.unscaledTime<next)return;
-        next=Time.unscaledTime+1/updatesPerSecond;
+        next=Time.unscaledTime+1/Mathf.Max(1,updatesPerSecond);
+        if(!RiverInView(source))return;
         RefreshFor(source);
     }
     public void RefreshFor(Camera source)
@@ -53,6 +72,7 @@ public sealed class InkboundWaterReflection : MonoBehaviour
     void OnDisable()
     {
         Shader.SetGlobalFloat("_InkTownReflectionReady",0);
+        Shader.SetGlobalTexture("_InkTownReflection",null);
         if(reflection)Destroy(reflection.gameObject);
         if(texture){texture.Release();Destroy(texture);}
     }

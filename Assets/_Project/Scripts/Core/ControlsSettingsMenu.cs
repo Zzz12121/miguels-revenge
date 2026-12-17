@@ -113,7 +113,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         layoutButton = UIKit.Button("PadLayout", root, "", new Vector2(520f, 205f), new Vector2(330f, 60f), ToggleLayout, 28);
 
         // 按鍵列表：兩欄
-        var actions = InputBindings.Visible;   // 暫時拿掉的技能 2~4 不列出來
+        var actions = InputBindings.Visible;
         int perColumn = Mathf.CeilToInt(actions.Length / 2f);
         for (int i = 0; i < actions.Length; i++)
         {

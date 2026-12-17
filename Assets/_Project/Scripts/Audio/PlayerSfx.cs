@@ -177,6 +177,7 @@ public sealed class PlayerSfx : MonoBehaviour
     {
         UseFleshStab();   // 換場景後打擊回饋是新的一個
         if (target != null) SwingConnected();
+        if (CalligraphyAttackContext.Current.voiced) return;
         // 一刀砍中好幾個敵人時只墊一次，不然會疊得很大聲
         if (Time.time - lastHitSound < 0.05f) return;
         lastHitSound = Time.time;

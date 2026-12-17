@@ -33,7 +33,18 @@ public class PlayerHealth : MonoBehaviour
     /// 找到場景裡真正的玩家（會移動的那個物件）。
     /// 不要用 FindWithTag("Player").transform.root：PlayerRig 的根物件不會跟著角色移動。
     /// </summary>
-    public static PlayerHealth Find() => FindAnyObjectByType<PlayerHealth>();
+    public static PlayerHealth Find()
+    {
+        // The town has thousands of renderers. HUD and checkpoint queries should not
+        // each scan the whole scene. Reacquire immediately on replacement or unload.
+        if (!currentPlayer || !currentPlayer.gameObject.activeInHierarchy)
+            currentPlayer = FindAnyObjectByType<PlayerHealth>();
+        return currentPlayer;
+    }
+
+    static PlayerHealth currentPlayer;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ForgetPlayer() => currentPlayer = null;
 
     public event System.Action OnDied;
     public event System.Action OnRespawned;
@@ -165,6 +176,14 @@ public class PlayerHealth : MonoBehaviour
                 knockback *= combat.guardPushback;
             }
         }
+        // The heavy sword art still takes damage. Keep the hit receipt, health and
+        // death flow, but suppress flinch, airborne reactions and forced movement.
+        if (controller && controller.SwordFootwork && !guarded)
+        {
+            knockback = Vector3.zero;
+            applyHitStun = flinch = false;
+            reaction = PlayerHitReaction.Auto;
+        }
         // 能力植物：閃避 / 護盾，整下傷害不算
         if (perks == null) perks = GetComponent<PlayerPerks>();
         if (perks != null && perks.TryNegateHit()) return false;
@@ -232,6 +251,7 @@ public class PlayerHealth : MonoBehaviour
             LastReaction = resolved;
             if (resolved == PlayerHitReaction.KnockedFlying && Health > 0f)
             {
+                PlayerSkillAvailability.CancelActive(this);   // 被擊倒：正在放的技能、大招、招式全部中斷
                 if (knockDownRoutine != null) StopCoroutine(knockDownRoutine);
                 knockDownRoutine = StartCoroutine(KnockDownRoutine());
             }
@@ -240,7 +260,10 @@ public class PlayerHealth : MonoBehaviour
         if (!guarded)   // 防禦擋下的：悶響和鏡頭震動由 PlayerCombat 的防禦處理（比較輕）
         {
             ThirdPersonCamera.ShakeMain(0.15f, 0.2f);
-            GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, hurtThumpVolume, 0.85f, 0.08f, 0.3f);
+            float thump = hurtThumpVolume;
+            if (CalligraphyPlayerHitGate.DeliveringPaintingDamage && InkboundSumi.At(this))
+                thump *= Mathf.Lerp(.236f, .64f, Mathf.InverseLerp(6f, 29f, amount));
+            GameAudio.Play("SFX/Gen/hit_impact_" + Random.Range(1, 5), transform.position + Vector3.up, thump, 0.85f, 0.08f, 0.3f);
         }
         if (Health > 0f && !guarded) PlayHurtVoice(); // 這一下打死：不叫一般的受擊聲，由 Die 播倒下的聲音；防禦擋下的不叫
         if (Health <= 0f) Die(deathReason);
@@ -363,6 +386,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (IsDead) return;
         IsDead = true;
+        PlayerSkillAvailability.CancelActive(this);   // 倒下：正在放的技能、大招、招式全部中斷
         CombatHitStop.Cancel();
         combat?.CancelTransientActions();
         controller.ResetMotion();

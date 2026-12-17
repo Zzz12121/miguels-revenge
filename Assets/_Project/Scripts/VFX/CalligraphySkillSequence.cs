@@ -100,6 +100,11 @@ public sealed class CalligraphySkillSequence : MonoBehaviour
         // This original prefab's ground impact ring is delayed until the falling beam lands.
         // Observe the actual burst, so changing playback speed cannot desynchronise damage.
         while(fall && !fall.HasLiveParticles("Ring_Halo_faded_add_soft"))yield return null;
+        if(fall && PlayerInkArts.ScatterIncoming(transform.position+Vector3.up*2.7f,transform.position,.49f))
+        {
+            Destroy(gameObject);
+            yield break;
+        }
         if(fall){ImpactAt=Time.time;CalligraphyAudio.RuneImpact(transform.position);}
         if(fall)CalligraphyVisualContact.Publish(transform,transform.position,transform.position+Vector3.up*2,settings.hitRadius,Vector3.down*10);
         if(fall && player && CalligraphyPlayerHitGate.Touches(player,transform.position,transform.position+Vector3.up*1.7f,settings.hitRadius*(settings.scale/.45f)))
@@ -157,6 +162,8 @@ public sealed class CalligraphySkillSequence : MonoBehaviour
                     waveMesh.GetVertices(waveVertices);
                     waveMesh.GetTriangles(waveTriangles,0);
                     if(light){waveMesh.GetUVs(0,waveUV);ps.GetCustomParticleData(customData,ParticleSystemCustomData.Custom1);}
+                    var art=PlayerInkArts.Ward;
+                    bool removed=false;
                     int verticesPerParticle=waveVertices.Count/count;
                     if(verticesPerParticle==0)continue;
                     for(int i=0;i<count;i++)
@@ -203,6 +210,22 @@ public sealed class CalligraphySkillSequence : MonoBehaviour
                         if(Mathf.Abs(tiling)<.00001f)continue;
                         float minV=(PulseTextureMin-translation)/tiling-Mathf.Max(previous,offset);
                         float maxV=(PulseTextureMax-translation)/tiling-Mathf.Min(previous,offset);
+                        if(art)
+                        {
+                            for(int k=0;k<art.GuardPoints;k++)
+                            {
+                                var point=art.GuardPoint(k);
+                                if(point.y>bounds.max.y+settings.pulseContactHeight+art.GuardSize||
+                                   point.y<bounds.min.y-art.GuardSize||
+                                   !TouchesMesh(point,renderer.transform.position,begin,end,art.GuardSize,minV,maxV))continue;
+                                art.Scatter(point);
+                                particles[i].remainingLifetime=-1;
+                                removed=true;
+                                contacted.Add(key);
+                                break;
+                            }
+                            if(particles[i].remainingLifetime<=0)continue;
+                        }
                         if(!TouchesMesh(foot,renderer.transform.position,begin,end,bodyRadius,minV,maxV))continue;
                         // A jumped/blocked/rolled-over wave is spent as soon as it passes in XZ.
                         // Landing in its old cone must never turn it into a delayed hit.
@@ -215,6 +238,7 @@ public sealed class CalligraphySkillSequence : MonoBehaviour
                             CalligraphyPlayerControl.Reaction.LightLaunch,settings.controlSeconds,new Vector2(settings.knockbackSpeed,settings.launchSpeed));
                         nextHit=Time.time+settings.hitInterval;
                     }
+                    if(removed)ps.SetParticles(particles,count);
                 }
                 // The remaining ink stain is decoration once the impact ring has died.
                 if(!light && slamContact && slamImpactActive)

@@ -99,6 +99,7 @@ public class PlayerHitFeedback : MonoBehaviour
         var camera = Camera.main ? Camera.main.GetComponent<ThirdPersonCamera>() : null;
         if (camera) camera.ImpactAt(point, finishing ? finishShake : heavy ? heavyShake : lightShake, .12f);
 
+        if (CalligraphyAttackContext.Current.voiced) return;
         string clip = surface switch { ImpactSurface.Rock => rockSound, ImpactSurface.Wood => woodSound, _ => fleshSound };
         float pitch = surface == ImpactSurface.Rock ? 1.45f : heavy ? 0.85f : 1f;
         if (surface == ImpactSurface.Flesh && !layerFleshAudio) return;

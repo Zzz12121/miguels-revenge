@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 ///   2. 起跳：拋物線跳到敵人頭上
 ///   3. 蓄力：在敵人頭頂停一下（世界稍微變慢）——腰腹往後伸展成弓形、劍往後拉到腦後、雙腳也往後收，
 ///            手上聚光、手把震動越來越強
-///   4. 下劈：整個人往前收、雙手往下全力砍，直直砸到敵人面前的地上（傷害 baseDamage × cleaveMultiplier）
+///   4. 下劈：整個人往前收、雙手往下全力砍，直直砸到敵人面前的地上（傷害 = 揮砍 × slashMultiple，3.4 倍的揮砍）
 ///   5. 落地：地面震波，旁邊的敵人也會被震到（shockDamage），蹲低緩衝再站起來
 /// 整段無敵；附近沒有敵人時不會發動（照常跳 / 攻擊）。
 /// 屬於一般招式：不需要、也不消耗技能條（SkillGauge）；打中跟普攻一樣會累積技能條，對強敵也沒有技能傷害上限。
@@ -24,7 +24,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     [Tooltip("按了跳躍之後，多久內按攻擊算數")]
     public float comboWindow = .5f;
     [Tooltip("冷卻時間（秒）：招式整段做完之後才開始算，冷卻中再按不會發動")]
-    public float cooldown = 1.5f;
+    public float cooldown = 5f;
 
     [Header("找目標")]
     public float searchRadius = 11f;
@@ -45,10 +45,11 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     public float takeoffDistance = 2.4f;
 
     [Header("傷害")]
-    public float baseDamage = 40f;
-    public float cleaveMultiplier = 2.5f;
+    [Tooltip("下劈的傷害是大刀揮砍一下的幾倍（PlayerLoadout.SlashDamage）")]
+    public float slashMultiple = 3.4f;   // 原本 2 倍再 ×1.7
+    [Tooltip("落地震波打到旁邊敵人的傷害是揮砍的幾倍")]
+    public float shockSlashMultiple = .5f;
     public float shockRadius = 3.2f;
-    public float shockDamage = 25f;
 
     public bool Playing { get; private set; }
     /// <summary>冷卻剩幾秒（招式進行中 = 還沒開始算，回傳整段 cooldown）。給 MoveCooldownHud 畫圓形倒數</summary>
@@ -62,6 +63,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     Animator animator;
     LeapCleavePose pose;
     float nextUse, groundOffset;
+    SkillBurstFx slashFx;      // 下劈的刀光：劈完停止記錄刀的路徑
     ParticleSystem handTrail;   // 下劈時右手拖的光：招式結束就停掉（掛在手上不會自己消失）
 
     // 判定：按住衝刺時按了跳躍的時間
@@ -241,6 +243,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             if (chargeTimeScale < .999f && Time.timeScale > .99f) { savedTimeScale = CombatHitStop.CaptureTimeScale(); Time.timeScale = chargeTimeScale; slowed = true; }
             Play("Fall", .1f);
             Vector3 hover = transform.position;
+            SkillBurstFx.LeapBladeAura(weapon, chargeSeconds + strikeSeconds + .12f);   // 蓄力：刀身冒藍光
             float nextSpark = 0f;
             for (float t = 0f; t < chargeSeconds; t += Time.unscaledDeltaTime)
             {
@@ -260,7 +263,6 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             if (slowed) { Time.timeScale = savedTimeScale; slowed = false; }
 
             // ── 4. 下劈：全力往下砍，砸到敵人面前 ──
-            if (rightHand != null) handTrail = CombatVFX.Trail(rightHand, new Color(.85f, .95f, 1f), .3f);
             GameAudio.Play("SFX/Gen/swing_whoosh_2", transform.position, 1f, .75f, .05f, 1f, 25f);
             Vector3 strikeFrom = transform.position;
             Vector3 landing = target.position - dir * (enemyRadius + .55f);
@@ -272,17 +274,24 @@ public sealed class LeapCleaveStrike : MonoBehaviour
                 float e = u * u;   // 越砍越快
                 transform.position = Vector3.Lerp(strikeFrom, landing, e);
                 if (pose != null) { pose.strike = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / .55f)); pose.arch = 1f - pose.strike; }
+                // 細的藍色刀光＋劍氣：頭頂轉刀那一下不畫，刀轉到前面、開始往下劈才沿著刀尖的路徑畫
+                if (slashFx == null && u >= .35f)
+                {
+                    slashFx = SkillBurstFx.LeapSlash(weapon, transform);
+                    if (rightHand != null && handTrail == null) handTrail = CombatVFX.Trail(rightHand, new Color(.85f, .95f, 1f), .3f);
+                }
                 if (!hit && u >= .45f) { hit = true; Cleave(target, damageable); }
                 yield return null;
             }
             transform.position = landing;
             if (!hit) Cleave(target, damageable);
             CombatVFX.EndTrail(handTrail); handTrail = null;
+            if (slashFx != null) { slashFx.EndSlash(); slashFx = null; }
 
             // ── 5. 落地震波 ──
             Vector3 groundPoint = landing - Vector3.up * groundOffset;
-            ShockwaveFx.Spawn(groundPoint + Vector3.up * .1f, shockRadius, .35f, .35f);
-            CombatVFX.Ring(groundPoint + Vector3.up * .05f, new Color(.9f, .95f, 1f), shockRadius);
+            ShockwaveFx.Spawn(groundPoint + Vector3.up * .1f, shockRadius * 1.3f, .45f, .5f);   // 落地的空氣波
+            SkillBurstFx.LeapImpact(groundPoint + dir * (enemyRadius + .35f), dir, shockRadius, transform);   // 敵人身上冒藍色火焰牆、地面破碎
             for (int i = 0; i < 6; i++)
                 CombatVFX.Puff(groundPoint + Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward * .6f + Vector3.up * .05f,
                                Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward, new Color(.75f, .7f, .6f, .6f));
@@ -309,11 +318,18 @@ public sealed class LeapCleaveStrike : MonoBehaviour
         if (TargetGone(target, damageable)) return;
         Vector3 point = target.position + Vector3.up * 1.2f;
         // 一般招式：沒有強敵的技能傷害上限；打中算普攻，會累積技能條
-        float dealt = baseDamage * cleaveMultiplier;
-        damageable.TakeDamage(dealt, point);
-        combat.ReportSkillHit(dealt, damageable, point, true, countsAsSkill: false);
-        CombatVFX.Slash(point + Vector3.up * .6f, Vector3.down, new Color(.9f, .97f, 1f));
-        CombatVFX.Impact(point, new Color(1f, .8f, .4f));
+        float dealt = PlayerLoadout.SlashDamage(combat) * slashMultiple;   // 3.4 倍的揮砍
+        // 血改成往左右兩側一起噴（不用命中時那一道隨機方向的）
+        HitBloodSpray.Hold = true;
+        try
+        {
+            damageable.TakeDamage(dealt, point);
+            combat.ReportSkillHit(dealt, damageable, point, true, countsAsSkill: false);
+        }
+        finally { HitBloodSpray.Hold = false; }
+        var cam = Camera.main;
+        HitBloodSpray.BurstSides(damageable, point, cam != null ? cam.transform.right : transform.right);
+        CombatVFX.Impact(point, new Color(.6f, .85f, 1f));
         GameAudio.Play("SFX/RPG/knifeSlice", point, 1f, .7f, .05f, 1f, 35f);
     }
 
@@ -326,6 +342,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             var d = c.GetComponentInParent<IDamageable>();
             if (d == null || d.IsDead || !done.Add(d) || !(d is Component owner)) continue;
             Vector3 p = c.ClosestPoint(center + Vector3.up);
+            float shockDamage = PlayerLoadout.SlashDamage(combat) * shockSlashMultiple;
             d.TakeDamage(shockDamage, p);
             combat.ReportSkillHit(shockDamage, d, p, false, countsAsSkill: false);
         }
@@ -334,6 +351,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     void Cleanup()
     {
         CombatVFX.EndTrail(handTrail); handTrail = null;
+        if (slashFx != null) { slashFx.EndSlash(); slashFx = null; }
         if (!Playing) return;
         Playing = false;
         PadRumble.Release();   // 招式做完：震動不要拖著
@@ -349,6 +367,9 @@ public sealed class LeapCleaveStrike : MonoBehaviour
         if (animator != null && animator.isActiveAndEnabled) animator.CrossFadeInFixedTime("Idle", .15f, 0, 0f);
         if (motor != null) { motor.ResetMotion(); motor.UnlockActions(); }
     }
+
+    /// <summary>被擊倒等外力打斷：馬上停下招式、還原（PlayerSkillAvailability.CancelActive）</summary>
+    public void Interrupt() { if (!Playing) return; StopAllCoroutines(); Cleanup(); }
 
     void OnDisable() { StopAllCoroutines(); Cleanup(); }
 

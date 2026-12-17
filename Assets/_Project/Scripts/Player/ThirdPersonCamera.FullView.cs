@@ -101,7 +101,7 @@ public partial class ThirdPersonCamera
     }
 
     /// <summary>從注視點往後（pitch, yaw 的反方向）最遠能放鏡頭的距離：只算「大東西」</summary>
-    float ClearDistance(Vector3 lookPoint, float pitchDeg, float maxDist)
+    float ClearDistance(Vector3 lookPoint, float pitchDeg, float maxDist, float yaw)
     {
         Vector3 back = -(Quaternion.Euler(pitchDeg, yaw, 0f) * Vector3.forward);
         int n = Physics.SphereCastNonAlloc(lookPoint, collisionRadius, back, viewHits, maxDist, collisionMask, QueryTriggerInteraction.Ignore);
@@ -116,19 +116,19 @@ public partial class ThirdPersonCamera
     }
 
     /// <summary>在 LateUpdate 裡呼叫：決定鏡頭最後的角度和距離，並隱藏擋住角色的小東西</summary>
-    void KeepPlayerVisible(Vector3 lookPoint, ref Quaternion rotation, ref float dist)
+    void KeepPlayerVisible(Vector3 lookPoint, ref Quaternion rotation, ref float dist, float pitch, float yaw)
     {
         float need = Mathf.Min(dist, fullViewMinDistance);
         float want = 0f;
         bool canRaise = aimBlend < 0.3f && maxAutoRaise > 0f;
-        if (canRaise && ClearDistance(lookPoint, pitch, dist) < need)
+        if (canRaise && ClearDistance(lookPoint, pitch, dist, yaw) < need)
         {
             // 往上抬，找第一個「拉近也不用比 need 更近」的角度；都不行就選空間最大的那個
             float bestClear = -1f, bestOff = maxAutoRaise;
             for (float off = 8f; off <= maxAutoRaise + 0.01f; off += 7f)
             {
                 float p = Mathf.Min(pitch + off, 85f);
-                float c = ClearDistance(lookPoint, p, dist);
+                float c = ClearDistance(lookPoint, p, dist, yaw);
                 if (c >= need) { bestOff = off; bestClear = c; break; }
                 if (c > bestClear) { bestClear = c; bestOff = off; }
             }
@@ -140,7 +140,7 @@ public partial class ThirdPersonCamera
 
         float finalPitch = Mathf.Min(pitch + autoPitch, 85f);
         rotation = Quaternion.Euler(finalPitch, yaw, 0f);
-        float clearDistance = Mathf.Min(dist, ClearDistance(lookPoint, finalPitch, dist));
+        float clearDistance = Mathf.Min(dist, ClearDistance(lookPoint, finalPitch, dist, yaw));
         if (resolvedViewDistance < 0f || clearDistance < resolvedViewDistance)
         {
             resolvedViewDistance = clearDistance;

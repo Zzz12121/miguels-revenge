@@ -326,6 +326,13 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
             if (u > 1f) next = end + (end - start).normalized * (traveled - total) + Vector3.down * (traveled - total) * 0.15f;
 
             Vector3 step = next - prev;
+            if (PlayerInkArts.ScatterIncoming(prev, next, trail.widthMultiplier * .8f))
+            {
+                flying = false;
+                trail.Clear();
+                Destroy(gameObject);
+                return;
+            }
             if (step.sqrMagnitude > 0f)
             {
                 var hits = Physics.RaycastAll(prev, step.normalized, step.magnitude, ~0, QueryTriggerInteraction.Ignore);

@@ -143,7 +143,7 @@ public class AutoSave : MonoBehaviour
     void OnGUI()
     {
         float since = Time.unscaledTime - shownAt;
-        if (since > 2.6f || string.IsNullOrEmpty(shownReason) || GameUI.OverlayOpen) return;
+        if (since > 2.6f || string.IsNullOrEmpty(shownReason) || GameUI.OverlayOpen || InkboundFinale.InSequence) return;
         GUI.depth = -900;
         if (style == null)
         {
@@ -153,7 +153,8 @@ public class AutoSave : MonoBehaviour
         float a = Mathf.Clamp01(since / 0.25f) * Mathf.Clamp01((2.6f - since) / 0.6f);
         string text = $"已自動存檔　{shownReason}";
         using var hud = GameUI.Hud();   // 右下角：跟道具格一起照螢幕大小放大
-        var r = new Rect(0f, GameUI.HudH - 64f, GameUI.HudW - 36f, 26f);
+        bool hasScroll = UnknownScrollPickup.Has(PlayerHealth.Find());   // 身上有無名卷軸：右下角顯示卷軸提示，存檔字樣移到上面
+        var r = new Rect(0f, hasScroll ? 42f : GameUI.HudH - 64f, GameUI.HudW - 36f, 26f);
         if (MenuSkin.Cloth != null)
         {
             // 一小塊破紙，上面墨色的字（跟其他提示同一個風格）

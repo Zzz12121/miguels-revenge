@@ -84,6 +84,7 @@ public class SkeletonCentipedeAnimationPreview : MonoBehaviour
 
     void Update()
     {
+        if(InkboundFinale.InSequence)return;
         var kb = Keyboard.current;
         if (kb == null) return;
         if (kb.digit5Key.wasPressedThisFrame) PlayStep(current + 1);
@@ -178,6 +179,7 @@ public class SkeletonCentipedeAnimationPreview : MonoBehaviour
 
     void OnGUI()
     {
+        if(InkboundFinale.InSequence)return;
         GUILayout.BeginArea(new Rect(12, Screen.height * 0.1f, 260, 560), GUI.skin.box);
         GUILayout.Label("百足駭骨 動畫預覽");
         string next = steps[(current + 1) % steps.Length].label;

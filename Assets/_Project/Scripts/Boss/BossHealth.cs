@@ -24,6 +24,8 @@ public class BossHealth : MonoBehaviour, IDamageable
     public bool ShowDefeatLabel { get; set; } = true;
     /// <summary>無敵（例如進入二階段的怒吼時）</summary>
     public bool Invulnerable { get; set; }
+    // Owned by a scripted encounter. Clamp before notifying listeners, including lethal overkill.
+    public float SurvivalFloor { get; set; }
     /// <summary>
     /// 完全不能攻擊：不扣血，玩家的追擊招式也不會選牠當目標（例如百足駭骨繞圈時，追著牠跳會跳出地圖）。
     /// 跟 Invulnerable 分開：Invulnerable 由各個 Boss 的階段流程開關，兩邊不會互相蓋掉。
@@ -55,10 +57,13 @@ public class BossHealth : MonoBehaviour, IDamageable
     {
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (IsDead || Invulnerable || Untouchable || amount <= 0f) return;
-        Health = Mathf.Max(0f, Health - amount);
+        if (Health <= SurvivalFloor) return;
+        float before = Health;
+        Health = Mathf.Max(SurvivalFloor, Health - amount);
+        if (SurvivalFloor > 0f) amount = before - Health;
         lastHitTime = Time.time;
         // 受傷音效：低沉的碎石聲（石頭 / 骨頭類的 Boss）；人形的 Boss 把 hurtSound 清空，砍中的聲音交給玩家的打擊回饋
-        if (!string.IsNullOrEmpty(hurtSound))
+        if (!string.IsNullOrEmpty(hurtSound) && !CalligraphyAttackContext.Current.voiced)
             GameAudio.Play(hurtSound, transform.position + Vector3.up * 2f, 0.7f, Random.Range(0.55f, 0.7f), 0f, 1f, 60f);
         OnDamaged?.Invoke(amount);
         if (Health <= 0f) Die();
@@ -69,7 +74,7 @@ public class BossHealth : MonoBehaviour, IDamageable
     {
         if (IsDead) return;
         float before = Health;
-        Health = Mathf.Clamp(value, 0f, maxHealth);
+        Health = Mathf.Clamp(value, SurvivalFloor, maxHealth);
         lastHitTime = Time.time;
         if (Health < before) OnDamaged?.Invoke(before - Health);
         if (Health <= 0f) Die();
@@ -128,6 +133,7 @@ public class BossHealth : MonoBehaviour, IDamageable
     // ---------- Boss 血條 ----------
     void OnGUI()
     {
+        if(InkboundFinale.InSequence)return;
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (!ShowBar) return;
         if (IsDead && Time.time - deathTime > 5f) return; // 擊敗 5 秒後收起血條

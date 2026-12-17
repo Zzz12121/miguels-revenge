@@ -16,25 +16,33 @@ public sealed class InkboundDisturbanceSource : MonoBehaviour
     public Vector3 From {get;private set;}
     public Vector3 To {get;private set;}
     public Vector3 Velocity {get;private set;}
+    public Vector3 LastFrom {get;private set;}
+    public Vector3 LastTo {get;private set;}
+    public bool HasSweep=>shape==Shape.BodyCapsule && !visualSweep && established;
+    public bool Effect=>visualSweep;
+    bool established;
+    PlayerHealth health;
     public float Intensity => !onlyWhileMoving || Velocity.magnitude>=minimumSpeed?strength:0;
     Vector3 previous;
     bool visualSweep;
     public void SetVisualSweep(Vector3 from,Vector3 to,float size,Vector3 velocity)
     {visualSweep=true;From=from;To=to;radius=size;Velocity=Vector3.ClampMagnitude(velocity,18);strength=1;}
-    void OnEnable(){previous=transform.position;From=To=previous;if(!Active.Contains(this))Active.Add(this);}
+    void OnEnable(){health=GetComponent<PlayerHealth>();established=false;previous=transform.position;LastFrom=LastTo=From=To=previous;if(!Active.Contains(this))Active.Add(this);}
     void OnDisable(){Active.Remove(this);}
     void LateUpdate()
     {
         if(Time.deltaTime<=0||visualSweep)return;
         Vector3 position=transform.position;
+        LastFrom=From;LastTo=To;
         Velocity=Vector3.ClampMagnitude((position-previous)/Mathf.Max(.001f,Time.deltaTime),18);
         if(shape==Shape.BodyCapsule)
         {
-            var health=GetComponent<PlayerHealth>();
             Vector3 foot=health?new Vector3(position.x,health.FeetY,position.z):position;
             From=foot+transform.rotation*localBottom;To=foot+transform.rotation*localTop;
         }
-        else {From=shape==Shape.SweptTip?previous:position;To=position;}
+        else {From=shape==Shape.SweptTip&&(position-previous).sqrMagnitude<36?previous:position;To=position;}
+        if(!established||(position-previous).sqrMagnitude>9){LastFrom=From;LastTo=To;}
+        established=true;
         previous=position;
     }
     public static Vector3 Closest(Vector3 point,Vector3 from,Vector3 to)

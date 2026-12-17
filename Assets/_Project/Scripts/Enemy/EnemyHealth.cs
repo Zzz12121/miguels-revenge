@@ -128,6 +128,18 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         if (Health <= 0f) Die();
     }
 
+    /// <summary>
+    /// 持續傷害（例如弓大招的中毒）：只扣血，不擊退、不播受傷音效、不觸發 OnDamaged（敵人不會每跳一次毒就被打斷 / 閃白）。
+    /// 「固定被打幾下就死」（hitsToKill）的敵人不吃持續傷害
+    /// </summary>
+    public void TakeQuietDamage(float amount)
+    {
+        if (!CalligraphyWorldIsolation.Allows(transform)) return;
+        if (IsDead || amount <= 0f || hitsToKill > 0) return;
+        Health = Mathf.Max(0f, Health - amount);
+        if (Health <= 0f) Die();
+    }
+
     /// <summary>打中點是不是要害：碰撞膠囊頂端（頭），或是背面（從背後打）</summary>
     public bool IsWeakPoint(Vector3 hitPoint)
     {

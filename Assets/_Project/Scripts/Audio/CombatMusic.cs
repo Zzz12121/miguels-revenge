@@ -91,7 +91,7 @@ public sealed class LowHealthHeartbeat : MonoBehaviour
     {
         if (player == null && Time.frameCount % 30 == 0) player = PlayerHealth.Find(); // 換場景後重新找（不要每幀找）
         var hp = player;
-        if (UpdateLoop(hp)) return;
+        if (UpdateLoop(hp) || InkboundFinale.InSequence) return;
         if (hp == null || hp.IsDead || hp.maxHealth <= 0f || GameUI.OverlayOpen) return;
         float ratio = hp.Health / hp.maxHealth;
         if (ratio >= Threshold || ratio <= 0f) { nextBeat = 0f; return; }
@@ -120,7 +120,7 @@ public sealed class LowHealthHeartbeat : MonoBehaviour
         if (loop == null) return false;
 
         float target = 0f, pitch = 1f;
-        if (hp != null && !hp.IsDead && hp.maxHealth > 0f && !GameUI.OverlayOpen)
+        if (hp != null && !hp.IsDead && hp.maxHealth > 0f && !GameUI.OverlayOpen && !InkboundFinale.InSequence)
         {
             float ratio = hp.Health / hp.maxHealth;
             if (ratio > 0f && ratio < LoopThreshold)

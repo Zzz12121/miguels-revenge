@@ -74,8 +74,8 @@ public class GameAudioHost : MonoBehaviour
     void Update()
     {
         if (music == null || !music.isPlaying) return;
-        float target = musicTarget * GameAudio.MusicVolume;
-        music.volume = Mathf.MoveTowards(music.volume, target, musicFadeSpeed * Time.unscaledDeltaTime);
+        float target = musicTarget * GameAudio.MusicVolume * InkboundFinale.SceneMusic * PlayerInkArts.Ambience;
+        music.volume = Mathf.MoveTowards(music.volume, target, (InkboundFinale.Current && InkboundFinale.Current.Playing ? 2f : musicFadeSpeed) * Time.unscaledDeltaTime);
         if (stopWhenSilent && music.volume <= 0.0001f)
         {
             music.Stop();

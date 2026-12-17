@@ -50,6 +50,10 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
     public float dashDustInterval = 0.07f;
     [Tooltip("衝刺塵土大小（尾巴長度的倍數）")]
     public float dashDustScale = 0.45f;
+    [Tooltip("勾起來 = 原本的衝刺塵土（每 0.07 秒噴一大團，會蓋滿畫面）；關掉 = 腳下沿路徑貼地冒煙 + 起步 / 收尾各一小團")]
+    public bool heavyDashDust = false;
+    [Tooltip("heavyDashDust 關掉時，起步 / 收尾那一團塵土的大小倍率（相對原本）")]
+    public float lightDashBurstScale = 0.35f;
     public string tailBaseBone = "bone_4";
 
     [Header("骨頭（Tripo 骨架編號）")]
@@ -113,6 +117,7 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
         driver.DashEnd -= OnDashEnd;
         driver.AttackImpact -= OnImpact;
         dashing = false;
+        if (dashTrail != null) dashTrail.Emit(false, dashTrail.transform.position);
     }
 
     void Update()
@@ -121,7 +126,12 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
         UpdateTrail(left);
         UpdateTrail(tail);
 
-        if (dashing && Time.time >= nextDashDust && tail != null)
+        if (dashing && !heavyDashDust)
+        {
+            if (dashTrail == null) dashTrail = SkeletonCentipedeEncircleTrailFx.Create(transform, SmokeMaterial());
+            dashTrail.Emit(true, Ground(transform.position));
+        }
+        else if (dashing && Time.time >= nextDashDust && tail != null)
         {
             nextDashDust = Time.time + dashDustInterval;
             // 塵土從身體中段和尾巴附近輪流噴，看起來是整排腳在刨地
@@ -193,10 +203,22 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
         tail.trail.emitting = true;
     }
 
+    SkeletonCentipedeEncircleTrailFx dashTrail;
+
+    /// <summary>沿用原本塵土（tailDustPrefab）的煙霧材質</summary>
+    Material SmokeMaterial()
+    {
+        var r = tailDustPrefab != null ? tailDustPrefab.GetComponentInChildren<ParticleSystemRenderer>(true) : null;
+        return r != null ? r.sharedMaterial : null;
+    }
+
+    /// <summary>起步 / 收尾那一團塵土的大小：沒勾 heavyDashDust 就縮小</summary>
+    float Burst(float multiple) => tail.length * dashDustScale * multiple * (heavyDashDust ? 1f : lightDashBurstScale);
+
     void OnDashCharge()
     {
         if (tail == null) return;
-        Spawn(tailDustPrefab, Ground(transform.position), tail.length * dashDustScale * 1.3f);
+        Spawn(tailDustPrefab, Ground(transform.position), Burst(1.3f));
     }
 
     void OnDashStart()
@@ -211,18 +233,19 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
             blade.emitUntil = float.MaxValue;
             blade.trail.emitting = true;
         }
-        if (tail != null) Spawn(tailDustPrefab, Ground(tail.tip.position), tail.length * dashDustScale * 2f);
+        if (tail != null) Spawn(tailDustPrefab, Ground(tail.tip.position), Burst(2f));
     }
 
     void OnDashEnd()
     {
         dashing = false;
+        if (dashTrail != null) dashTrail.Emit(false, dashTrail.transform.position);
         foreach (var blade in new[] { right, left, tail })
             if (blade != null) blade.emitUntil = Time.time + 0.05f;
         if (tail != null)
         {
             Vector3 front = right != null && left != null ? (right.tip.position + left.tip.position) * 0.5f : transform.position;
-            Spawn(tailDustPrefab, Ground(front), tail.length * dashDustScale * 1.8f);
+            Spawn(tailDustPrefab, Ground(front), Burst(1.8f));
         }
     }
 

@@ -115,7 +115,7 @@ public class ThirdPersonController : MonoBehaviour
     /// <summary>翻滾已經滾了全程距離的幾成（0～1，動畫用：身體轉的角度跟著實際滾的距離）</summary>
     public float RollTravelFraction => IsRolling || rollPending ? Mathf.Clamp01(rollProgress / Mathf.Max(.01f, rollDistance)) : 0f;
     public float RollNormalizedTime => IsRolling ? Mathf.Clamp01(rollElapsed / Mathf.Max(.01f, rollDuration)) : 0f;
-    public bool IsControlImmune => IsRolling || IsAirDashing || IsScriptedMoving;
+    public bool IsControlImmune => IsRolling || IsAirDashing || IsScriptedMoving || SwordFootwork;
     public event System.Action OnRollStarted;
     public event System.Action OnRollEnded;
 
@@ -320,6 +320,7 @@ public class ThirdPersonController : MonoBehaviour
     /// <summary>僵直 seconds 秒（不能用翻滾取消：被打飛、毒氣、技能控制…）</summary>
     public void Stun(float seconds)
     {
+        if (SwordFootwork) return;
         stunUntil = Mathf.Max(stunUntil, Time.time + seconds);
         hitStunCancelable = false;
         dodgeBuffer.Clear();
@@ -339,6 +340,7 @@ public class ThirdPersonController : MonoBehaviour
     /// </summary>
     public void HitStun(float seconds, bool newHit = true)
     {
+        if (SwordFootwork) return;
         bool hardStun = IsStunned && !hitStunCancelable;   // 已經在不能取消的僵直裡：照舊
         stunUntil = Mathf.Max(stunUntil, Time.time + seconds);
         playerCombat?.ClearBufferedInput();
@@ -615,6 +617,7 @@ public class ThirdPersonController : MonoBehaviour
                 camRight = Vector3.Cross(Vector3.up, camForward);
             }
             moveDir = camForward * input.y + camRight * input.x; // 長度 <= 1
+            if (SwordFootwork) { moveDir = Vector3.zero; sprint = jumpPressed = rollPressed = false; }
             rollInput = moveDir;
             if (IsStunned)
             {
@@ -688,7 +691,7 @@ public class ThirdPersonController : MonoBehaviour
 
         // ---- 3. 角色轉向移動方向 ----
         // 鎖定敵人（沒在衝刺）：站著不動也一直轉向敵人
-        if ((moveDir.sqrMagnitude > 0.001f || LockOnStrafing) && !lockRotation)
+        if ((moveDir.sqrMagnitude > 0.001f || LockOnStrafing) && !lockRotation && !SwordFootwork)
         {
             Vector3 facing = LockOnStrafing ? lockFacing : moveDir;
             float targetAngle = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
@@ -834,10 +837,30 @@ public class ThirdPersonController : MonoBehaviour
         }
     }
 
-    void TryStartRoll(Vector3 requestedDirection)
+    // The skill owns only the horizontal step. Gravity, hurt response and the ordinary
+    // roll payment / invulnerability window still belong to the controller.
+    internal bool SwordFootwork { get; set; }
+    internal bool LockedOutsideSwordArt => actionLocks > (SwordFootwork ? 1 : 0);
+    internal Vector3 SwordInput(out bool dodge)
+    {
+        Vector2 input = ReadMoveInput(out _,out _,out dodge);
+        if (!playerCamera && cameraTransform) playerCamera = cameraTransform.GetComponent<ThirdPersonCamera>();
+        Vector3 forward = playerCamera ? playerCamera.PlanarForward :
+            cameraTransform ? Vector3.ProjectOnPlane(cameraTransform.forward,Vector3.up).normalized : transform.forward;
+        return forward * input.y + Vector3.Cross(Vector3.up,forward) * input.x;
+    }
+    internal bool RollOutOfSwordArt(Vector3 direction)
+    {
+        if (!SwordFootwork || actionLocks != 1 || rollPending || IsRolling) return false;
+        TryStartRoll(direction, true);
+        return rollPending;
+    }
+
+    void TryStartRoll(Vector3 requestedDirection, bool cancelSwordArt = false)
     {
         if (playerCombat && !playerCombat.CanDodgeCancel) return;
-        if (aiControlled || !isActiveAndEnabled || !inputEnabled || ActionsLocked || (IsStunned && !CanRollOutOfStun) || ballistic || IsRolling || rollPending ||
+        if (aiControlled || !isActiveAndEnabled || !inputEnabled ||
+            (cancelSwordArt ? LockedOutsideSwordArt : ActionsLocked) || (IsStunned && !CanRollOutOfStun) || ballistic || IsRolling || rollPending ||
             !controller || !controller.enabled || !controller.isGrounded || Time.timeScale<=0 || GameUI.OverlayOpen ||
             (GetComponent<PlayerHealth>()?.IsDead??false) || Time.time < nextRollTime) return;
         // Affordability first; payment is committed only after the controller really moves.
@@ -852,7 +875,8 @@ public class ThirdPersonController : MonoBehaviour
         Vector3 idleDir = transform.forward;
         if (rollTowardCameraWhenIdle && cameraTransform != null)
         {
-            Vector3 camFwd = Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up);
+            Vector3 camFwd = playerCamera && cancelSwordArt ? playerCamera.PlanarForward :
+                Vector3.ProjectOnPlane(cameraTransform.forward, Vector3.up);
             if (camFwd.sqrMagnitude > .001f) idleDir = camFwd.normalized;
         }
         rollDirection = hasInput ? requestedDirection.normalized : idleDir;

@@ -13,6 +13,7 @@ public sealed class CalligraphyBrushWake : MonoBehaviour
     bool wasActive;
     public void Initialize(CalligraphyBrushPresentation source,CalligraphyInkField field)
     {
+        if(source && source.gameObject.scene.name==InkboundTownJourney.Scene)return;
         brush=source;ink=field;previous=brush.brushTip.position;trails=new TrailRenderer[3];
         for(int i=0;i<3;i++)
         {
@@ -27,6 +28,12 @@ public sealed class CalligraphyBrushWake : MonoBehaviour
     void LateUpdate()
     {
         if(!brush || !brush.brushTip || trails==null)return;
+        if(InkboundSumi.At(brush))
+        {
+            if(wasActive)OnDisable();
+            wasActive=false;previous=brush.brushTip.position;
+            return;
+        }
         Vector3 p=brush.brushTip.position,v=(p-previous)/Mathf.Max(.001f,Time.deltaTime);
         bool active=brush.enabled && v.magnitude>2 && v.magnitude<70;
         for(int i=0;i<3;i++)

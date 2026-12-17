@@ -36,11 +36,24 @@ public enum WeaponLoadout
 [DisallowMultipleComponent]
 public class PlayerLoadout : MonoBehaviour
 {
-    public const int MaxArrows = 20;
-    /// <summary>一支箭的基本傷害（原本 14）：拉弓的力道再乘 0.6 ~ 2.2 倍（ChargeTime 秒拉滿）</summary>
-    const float ArrowDamage = 22f;
+    public const int MaxArrows = 100;   // 一開始給 100 支（原本 20）
+    /// <summary>
+    /// 一支箭「一倍」的基本傷害 = 大刀揮砍的 0.8 倍（BowCombatRules.ArrowOfSlash）；拉弓的力道再乘 0.6 ~ 1.8 倍（ChargeTime 秒拉滿）。
+    /// 不含鐵匠鋪升級、角色傷害倍率
+    /// </summary>
+    float ArrowDamage => BowCombatRules.ArrowOfSlash * SlashBase(combat);
+
+    /// <summary>大刀揮砍一下（連擊第一刀）的基本傷害：comboDamage[0] × 大刀的 0.6 倍。不含鐵匠鋪升級、角色傷害倍率</summary>
+    static float SlashBase(PlayerCombat c) => (c != null && c.comboDamage != null && c.comboDamage.Length > 0 ? c.comboDamage[0] : 12f) * GreatswordStats.damage;
+
+    /// <summary>大刀揮砍一下的實際傷害（含鐵匠鋪升級、角色傷害倍率）：跳劈、繞背斬、弓的傷害都以它為基準</summary>
+    public static float SlashDamage(PlayerCombat c) => SlashBase(c) * WeaponForge.DamageScale * (c != null ? c.damageMultiplier : 1f);
+
+    /// <summary>弓箭「一倍」攻擊的實際傷害 = 揮砍 × 0.8（含鐵匠鋪升級、角色傷害倍率）：弓的連擊技用來算傷害</summary>
+    public static float OneXArrowDamage(PlayerCombat c) => SlashDamage(c) * BowCombatRules.ArrowOfSlash;
     /// <summary>拉弓力道 0（剛搭上弦）→ 1（拉滿）的傷害倍率</summary>
-    const float DrawDamageMin = 0.6f, DrawDamageMax = 2.2f;
+    // 拉滿最多 1.8 倍（要蓄力 ChargeTime 秒）；弓的連擊技一次三支 ×1.6 合計還是比較痛
+    const float DrawDamageMin = 0.6f, DrawDamageMax = 1.8f;
 
     public static WeaponLoadout Current { get; private set; } = WeaponLoadout.Greatsword;
     public static int Arrows { get; private set; } = MaxArrows;
@@ -153,7 +166,7 @@ public class PlayerLoadout : MonoBehaviour
     {
         if (!BowUnlocked || boatLevel || Dead || GameUI.OverlayOpen || Cursor.lockState != CursorLockMode.Locked) return;
         if (!InputBindings.Pressed(GameAction.SwitchWeapon)) return;
-        if (combat.IsAttacking || combat.IsShieldCountering) return;   // 出招中不換，免得動作被切斷
+        if (combat.IsAttacking || combat.IsShieldCountering || (GetComponent<ThirdPersonController>()?.SwordFootwork ?? false)) return;   // 出招中不換，免得動作被切斷
         if (ToggleBow())
             GameAudio.Play("SFX/RPG/clothBelt2", transform.position, 0.7f, Current == WeaponLoadout.BowKnife ? 1.25f : 0.95f, 0.05f, 1f, 20f);
     }
@@ -206,7 +219,7 @@ public class PlayerLoadout : MonoBehaviour
     }
 
     // 原本：判定中心在前方 1.3 m、半徑 1.4 m（最遠 2.7 m）
-    static readonly Stats GreatswordStats = new Stats(1.25f, 1.15f, 1f, 1f);   // 前方 1.6 m、半徑 1.6 m：最遠約 3.2 m，比原本多 0.5 m
+    static readonly Stats GreatswordStats = new Stats(1.25f, 1.15f, 1f, .6f);   // 揮砍傷害 ×0.6   // 前方 1.6 m、半徑 1.6 m：最遠約 3.2 m，比原本多 0.5 m
     static readonly Stats KnifeStats = new Stats(0.72f, 0.75f, 0.6f, 0.7f);    // 最遠約 2 m；出手快 40%、每下傷害 70%
     // time = 出手時間的倍率（相對大刀），乘在 PlayerCombat.attackSpeed（全部武器共用的攻擊速度，現在 1.3 倍）上面
     static readonly Stats SpearStats = new Stats(2.15f, 0.85f, 0.8f, 0.85f);   // 前方 2.8 m、半徑 1.2 m：1.6 ~ 4.0 m，左右窄；比大刀快 20%（再乘攻擊速度 1.3，約原本的 1.6 倍）、每下傷害 85%
@@ -404,6 +417,22 @@ public class PlayerLoadout : MonoBehaviour
         float k = StatsFor(MeleeFor(Current)).time;
         combat.attackSpeed = baseAttackSpeed / Mathf.Max(0.1f, k);
     }
+
+    /// <summary>技能一次射好幾支箭：射幾支扣幾支（箭射完一樣換成小刀）。不管箭的場景（沒有拿弓 / 沒有 PlayerLoadout）不扣</summary>
+    public static void SpendArrows(int count)
+    {
+        if (Instance == null || count <= 0 || !Instance.managingBow) return;
+        Arrows = Mathf.Max(0, Arrows - count);
+        if (Arrows == 0)
+        {
+            Instance.notice = Time.unscaledTime;
+            Instance.Apply();
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>技能現在還能射幾支箭（不管箭的場景 = 不限）</summary>
+    public static int ArrowsAvailable => Instance != null && Instance.managingBow ? Arrows : int.MaxValue;
 
     void OnBowShot()
     {
@@ -1534,6 +1563,7 @@ public class PlayerLoadout : MonoBehaviour
     bool wasAiming;
     float fetchStart = -1f, chargeStart = -1f;
     GameObject quiver, quiverArrows, handArrow;
+    static GUIStyle arrowCountStyle;
     Texture2D ringTex;
 
     /// <summary>拉弓的力道：0 = 剛搭上弦（最弱、最不準），1 = 拉滿（大圓跟小圓重合，最準、威力最大）；拉滿之後一直是 1</summary>
@@ -1597,7 +1627,7 @@ public class PlayerLoadout : MonoBehaviour
         if (q < 1f) fullDrawn = false;
         combat.hipFireSpread = HipSpread;
         combat.aimedSpread = Mathf.Lerp(WorstAimSpread, 0f, q);
-        // 傷害：拉越久越高（0.6 → 2.2 倍）；沒瞄準直接射 0.6 倍。鐵匠鋪升級過再多一點
+        // 傷害：拉越久越高（0.6 → 1.8 倍）；沒瞄準直接射 0.6 倍。鐵匠鋪升級過再多一點
         combat.arrowDamage = (aiming ? ArrowDamage * Mathf.Lerp(DrawDamageMin, DrawDamageMax, q) : ArrowDamage * DrawDamageMin) * WeaponForge.DamageScale;
         combat.arrowSpeed = baseArrowSpeed * (aiming ? Mathf.Lerp(0.75f, 1.3f, q) : 0.85f);
 
@@ -2081,12 +2111,11 @@ public class PlayerLoadout : MonoBehaviour
             knifeIcon = Resources.Load<Texture2D>("UI/JV_Icon_Knife");
         }
 
-        // 右下角：弓（箭射完變小刀）+ 剩下幾支箭（兩排各 10 支，用掉的變淡）
+        // 右下角：弓（箭射完變小刀）+ 剩下幾支箭（箭有 100 支，畫不下一支一支的圖示：改成一支箭的圖示 + 數字）
         // 跟道具格同一塊布（PaperPanel），圖示用墨色畫；疊在道具格上面（道具多的時候往上推，不會蓋住）
         // 跟道具格一起照螢幕大小放大（GameUI.Hud）：下面都是放大前的像素
         using var hud = GameUI.Hud();
-        const int PerRow = 10;
-        const float ArrowW = 8f, ArrowH = 22f, Gap = 15f;
+        const float ArrowW = 12f, ArrowH = 40f;
         float boxY = GameUI.HudH - 160f;
         if (PlayerItems.HudTop > 0f) boxY = Mathf.Min(boxY, PlayerItems.HudTop - 58f - 12f);
         var box = new Rect(GameUI.HudW - 250f, boxY, 230f, 58f);
@@ -2097,14 +2126,15 @@ public class PlayerLoadout : MonoBehaviour
             var icon = Arrows > 0 ? bowIcon : knifeIcon;
             GUI.color = ink;
             if (icon != null) GUI.DrawTexture(new Rect(box.x + 6f, box.y + 5f, 48f, 48f), icon, ScaleMode.ScaleToFit, true);
-            for (int i = 0; i < MaxArrows; i++)
-            {
-                int row = i / PerRow, col = i % PerRow;
-                var r = new Rect(box.x + 64f + col * Gap, box.y + 5f + row * (ArrowH + 4f), ArrowW, ArrowH);
-                GUI.color = i < Arrows ? ink : new Color(ink.r, ink.g, ink.b, GameUI.OnPaperNow ? 0.2f : 0.16f);
-                if (arrowIcon != null) GUI.DrawTexture(r, arrowIcon, ScaleMode.ScaleToFit, true);
-                else GUI.DrawTexture(new Rect(r.x + 3f, r.y, 2f, r.height), Texture2D.whiteTexture);
-            }
+            var ar = new Rect(box.x + 66f, box.y + 9f, ArrowW, ArrowH);
+            GUI.color = Arrows > 0 ? ink : new Color(ink.r, ink.g, ink.b, GameUI.OnPaperNow ? 0.2f : 0.25f);
+            if (arrowIcon != null) GUI.DrawTexture(ar, arrowIcon, ScaleMode.ScaleToFit, true);
+            else GUI.DrawTexture(new Rect(ar.x + 5f, ar.y, 2f, ar.height), Texture2D.whiteTexture);
+            arrowCountStyle ??= new GUIStyle(GameUI.Small) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, richText = true };
+            arrowCountStyle.normal.textColor = Color.white;
+            // 箭用完：數字變紅（紙上用朱紅）
+            GUI.color = Arrows > 0 ? ink : GameUI.OnPaperNow ? new Color(0.7f, 0.15f, 0.1f, 1f) : new Color(1f, .55f, .5f, 1f);
+            GUI.Label(new Rect(box.x + 88f, box.y + 4f, box.width - 94f, 50f), $"{Arrows} <size=16>/ {MaxArrows}</size>", arrowCountStyle);
         }
 
         if (notice >= 0f && Time.unscaledTime - notice < 3f)

@@ -47,6 +47,7 @@ public class BoatProjectile : MonoBehaviour
         Vector3 prev = transform.position;
         velocity += Vector3.down * gravity * Time.deltaTime;
         transform.position += velocity * Time.deltaTime;
+        if (Intercepted(prev)) return;
         if (isArrow && velocity.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(velocity); // 箭頭跟著拋物線往下
 
         // 飛行中檢查是否進入玩家 1 公尺攻擊半徑
@@ -75,11 +76,19 @@ public class BoatProjectile : MonoBehaviour
         return Vector3.Distance(p, a + ab * t);
     }
 
+    bool Intercepted(Vector3 from)
+    {
+        if (!PlayerInkArts.ScatterIncoming(from, transform.position, isArrow ? .12f : .33f)) return false;
+        hasExploded = true;
+        Destroy(gameObject);
+        return true;
+    }
+
     void OnTriggerEnter(Collider other)
     {
         if (hasExploded) return;
         // 忽略敵艦自己
-        if (other.GetComponentInParent<EnemyBoat>() != null) return;
+        if (other.GetComponentInParent<EnemyBoat>() != null || Intercepted(transform.position)) return;
 
         // 碰到玩家本體
         var ph = other.GetComponentInParent<PlayerHealth>();
