@@ -85,9 +85,13 @@ public sealed partial class PlayerInkArts : MonoBehaviour
     {
         if(!hero)return;
         hero.OnDied+=Interrupt;hero.OnRespawned+=Restore;
+        // 手把 L2 ＋ □ / △ / ○ = 技能 2~4：只在持刀時開（拿弓時 L2 是拉弓、□ 是射箭）
+        InputBindings.PadChordsAllowed=ChordsAllowed;
     }
+    bool ChordsAllowed()=>this&&isActiveAndEnabled&&melee&&!melee.bowMode;
     void OnDisable()
     {
+        if(InputBindings.PadChordsAllowed==(System.Func<bool>)ChordsAllowed)InputBindings.PadChordsAllowed=null;
         Interrupt();
         if(!hero)return;
         hero.OnDied-=Interrupt;hero.OnRespawned-=Restore;
