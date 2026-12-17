@@ -83,6 +83,13 @@ public sealed class SkillGauge : MonoBehaviour
         return true;
     }
 
+    /// <summary>扣了技能條卻沒放出去（拿長槍時目標打不到）：把剛剛扣掉的 Cost 還回去</summary>
+    public static void Refund(Component caster)
+    {
+        if (Exempt(caster)) return;
+        Value = Mathf.Clamp01(Value + Cost);
+    }
+
     /// <summary>直接補滿（新手教學用）</summary>
     public static void Fill() => Gain(1f);
 

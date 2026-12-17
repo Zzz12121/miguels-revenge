@@ -37,6 +37,14 @@ public sealed class MoveCooldownHud : MonoBehaviour
 
     static MoveCooldownHud instance;
 
+    /// <summary>
+    /// 這排圓（含外框）最下面在螢幕上的 y（像素，已經乘上 HUD 放大倍率）；這一兩幀沒畫的話是 0。
+    /// 技能 2 / 3 / 4 那排（PlayerInkArts.Hud）照這個往下排，才不會疊在圓上。
+    /// </summary>
+    public static float ScreenBottom =>
+        instance != null && Time.frameCount - instance.drawnFrame <= 2 ? (Top + R * 2f + 4f) * GameUI.HudScale : 0f;
+    int drawnFrame = -10;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => instance = null;
 
@@ -215,6 +223,7 @@ public sealed class MoveCooldownHud : MonoBehaviour
             ? (true, arts.PinRemaining, arts.pinCooldown, "釘", moves[1].chord)
             : (leap, leap ? leap.CooldownRemaining : 0f, leap ? leap.cooldown : 1f, "劈", moves[1].chord);
 
+        drawnFrame = Time.frameCount;
         using var hud = GameUI.Hud();   // 跟血條一起照螢幕大小放大（下面的座標都是放大前的像素）
 
         // 字：選單的字型（標楷體 / Bookman），沒有的話維持預設

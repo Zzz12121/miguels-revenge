@@ -8,16 +8,27 @@ using UnityEngine;
 /// </summary>
 public sealed partial class VoidRendSkillDemo
 {
-    /// <summary>拿長槍：放長槍大招（回傳 true = 虛空連斬不用放了）</summary>
+    /// <summary>
+    /// 拿長槍：放長槍大招（回傳 true = 虛空連斬不用放了）。
+    /// 拿長槍時一定不會變成虛空連斬（刀）：目標現在打不到（例如百足繞圈移動時無敵、目標已經倒了），
+    /// 就不放，剛扣的技能條還回去、技能條閃紅提示。
+    /// </summary>
     bool TrySpearUltimate()
     {
-        if (PlayerLoadout.Current != WeaponLoadout.Spear || caster == null || target == null) return false;
+        if (PlayerLoadout.Current != WeaponLoadout.Spear || caster == null) return false;
         var arts = caster.GetComponentInParent<SpearArts>() ?? caster.GetComponentInChildren<SpearArts>();
-        if (arts == null || !arts.CanUltimate(target)) return false;
+        if (arts == null) return false;
         // 舊的選目標流程已經先把玩家的操作停掉了：還回去，長槍大招自己管
         if (practiceControlsSuspended) RestorePracticeControlsAfterSkill();
         if (weaponPresenter) weaponPresenter.EndSkillDraw(false);   // 蓄力時拔出來的刀：長槍一直拿在手上，不用收
         Stage = "Ready";
+        if (target == null || !arts.CanUltimate(target))
+        {
+            SkillDamageCap.EndCast(this);
+            SkillGauge.Refund(this);
+            SkillGauge.Deny();
+            return true;
+        }
         arts.StartUltimate(target, this);
         return true;
     }

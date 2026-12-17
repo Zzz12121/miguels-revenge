@@ -43,7 +43,7 @@ public sealed partial class PlayerInkArts
         }
         Color old=GUI.color;int depth=GUI.depth;
         GUI.depth=-52;
-        float y=range?60:104;
+        float y=range?60:Mathf.Max(104,MoveCooldownHud.ScreenBottom+6);   // 放在武器招式（刺、釘…）的圓下面，不疊在一起
         var sheet=InkKeyGuide.Sheet;
         float width=89+keyWidth;
         void Box(float x,float top,float w,float h,Color tint)

@@ -89,6 +89,9 @@ public class CentipedeCredits : MonoBehaviour
     bool started, rolling, leaving;
     bool skipReady;
     float black, scroll, textAlpha, rollStart;
+    /// <summary>第一次看片尾：名單捲到一半就燒掉（CreditsBurn.cs）</summary>
+    CreditsBurn burn;
+    public const string SeenFlag = "ink.farewell.seen";
     ThirdPersonController lockedCtrl;
     GUIStyle titleStyle, headStyle, nameStyle, smallStyle;
     static Texture2D pixel;
@@ -125,6 +128,7 @@ public class CentipedeCredits : MonoBehaviour
     {
         if (boss != null) boss.OnDefeated -= OnDefeated;
         if(townHealth)townHealth.OnDied-=OnTownDefeated;
+        burn?.Release();
         if (ownsReturn)
         {
             if(lockedCtrl){lockedCtrl.UnlockActions();lockedCtrl.inputEnabled=lockedInput;lockedCtrl.SuppressJump(.3f);}
@@ -215,6 +219,7 @@ public class CentipedeCredits : MonoBehaviour
             orbit.enabled=false;
         }
         previousMusic=GameAudio.CurrentMusic;
+        bool firstTime = !StoryProgress.Has(SeenFlag);
         for(float t=0;t<5.25f;t+=Time.deltaTime)
         {
             paperCover=1-Mathf.SmoothStep(0,1,t/1.45f);
@@ -233,15 +238,32 @@ public class CentipedeCredits : MonoBehaviour
         rollStart = Time.unscaledTime;
         for (float t = 0f; t < 0.8f; t += Time.deltaTime) { textAlpha = t / 0.8f; yield return null; }
         textAlpha = 1f;
-        while (scroll < ScrollSeconds) { scroll += Time.deltaTime; yield return null; }
-        scroll = ScrollSeconds;
-        for (float t = 0f; t < HoldSeconds; t += Time.deltaTime) yield return null;
-        for (float t = 0f; t < 1.2f; t += Time.deltaTime) { textAlpha = 1f - t / 1.2f; yield return null; }
-        textAlpha = 0f;
+        if (firstTime)
+        {
+            // 第一次：捲到一半（或按了跳過）名單紙就從右下角燒起來，燒成一片黑，直接回到暫居地
+            while (scroll < ScrollSeconds * .5f) { scroll += Time.deltaTime; yield return null; }
+            burn = new CreditsBurn();
+            GameAudio.StopMusic(3f);
+            while (!burn.Done)
+            {
+                if (scroll < ScrollSeconds) scroll = Mathf.Min(ScrollSeconds, scroll + Time.deltaTime * .5f);
+                burn.Tick(Time.deltaTime);
+                yield return null;
+            }
+            textAlpha = 0f;
+        }
+        else
+        {
+            while (scroll < ScrollSeconds) { scroll += Time.deltaTime; yield return null; }
+            scroll = ScrollSeconds;
+            for (float t = 0f; t < HoldSeconds; t += Time.deltaTime) yield return null;
+            for (float t = 0f; t < 1.2f; t += Time.deltaTime) { textAlpha = 1f - t / 1.2f; yield return null; }
+            textAlpha = 0f;
+        }
 
         leaving=true;
         StoryProgress.Current.flags?.Remove(ReturnFlag);
-        StoryProgress.Set("ink.farewell.seen");
+        StoryProgress.Set(SeenFlag);
         if (previousMusic) GameAudio.PlayMusic(previousMusic,.45f,1.6f);
         else GameAudio.StopMusic(1.6f);
         if (GameManager.Instance) GameManager.Instance.SaveGame("擊敗畫中河鎮的老者，回到漁村");
@@ -273,7 +295,7 @@ public class CentipedeCredits : MonoBehaviour
             GUI.color = new Color(0.92f, 0.88f, 0.8f, black);
             GUI.DrawTexture(new Rect(0f, 0f, w, h), paper, ScaleMode.ScaleAndCrop);
         }
-        if (textAlpha <= 0f) { GUI.color = Color.white; return; }
+        if (textAlpha <= 0f) { burn?.Draw(black); GUI.color = Color.white; return; }
 
         EnsureStyles(h);
         Color ink = onPaper ? new Color(0.17f, 0.11f, 0.065f, textAlpha) : new Color(1f, 0.96f, 0.88f, textAlpha);
@@ -316,6 +338,7 @@ public class CentipedeCredits : MonoBehaviour
             y += lh;
         }
 
+        if (burn != null) { burn.Draw(black); GUI.color = Color.white; return; }
         if (rolling && !leaving && Time.unscaledTime - rollStart > 2f && scroll < ScrollSeconds)
         {
             const string action = "跳過";

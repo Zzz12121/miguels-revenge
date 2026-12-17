@@ -23,8 +23,8 @@ public sealed partial class SpearArts
     public float releaseSeconds = .09f;
     [Tooltip("槍飛出去的速度（m/s）：飛行時間照距離算，最短 0.08、最長 0.3 秒")]
     public float throwSpeed = 42f;
-    public float ultThrowDamage = 500f;
-    public float ultKickDamage = 300f;
+    public float ultThrowDamage = 1100f;
+    public float ultKickDamage = 700f;
     [Tooltip("插中的敵人暈眩幾秒（從插中算起）")]
     public float ultStunSeconds = 3f;
     [Tooltip("微蹲、跳過去、橫掃、反彈抓槍、拔槍")]
@@ -32,7 +32,7 @@ public sealed partial class SpearArts
     [Tooltip("單手把槍舉高、往後拉；蓄力（槍燒起來）；往下刺；刺著停一下；拔出來")]
     public float raiseSeconds = .26f, burnSeconds = .4f, stabSeconds = .1f, impaleSeconds = .22f, retractSeconds = .26f;
     [Tooltip("最後往下刺進中心")]
-    public float ultFinishDamage = 600f;
+    public float ultFinishDamage = 1800f;
 
     // 擲槍：右手握在離槍尖多遠（槍的重心附近）；反彈抓槍：右 / 左手離槍尖多遠（槍長 2.79 m）
     const float JavelinGrip = 1.45f, GrabRight = 2.45f, GrabLeft = 1.98f;
