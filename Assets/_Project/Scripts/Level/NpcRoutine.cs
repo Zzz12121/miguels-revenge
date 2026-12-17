@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -32,6 +33,10 @@ public class NpcRoutine : MonoBehaviour
         Read,
         /// <summary>在桌上的藥缽裡磨藥：左手扶著藥缽、右手拿藥杵畫圈；seatY &gt; 0 就坐著磨。藥杵是 tool（只有磨藥時才出現）</summary>
         Grind,
+        /// <summary>雙手握鍬鋤地：鍬舉過頭、往前下方鋤進土裡、拉回來（土噴起來）。鍬是 tool（只有鋤地時才出現；+Y 是鍬柄往鍬頭那一頭、+Z 是鍬刃）</summary>
+        Hoe,
+        /// <summary>彎腰插秧：上身往前彎、右手一下一下把秧苗插進水田，左手拿著一把秧苗</summary>
+        Plant,
     }
 
     [System.Serializable]
@@ -68,6 +73,10 @@ public class NpcRoutine : MonoBehaviour
     [Tooltip("沒在看書的時候拿在右手輕輕搧的扇子（扇軸在原點、+Y 是扇面往上、+Z 是扇面朝前）；看書時收起來")]
     public Transform fan;
 
+    [Tooltip("開：會讓路給別的村民（前面有人先停下來等一下，靠太近就往旁邊讓開，對方過去了再回到路線上）。" +
+             "給走在街上、田裡的人用；坐著、開門進屋的那幾站不會讓")]
+    public bool yieldToOthers;
+
     [Header("左手受傷")]
     [Tooltip("左手受傷不能動：一直垂在身體旁邊、不跟著走路擺（做事也不動），事情都用右手做")]
     public bool injuredLeftArm;
@@ -92,12 +101,18 @@ public class NpcRoutine : MonoBehaviour
         ScriptedSpeed = 0f;
         ScriptedSeatY = 0f;
         if (stops == null || stops.Length == 0) return;
-        from = transform.position;
+        from = transform.position - sideOff;
         to = stops[index].position;
+        seatSlide = SeatApproach(stops[index], out seatFrom);
+        if (seatSlide) to = seatFrom;
+        pathQueue.Clear();
+        if (Detour(from, to, pathQueue)) { pathQueue.Add(to); to = pathQueue[0]; pathQueue.RemoveAt(0); }
         Vector3 d = to - from;
         d.y = 0f;
         walkLen = d.magnitude;
         walkDone = 0f;
+        stoneLift = stoneLiftVel = 0f;   // from 已經是抬過的高度，不要再抬一次
+        stepY = from.y; stepYVel = 0f;
         legSpeed = stops[index].speed > 0f ? stops[index].speed : walkSpeed;
         walking = walkLen > 0.05f;
         timer = stops[index].duration;
@@ -113,7 +128,30 @@ public class NpcRoutine : MonoBehaviour
     Vector3 modelRest;
     bool modelRestSet;
     bool walking, interrupted, hidden;
+    float stoneLift, stoneLiftVel;
+    float stepY, stepYVel; // 走上 / 走下高低差（鐵匠鋪的地板、台階）時腳底的高度
+    // 坐下的那一站：先走到座位旁邊站好（seatFrom，前面優先），轉身朝座位的方向，一邊坐下一邊滑到坐面上；起身時反過來。
+    // 以前直接走到坐面正中間才開始坐，腳會先穿過長椅、板凳
+    Vector3 seatFrom;
+    bool seatSlide;
+    // 直直走過去會穿過長椅、矮桌、板凳（例如從長椅後面走到前面坐下）：先走到它的轉角外面（一個或兩個轉角），再走到真正的目的地。
+    // pathQueue = 現在這一段走完之後還要走的點（最後一個是真正的目的地）
+    readonly List<Vector3> pathQueue = new List<Vector3>();
+    static readonly RaycastHit[] pathHits = new RaycastHit[16];
+    static readonly Collider[] seatOverlap = new Collider[16];
     Vector3 from, to;
+    // 讓路（yieldToOthers）：sideOff 是往旁邊挪的量（加在路線算出來的位置上），sideDir 是這一次往哪邊讓（讓完才換），
+    // yieldWait = 前面有人、停下來等了多久（太久就從旁邊繞過去：對方可能站著不動）
+    Vector3 sideOff, sideDir;
+    float yieldWait;
+    bool yieldHold;
+    Transform lastOther;          // 上一幀最近的那個人（算他走多快、往哪走）
+    Vector3 lastOtherPos, otherVel;
+    static readonly Collider[] crowd = new Collider[16];
+    const float YieldAhead = 1.5f, YieldNear = 1.1f, YieldClear = 1.6f, YieldStep = 0.85f, YieldMaxWait = 2f;
+    const float YieldLook = 3f;        // 找多遠以內的人
+    const float YieldLead = 0.5f;      // 對方衝過來時提早讓：多讓「靠近的速度 × 這麼多秒」的距離
+    const float YieldMove = 2.2f;      // 往旁邊挪的速度 (m/s)
     MerchantNPC npc;
     Transform player;
     Renderer[] renderers;
@@ -139,6 +177,7 @@ public class NpcRoutine : MonoBehaviour
         index = 0;
         transform.SetPositionAndRotation(stops[0].position, Quaternion.Euler(0f, stops[0].yaw, 0f));
         timer = stops[0].duration * Random.Range(0.3f, 1f);
+        seatSlide = SeatApproach(stops[0], out seatFrom);
     }
 
     void Update()
@@ -159,6 +198,10 @@ public class NpcRoutine : MonoBehaviour
         var stop = stops[index];
         float speed = 0f;
         float wantSit = 0f, wantAct = 0f, wantCrouch = 0f, wantHop = 0f, wantRead = 0f;
+        Vector3 oldOff = sideOff;
+        bool placed = false;
+        if (yieldToOthers && !Scripted && !hidden && !atDoor && !seatSlide && sitW <= 0.02f) UpdateYield(dt);
+        else yieldHold = false;
 
         if (Scripted)
         {
@@ -193,13 +236,33 @@ public class NpcRoutine : MonoBehaviour
         }
         else if (walking)
         {
-            walkDone += legSpeed * dt;
+            if (!yieldHold) walkDone += legSpeed * dt;
             float t = walkLen > 0.001f ? Mathf.Clamp01(walkDone / walkLen) : 1f;
-            transform.position = Vector3.Lerp(from, to, t);
+            // 路線經過房子牆腳的石基座（HouseStoneColliders）：腳抬到石頭上，不穿進石頭裡（慢慢抬、慢慢放下）
+            // 這一段有高低差（走上鐵匠鋪的地板、台階）：腳底跟著真的地面走，走到地板邊緣才踏上去，
+            // 不是一路斜斜地升高（以前走到地板邊緣時腳還在地板底下，小腿插進地板和石基座）
+            Vector3 p = Vector3.Lerp(from, to, t);
+            p.y = StepSurface(p, to - from);
+            transform.position = OverStone(p, to - from) + sideOff;
+            placed = true;
             Vector3 dir = to - from;
             dir.y = 0f;
             Face(dir, 300f);
-            speed = legSpeed;
+            speed = yieldHold ? 0f : legSpeed;
+            if (t >= 1f && pathQueue.Count > 0)
+            {
+                // 繞到轉角了：接著走下一段
+                from = transform.position - sideOff;
+                to = pathQueue[0];
+                pathQueue.RemoveAt(0);
+                Vector3 d2 = to - from;
+                d2.y = 0f;
+                walkLen = d2.magnitude;
+                walkDone = 0f;
+                stoneLift = stoneLiftVel = 0f;
+                stepY = from.y; stepYVel = 0f;
+                t = 0f;
+            }
             if (t >= 1f)
             {
                 walking = false;
@@ -215,13 +278,16 @@ public class NpcRoutine : MonoBehaviour
         else
         {
             // 在這一站：轉到該面向的方向，做這站的事
-            if (stop.act != Act.Pass) Face(Quaternion.Euler(0f, stop.yaw, 0f) * Vector3.forward, 160f);
-            if (stop.act == Act.Sit) wantSit = 1f;
-            else if (stop.act == Act.Hammer || stop.act == Act.Tend || stop.act == Act.Wipe) wantAct = 1f;
-            else if (stop.act == Act.Grind) { wantAct = 1f; if (stop.seatY > 0f) wantSit = 1f; }
+            Vector3 yawDir = Quaternion.Euler(0f, stop.yaw, 0f) * Vector3.forward;
+            if (stop.act != Act.Pass) Face(yawDir, 160f);
+            // 從座位旁邊坐下：先轉到座位朝的方向（背對椅子）才坐
+            bool seatReady = !seatSlide || sitW > 0.05f || Vector3.Angle(Flat(transform.forward), yawDir) < 30f;
+            if (stop.act == Act.Sit) wantSit = seatReady ? 1f : 0f;
+            else if (stop.act == Act.Hammer || stop.act == Act.Tend || stop.act == Act.Wipe || stop.act == Act.Hoe || stop.act == Act.Plant) wantAct = 1f;
+            else if (stop.act == Act.Grind) { if (seatReady) { wantAct = 1f; if (stop.seatY > 0f) wantSit = 1f; } }
             else if (stop.act == Act.Crouch) wantCrouch = 1f;
             else if (stop.act == Act.Hop) wantHop = 1f;
-            else if (stop.act == Act.Read) { wantRead = 1f; if (stop.seatY > 0f) wantSit = 1f; }
+            else if (stop.act == Act.Read) { if (seatReady) { wantRead = 1f; if (stop.seatY > 0f) wantSit = 1f; } }
             timer -= dt;
             // 坐著的要先站起來才走（看書的先把書收起來）
             if (timer <= 0f && sitW <= 0.02f && actW <= 0.05f && crouchW <= 0.05f && hopW <= 0.05f && readW <= 0.05f) StartWalk();
@@ -232,7 +298,12 @@ public class NpcRoutine : MonoBehaviour
             }
         }
 
+        // 讓路：沒在走的時候（站著、做事、看玩家）也跟著挪開
+        if (!placed && sideOff != oldOff) transform.position += sideOff - oldOff;
+
         sitW = Mathf.MoveTowards(sitW, wantSit, dt * 2.2f);
+        if (seatSlide && !walking && !hidden && !Scripted && doorPhase == DoorPhase.None)
+            transform.position = Vector3.Lerp(seatFrom, stops[index].position, Mathf.SmoothStep(0f, 1f, sitW));
         // 開門、關門、進出屋子的動畫進行中不能對話（對話提示也不出現）；在屋裡另外由 SetHidden 關掉；劇情（Scripted）由劇情自己管
         // （只還原自己關掉的，其他系統關掉的對話不會被打開）
         if (npc != null && !hidden && !Scripted)
@@ -249,7 +320,8 @@ public class NpcRoutine : MonoBehaviour
         }
         if (tool != null)
         {
-            bool show = actW > 0.25f && !hidden && !walking && !Scripted && stops[index].act == Act.Grind;
+            var toolAct = stops[index].act;
+            bool show = actW > 0.25f && !hidden && !walking && !Scripted && (toolAct == Act.Grind || toolAct == Act.Hoe);
             if (tool.gameObject.activeSelf != show) tool.gameObject.SetActive(show);
         }
         if (book != null)
@@ -270,15 +342,102 @@ public class NpcRoutine : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 讓路：找最近的別的村民（有 MerchantNPC 的碰撞體），順便算他走多快、往哪走。
+    /// 走路時前面 YieldAhead 以內有人：停下來等（最多 YieldMaxWait 秒，之後照走、靠近了就從旁邊繞過去）；
+    /// 跟誰靠到 YieldNear（對方衝過來的話再加「靠近的速度 × YieldLead」）以內：往旁邊挪 YieldStep——
+    /// 對方在走：往離開他那條路的那一邊；對方站著：走路時先往自己的右手邊（那邊靠近對方就換左邊）；擋到東西就換邊，兩邊都擋住就不挪。
+    /// 對方離開 YieldClear 以外再慢慢挪回路線上
+    /// </summary>
+    void UpdateYield(float dt)
+    {
+        Vector3 rel = Vector3.zero;
+        Transform otherT = null;
+        float best = float.MaxValue;
+        int n = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up * 0.9f, YieldLook, crowd, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = crowd[i];
+            if (c == null || c.transform.IsChildOf(transform)) continue;
+            var other = c.GetComponentInParent<MerchantNPC>();
+            if (other == null || other.transform == transform) continue;
+            Vector3 d = Flat(other.transform.position - transform.position);
+            if (d.sqrMagnitude < best) { best = d.sqrMagnitude; rel = d; otherT = other.transform; }
+        }
+        if (otherT != null && otherT == lastOther && dt > 1e-4f) otherVel = Vector3.Lerp(otherVel, Flat(otherT.position - lastOtherPos) / dt, 0.35f);
+        else otherVel = Vector3.zero;
+        lastOther = otherT;
+        if (otherT != null) lastOtherPos = otherT.position;
+
+        float dist = Mathf.Sqrt(best);
+        Vector3 toOther = otherT != null ? rel / Mathf.Max(dist, 0.01f) : Vector3.zero;
+        Vector3 fwd = walking ? Flat(to - from) : Vector3.zero;
+        bool ahead = walking && fwd.sqrMagnitude > 0.0025f && dist < YieldAhead && Vector3.Dot(toOther, fwd.normalized) > 0.4f;
+        yieldWait = ahead ? yieldWait + dt : 0f;
+        yieldHold = ahead && yieldWait < YieldMaxWait;
+        Vector3 myVel = walking && !yieldHold && fwd.sqrMagnitude > 0.0025f ? fwd.normalized * legSpeed : Vector3.zero;
+        float closing = Mathf.Max(0f, -Vector3.Dot(otherVel - myVel, toOther));   // 兩個人互相靠近的速度
+
+        Vector3 want = Vector3.zero;
+        if (dist < YieldNear + closing * YieldLead)
+        {
+            if (sideDir == Vector3.zero)
+            {
+                Vector3 right;
+                if (otherVel.sqrMagnitude > 0.09f)
+                {
+                    // 對方在走：往他那條路的旁邊讓（正面衝過來、從後面追上來都一樣）
+                    Vector3 perp = Vector3.Cross(Vector3.up, otherVel.normalized);
+                    float side = Vector3.Dot(perp, -toOther);
+                    right = Mathf.Abs(side) > 0.1f ? perp * Mathf.Sign(side)
+                        : Vector3.Cross(Vector3.up, fwd.sqrMagnitude > 0.0025f ? fwd.normalized : toOther);
+                }
+                else
+                {
+                    right = Vector3.Cross(Vector3.up, fwd.sqrMagnitude > 0.0025f ? fwd.normalized : toOther);
+                    if (Vector3.Dot(right, toOther) > 0.2f) right = -right;
+                }
+                Vector3 baseP = transform.position - sideOff;
+                if (SideBlocked(baseP + right * YieldStep, baseP.y)) right = -right;
+                sideDir = SideBlocked(baseP + right * YieldStep, baseP.y) ? Vector3.zero : right;
+            }
+            want = sideDir * YieldStep;
+        }
+        else if (dist < YieldClear && sideDir != Vector3.zero) want = sideDir * YieldStep;   // 還沒走遠：先不要挪回去
+        else sideDir = Vector3.zero;
+        sideOff = Vector3.MoveTowards(sideOff, want, dt * YieldMove);
+    }
+
+    /// <summary>往旁邊讓到這裡會不會撞到東西（牆、攤子、石基座；地面、別的村民、玩家不算）</summary>
+    static bool SideBlocked(Vector3 p, float groundY)
+    {
+        int n = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * 0.45f, p + Vector3.up * 1.5f, 0.35f, crowd, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = crowd[i];
+            if (c == null || c is TerrainCollider || c is CharacterController) continue;
+            if (c.bounds.max.y < groundY + 0.06f) continue;
+            if (c.GetComponentInParent<MerchantNPC>() != null || c.GetComponentInParent<PlayerHealth>() != null) continue;
+            return true;
+        }
+        return false;
+    }
+
     void StartWalk()
     {
         index = (index + 1) % stops.Length;
-        from = transform.position;
+        from = transform.position - sideOff;
         to = stops[index].position;
+        seatSlide = SeatApproach(stops[index], out seatFrom);
+        if (seatSlide) to = seatFrom;
+        pathQueue.Clear();
+        if (Detour(from, to, pathQueue)) { pathQueue.Add(to); to = pathQueue[0]; pathQueue.RemoveAt(0); }
         Vector3 d = to - from;
         d.y = 0f;
         walkLen = d.magnitude;
         walkDone = 0f;
+        stoneLift = stoneLiftVel = 0f;   // from 已經是抬過的高度，不要再抬一次
+        stepY = from.y; stepYVel = 0f;
         legSpeed = stops[index].speed > 0f ? stops[index].speed : walkSpeed;
         walking = true;
         if (walkLen < 0.05f) { walking = false; timer = stops[index].duration; }
@@ -318,6 +477,110 @@ public class NpcRoutine : MonoBehaviour
     public float DoorHandWeight => doorHandW;
     public string DoorPhaseName => doorPhase.ToString();
 
+    /// <summary>
+    /// 坐下的那一站（Sit、坐著看書、坐著磨藥）：座位旁邊哪裡可以站著準備坐下。前面優先，再來後面、左右；
+    /// 要有地面（跟這一站的地面差不多高）、站得下一個人（不撞到長椅、桌子）。都不行（例如坐在棧橋邊）就照舊直接走到坐面上
+    /// </summary>
+    bool SeatApproach(Stop st, out Vector3 p)
+    {
+        p = st.position;
+        if (st.seatY <= 0f || !(st.act == Act.Sit || st.act == Act.Read || st.act == Act.Grind)) return false;
+        float s = transform.lossyScale.y;
+        Vector3 f = Quaternion.Euler(0f, st.yaw, 0f) * Vector3.forward;
+        Vector3 r = Vector3.Cross(Vector3.up, f);
+        for (int k = 0; k < 4; k++)
+        {
+            Vector3 d = k == 0 ? f : k == 1 ? -f : k == 2 ? r : -r;
+            Vector3 c = st.position + d * 0.45f * s;
+            float g = GroundBelow(c + Vector3.up * 0.6f * s, 1.4f * s);
+            if (float.IsNegativeInfinity(g) || Mathf.Abs(g - st.position.y) > 0.25f * s) continue;
+            c.y = g;
+            if (SeatSpotBlocked(c, s)) continue;
+            p = c;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// a → b 直直走過去，膝蓋的高度會不會撞到矮的小東西（長椅、矮桌、板凳：高不到 1.2 m、長寬不到 4 m）：
+    /// 會的話用它外框四個角往外 0.35 m 的點繞過去——先試一個轉角，不行（例如從長椅正前方走到正後方）就試相鄰的兩個轉角，
+    /// 每一段都走得通、總路程最短的放進 vias。牆、房子、石基座不管（路線本來就照它們排）
+    /// </summary>
+    bool Detour(Vector3 a, Vector3 b, List<Vector3> vias)
+    {
+        float s = transform.lossyScale.y;
+        if (Flat(b - a).magnitude < 0.3f) return false;
+        var blocker = PathBlocker(a, b, s);
+        if (blocker == null) return false;
+        Bounds bb = blocker.bounds;
+        float m = 0.35f * s;
+        var c = new Vector3[4];
+        for (int i = 0; i < 4; i++)
+        {
+            c[i] = new Vector3(i % 2 == 0 ? bb.min.x - m : bb.max.x + m, a.y, i < 2 ? bb.min.z - m : bb.max.z + m);
+            float g = GroundBelow(c[i] + Vector3.up * 0.8f * s, 2f * s);
+            c[i].y = !float.IsNegativeInfinity(g) && Mathf.Abs(g - a.y) < 0.3f * s ? g : Mathf.Lerp(a.y, b.y, 0.5f);
+        }
+        float best = float.MaxValue;
+        int b1 = -1, b2 = -1;
+        for (int i = 0; i < 4; i++)
+        {
+            if (PathBlocker(a, c[i], s) != null) continue;
+            if (PathBlocker(c[i], b, s) == null)
+            {
+                float cost = Flat(c[i] - a).magnitude + Flat(b - c[i]).magnitude;
+                if (cost < best) { best = cost; b1 = i; b2 = -1; }
+            }
+            for (int j = 0; j < 4; j++)
+            {
+                // 相鄰的轉角（x 或 z 一樣的那兩個）
+                if (j == i || (i % 2 != j % 2 && i / 2 != j / 2)) continue;
+                if (PathBlocker(c[i], c[j], s) != null || PathBlocker(c[j], b, s) != null) continue;
+                float cost = Flat(c[i] - a).magnitude + Flat(c[j] - c[i]).magnitude + Flat(b - c[j]).magnitude;
+                if (cost < best) { best = cost; b1 = i; b2 = j; }
+            }
+        }
+        if (b1 < 0) return false;
+        vias.Add(c[b1]);
+        if (b2 >= 0) vias.Add(c[b2]);
+        return true;
+    }
+
+    Collider PathBlocker(Vector3 a, Vector3 b, float s)
+    {
+        Vector3 d = b - a;
+        float len = d.magnitude;
+        if (len < 1e-3f) return null;
+        int n = Physics.SphereCastNonAlloc(a + Vector3.up * 0.3f * s, 0.1f * s, d / len, pathHits, len, ~(1 << 2), QueryTriggerInteraction.Ignore);
+        Collider hit = null;
+        float near = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            var c = pathHits[i].collider;
+            if (c == null || pathHits[i].distance <= 0f || c is TerrainCollider || c is CharacterController || c.transform.IsChildOf(transform)) continue;
+            if (c.name.StartsWith("StoneSlab_01")) continue;
+            if (c.GetComponentInParent<NpcRoutine>() != null || c.GetComponentInParent<PlayerHealth>() != null || c.GetComponentInParent<MerchantNPC>() != null) continue;
+            var bb = c.bounds;
+            if (bb.size.y > 1.2f * s || bb.size.x > 4f || bb.size.z > 4f) continue;
+            if (pathHits[i].distance < near) { near = pathHits[i].distance; hit = c; }
+        }
+        return hit;
+    }
+
+    bool SeatSpotBlocked(Vector3 feet, float s)
+    {
+        int n = Physics.OverlapCapsuleNonAlloc(feet + Vector3.up * 0.3f * s, feet + Vector3.up * 1.5f * s, 0.16f * s, seatOverlap, ~(1 << 2), QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = seatOverlap[i];
+            if (c == null || c.transform.IsChildOf(transform) || c is CharacterController) continue;
+            if (c.GetComponentInParent<NpcRoutine>() != null || c.GetComponentInParent<PlayerHealth>() != null) continue;
+            return true;
+        }
+        return false;
+    }
+
     void BeginDoor(DoorPhase phase)
     {
         doorPhase = phase;
@@ -326,6 +589,7 @@ public class NpcRoutine : MonoBehaviour
         doorHandStarted = false;
         doorHandSidesSet = false;
         doorFrom = transform.position;
+        stoneLift = stoneLiftVel = 0f;
     }
 
     /// <summary>屋裡、門檻後面 0.3 m（地板的高度）：在這裡轉身關門，門板滑回來不會碰到身體</summary>
@@ -430,7 +694,7 @@ public class NpcRoutine : MonoBehaviour
             {
                 doorHandW = 0f;
                 doorT += stepSpeed * dt / Mathf.Max(0.25f, Flat(porch - doorFrom).magnitude);
-                transform.position = StepPath(doorFrom, porch, doorT);
+                transform.position = OverStone(StepPath(doorFrom, porch, doorT), porch - doorFrom);
                 Face(inward, 300f);
                 if (doorT >= 1f) BeginDoor(DoorPhase.OpenIn);
                 return doorT < 1f ? stepSpeed : 0f;
@@ -442,7 +706,7 @@ public class NpcRoutine : MonoBehaviour
             {
                 Vector3 inner = Inner(inP, outP);
                 doorT += stepSpeed * dt / Mathf.Max(0.3f, Flat(inner - doorFrom).magnitude);
-                transform.position = StepPath(doorFrom, inner, doorT);
+                transform.position = OverStone(StepPath(doorFrom, inner, doorT), inner - doorFrom);
                 Face(inward, 300f);
                 if (doorT >= 1f) BeginDoor(DoorPhase.CloseIn);
                 return stepSpeed;
@@ -461,7 +725,7 @@ public class NpcRoutine : MonoBehaviour
             case DoorPhase.StepOut:
             {
                 doorT += stepSpeed * dt / Mathf.Max(0.3f, Flat(porch - doorFrom).magnitude);
-                transform.position = StepPath(doorFrom, porch, doorT);
+                transform.position = OverStone(StepPath(doorFrom, porch, doorT), porch - doorFrom);
                 Face(-inward, 300f);
                 if (doorT >= 1f) BeginDoor(DoorPhase.CloseOut);
                 return stepSpeed;
@@ -473,7 +737,7 @@ public class NpcRoutine : MonoBehaviour
             {
                 doorHandW = 0f;
                 doorT += stepSpeed * dt / Mathf.Max(0.25f, Flat(outP - doorFrom).magnitude);
-                transform.position = StepPath(doorFrom, outP, doorT);
+                transform.position = OverStone(StepPath(doorFrom, outP, doorT), outP - doorFrom);
                 Face(-inward, 300f);
                 if (doorT >= 1f)
                 {
@@ -607,6 +871,27 @@ public class NpcRoutine : MonoBehaviour
         if (fan != null && fanW > 0.001f) PoseFan(fanW, time, up, fwd, side, s);
         if (doorHandW > 0.001f) PoseDoorHands(doorHandW, up, fwd, side, s);
         if (injuredLeftArm) PoseInjuredArm(up, fwd, side, s);
+        // 站著、走路時一隻腳踩到石基座上、身體中心還沒到（斜斜地沿著石基座邊走）：只把那隻腳抬到石頭上（膝蓋多彎一點），不插進石頭
+        if (sitW < 0.05f && crouchW < 0.05f)
+        {
+            FootOverStone(lUp, lLow, lFoot, fwd, s);
+            FootOverStone(rUp, rLow, rFoot, fwd, s);
+        }
+    }
+
+    /// <summary>這隻腳的正下方有房子牆腳的石基座、腳踝比石頭頂 + 腳踝高度還低：用兩節 IK 把腳抬上去（腳掌角度不變）</summary>
+    void FootOverStone(Transform upLeg, Transform low, Transform foot, Vector3 fwd, float s)
+    {
+        if (upLeg == null || low == null || foot == null) return;
+        // 路線上的地面高度（扣掉整個人已經被抬高的量），在這隻腳的正下方找石頭
+        Vector3 sole = new Vector3(foot.position.x, transform.position.y - stoneLift, foot.position.z);
+        float top = StoneLift(sole);
+        if (top <= 0f) return;
+        float need = sole.y + top + AnkleHeight * s - foot.position.y;
+        if (need <= 0.005f) return;
+        Quaternion footRot = foot.rotation;
+        ReachIK(upLeg, low, foot, foot.position + Vector3.up * need, low.position + fwd * 0.5f * s, 1f);
+        foot.rotation = footRot;
     }
 
     /// <summary>
@@ -701,12 +986,29 @@ public class NpcRoutine : MonoBehaviour
         // 屁股坐在坐面正中間（這一站的位置就是坐面中心），稍微往前一點點；以前只往下降，骨盆在身體前面的人會坐到椅子外面
         Vector3 seat = new Vector3(transform.position.x, seatY + 0.1f * s, transform.position.z) + fwd * 0.04f * s;
         hips.position = Vector3.Lerp(hips.position, seat, w);
-        // 大腿往前平放
-        Aim(lUp, lLow, fwd - side * 0.12f - up * 0.05f, w);
-        Aim(rUp, rLow, fwd + side * 0.12f - up * 0.05f, w);
-        // 小腿往下、腳平踩在地上（膝蓋正下方稍微往前）；搆不到地面（坐在棧橋邊）就自然垂著
-        PlantFoot(lUp, lLow, lFoot, w, up, fwd, side, s);
-        PlantFoot(rUp, rLow, rFoot, w, up, fwd, side, s);
+        // 大腿往前平放。前面有矮桌（藥師磨藥的桌子，桌面比膝蓋還低）：平放的話膝蓋會撞進桌面，
+        // 大腿就往下斜，讓大腿上緣在桌子邊緣那裡低於桌面底下、膝蓋收到桌面底下
+        float drop = 0.05f;
+        float thighLen = lUp != null && lLow != null ? Vector3.Distance(lUp.position, lLow.position) : 0.45f * s;
+        var rayFrom = new Vector3(transform.position.x, seatY + 0.02f * s, transform.position.z);
+        if (Physics.Raycast(rayFrom, fwd, out var th, thighLen * 1.3f, ~(1 << 2), QueryTriggerInteraction.Ignore) && !th.collider.transform.IsChildOf(transform))
+        {
+            float top = th.collider.bounds.max.y;
+            if (top > seatY + 0.02f * s && top < seatY + 0.35f * s)
+            {
+                float hipY = seatY + 0.1f * s;
+                float under = top - 0.07f * s;               // 桌面的厚度
+                float need = (hipY + 0.075f * s - under) / Mathf.Max(0.05f, th.distance); // 大腿的半徑
+                drop = Mathf.Clamp(need, 0.05f, 0.84f);       // 最多往下 40°
+            }
+        }
+        Aim(lUp, lLow, fwd - side * 0.12f - up * drop, w);
+        Aim(rUp, rLow, fwd + side * 0.12f - up * drop, w);
+        // 小腿往下、腳平踩在地上（膝蓋正下方稍微往前）；搆不到地面（坐在棧橋邊）就自然垂著。
+        // 比坐面還高的東西不是地面（桌面）：腳不會被放到桌子上
+        float floorCeil = seatY - 0.05f * s;
+        PlantFoot(lUp, lLow, lFoot, w, up, fwd, side, s, floorCeil);
+        PlantFoot(rUp, rLow, rFoot, w, up, fwd, side, s, floorCeil);
         Aim(lArm, lFore, -up * 0.85f + fwd * 0.35f - side * 0.08f, w);
         Aim(rArm, rFore, -up * 0.85f + fwd * 0.35f + side * 0.08f, w);
         Aim(lFore, lHand, fwd - up * 0.35f, w);
@@ -718,13 +1020,13 @@ public class NpcRoutine : MonoBehaviour
     /// 坐著時把腳放到地上：小腿長度固定，腳落在膝蓋前下方剛好踩到地面的地方。
     /// 椅子比腿高（小腿伸直還踩不到地）：大腿往下斜一點讓膝蓋降下來；地面遠到怎樣都踩不到（坐在棧橋邊）就自然垂著。
     /// </summary>
-    void PlantFoot(Transform upLeg, Transform low, Transform foot, float w, Vector3 up, Vector3 fwd, Vector3 side, float s)
+    void PlantFoot(Transform upLeg, Transform low, Transform foot, float w, Vector3 up, Vector3 fwd, Vector3 side, float s, float floorCeil = float.PositiveInfinity)
     {
         if (upLeg == null || low == null || foot == null) return;
         float shin = Vector3.Distance(low.position, foot.position);
         float thigh = Vector3.Distance(upLeg.position, low.position);
         Quaternion footRot = foot.rotation;
-        float ground = GroundBelow(low.position, shin * 1.8f);
+        float ground = GroundBelow(low.position, shin * 1.8f, floorCeil);
         float ankle = AnkleHeight * s;
         float dh = low.position.y - (ground + ankle);
         bool reachable = !float.IsNegativeInfinity(ground) && dh < shin + thigh * 0.5f;
@@ -734,7 +1036,7 @@ public class NpcRoutine : MonoBehaviour
             float need = dh - shin * 0.97f;
             float angle = Mathf.Asin(Mathf.Clamp(need / Mathf.Max(0.05f, thigh), 0f, 0.6f)) * Mathf.Rad2Deg;
             upLeg.rotation = Quaternion.AngleAxis(angle * w, side) * upLeg.rotation;
-            ground = GroundBelow(low.position, shin * 1.8f);
+            ground = GroundBelow(low.position, shin * 1.8f, floorCeil);
             if (float.IsNegativeInfinity(ground)) reachable = false;
             else dh = low.position.y - (ground + ankle);
         }
@@ -750,12 +1052,65 @@ public class NpcRoutine : MonoBehaviour
         foot.rotation = Quaternion.Slerp(foot.rotation, footRot, 0.5f); // 腳掌大致維持原本的角度
     }
 
-    float GroundBelow(Vector3 from, float range)
+    /// <summary>
+    /// 走路 / 上下門口台階經過房子牆腳的石基座（HouseStoneColliders）：腳抬到石頭上，不穿進石頭裡（慢慢抬、慢慢放下）。
+    /// 往前（dir）多看 0.2 m：腳尖碰到石頭之前就開始抬。
+    /// </summary>
+    Vector3 OverStone(Vector3 p, Vector3 dir)
+    {
+        Vector3 ahead = Flat(dir).normalized * 0.2f;
+        stoneLift = Mathf.SmoothDamp(stoneLift, Mathf.Max(StoneLift(p), StoneLift(p + ahead)), ref stoneLiftVel, 0.06f);
+        return p + Vector3.up * stoneLift;
+    }
+
+    /// <summary>
+    /// 走路這一段的起點和終點高度差超過 12 cm：腳底高度照路線底下真的地面（地板、台階、石基座的頂；只看起點和終點高度之間的），
+    /// 往前多看 0.25 m（先抬腳），平滑地跟上。高度差小的一段照直線（不會爬上路邊的長椅、桌子）
+    /// </summary>
+    float StepSurface(Vector3 p, Vector3 dir)
+    {
+        float s = transform.lossyScale.y;
+        float lo = Mathf.Min(from.y, to.y), hi = Mathf.Max(from.y, to.y);
+        if (hi - lo < 0.12f * s) return p.y;
+        Vector3 ahead = Flat(dir).normalized * 0.25f * s;
+        float a = SurfaceBetween(p, lo, hi), b = SurfaceBetween(p + ahead, lo, hi);
+        float target = float.IsNegativeInfinity(a) && float.IsNegativeInfinity(b) ? p.y : Mathf.Max(a, b);
+        stepY = Mathf.SmoothDamp(stepY, target, ref stepYVel, 0.07f);
+        return stepY;
+    }
+
+    float SurfaceBetween(Vector3 p, float lo, float hi)
+    {
+        float best = float.NegativeInfinity;
+        int n = Physics.RaycastNonAlloc(new Vector3(p.x, hi + 0.3f, p.z), Vector3.down, sitHits, hi - lo + 0.5f, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var c = sitHits[i].collider;
+            float y = sitHits[i].point.y;
+            if (y > hi + 0.05f || y < lo - 0.1f || c.transform.IsChildOf(transform) || c is CharacterController) continue;
+            if (c.GetComponentInParent<NpcRoutine>() != null || c.GetComponentInParent<PlayerHealth>() != null) continue;
+            best = Mathf.Max(best, y);
+        }
+        return best;
+    }
+
+    /// <summary>p（腳底）正下方 / 稍微上面有沒有房子牆腳的石基座（StoneSlab_01）：有的話要抬多高才踩在石頭上（其他東西不管）</summary>
+    static float StoneLift(Vector3 p)
+    {
+        // 從 0.6 m 高往下找：石基座擺在房子的地基高度，房子前面的街道比較低（斜坡）時石頭頂會比路高出 0.35 m 以上
+        int n = Physics.RaycastNonAlloc(p + Vector3.up * 0.6f, Vector3.down, sitHits, 0.65f, ~0, QueryTriggerInteraction.Ignore);
+        float lift = 0f;
+        for (int i = 0; i < n; i++)
+            if (sitHits[i].collider.name.StartsWith("StoneSlab_01")) lift = Mathf.Max(lift, sitHits[i].point.y - p.y);
+        return lift;
+    }
+
+    float GroundBelow(Vector3 from, float range, float maxY = float.PositiveInfinity)
     {
         float ground = float.NegativeInfinity;
         int n = Physics.RaycastNonAlloc(from, Vector3.down, sitHits, range, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
-            if (!sitHits[i].collider.transform.IsChildOf(transform)) ground = Mathf.Max(ground, sitHits[i].point.y);
+            if (!sitHits[i].collider.transform.IsChildOf(transform) && sitHits[i].point.y <= maxY) ground = Mathf.Max(ground, sitHits[i].point.y);
         return ground;
     }
 
@@ -845,6 +1200,58 @@ public class NpcRoutine : MonoBehaviour
                 Aim(rFore, rHand, fwd * 0.7f - up * 0.55f - side * 0.3f + circle, w);
                 if (tool != null && rHand != null && tool.gameObject.activeSelf)
                     tool.SetPositionAndRotation(rHand.position + fwd * 0.03f * s, Quaternion.FromToRotation(Vector3.up, (-up + fwd * 0.15f).normalized));
+                break;
+            }
+            case Act.Hoe:
+            {
+                // 一下約 1.6 秒：慢慢把鍬舉過頭（k → 1）→ 很快往前下方鋤下去 → 停一下、往回拉
+                float p = Mathf.Repeat(time * 0.62f, 1f);
+                float k = p < 0.5f ? Mathf.SmoothStep(0f, 1f, p / 0.5f) : p < 0.6f ? 1f - Mathf.SmoothStep(0f, 1f, (p - 0.5f) / 0.1f) : 0f;
+                float pull = p >= 0.6f ? Mathf.Sin((p - 0.6f) / 0.4f * Mathf.PI) * 0.25f : 0f;   // 鋤下去之後往回拉一點
+                if (spine != null) spine.rotation = Quaternion.AngleAxis((24f - 16f * k) * w, side) * spine.rotation;
+                Vector3 armUp = up * 0.85f + fwd * 0.4f, armDown = fwd * 0.85f - up * 0.5f - fwd * pull;
+                Vector3 foreUp = up * 0.95f + fwd * 0.05f, foreDown = fwd * 0.6f - up * 0.75f;
+                Vector3 a = Vector3.Slerp(armDown.normalized, armUp.normalized, k), f = Vector3.Slerp(foreDown.normalized, foreUp.normalized, k);
+                // 兩隻手一前一後握在鍬柄上
+                Aim(rArm, rFore, a + side * 0.1f, w);
+                Aim(rFore, rHand, f, w);
+                Aim(lArm, lFore, a - side * 0.18f + fwd * 0.1f, w);
+                Aim(lFore, lHand, f - side * 0.05f + fwd * 0.15f, w);
+                if (tool != null && rHand != null && tool.gameObject.activeSelf)
+                {
+                    // 鍬柄從手往前下方伸到地上（舉起來時往上、往後），鍬刃朝人這一邊、插進土裡
+                    Vector3 handle = Vector3.Slerp((fwd * 0.78f - up * 0.62f).normalized, (up * 0.86f - fwd * 0.5f).normalized, k);
+                    Vector3 grip = lHand != null ? Vector3.Lerp(rHand.position, lHand.position, 0.35f) : rHand.position;
+                    tool.SetPositionAndRotation(grip, Quaternion.LookRotation(Vector3.Cross(side, handle), handle));
+                }
+                // 鋤進土裡的瞬間：悶悶的一聲、土噴起來
+                if (w > 0.9f && p >= 0.6f && p < 0.64f && time - lastStrike > 0.5f)
+                {
+                    lastStrike = time;
+                    Vector3 at = transform.position + fwd * 1.05f * s + up * 0.05f;
+                    GameAudio.Play("SFX/RPG/chop", at, 0.3f, Random.Range(0.55f, 0.7f), 0.05f, 1f, 18f);
+                    CombatVFX.Puff(at, up * 0.8f - fwd * 0.3f, new Color(0.42f, 0.32f, 0.22f, 0.8f));
+                }
+                break;
+            }
+            case Act.Plant:
+            {
+                // 插秧：上身往前彎，右手往下把秧苗插進泥裡（一下約 1.1 秒，左右換位置），左手在身前拿著一把秧苗
+                if (spine != null) spine.rotation = Quaternion.AngleAxis(52f * w, side) * spine.rotation;
+                if (head != null) head.rotation = Quaternion.AngleAxis(-12f * w, side) * head.rotation;   // 頭稍微抬起來看前面
+                float p = Mathf.Repeat(time * 0.9f, 1f);
+                float dip = p < 0.35f ? Mathf.SmoothStep(0f, 1f, p / 0.35f) : p < 0.55f ? 1f - Mathf.SmoothStep(0f, 1f, (p - 0.35f) / 0.2f) : 0f;
+                float sway = Mathf.Sin(time * 0.45f * Mathf.PI) * 0.22f;
+                Aim(rArm, rFore, -up * 0.9f + fwd * 0.3f + side * (0.12f + sway), w);
+                Aim(rFore, rHand, -up * (0.6f + 0.6f * dip) + fwd * 0.35f + side * sway * 0.5f, w);
+                Aim(lArm, lFore, -up * 0.8f + fwd * 0.35f - side * 0.2f, w);
+                Aim(lFore, lHand, fwd * 0.55f - up * 0.45f + side * 0.35f, w);
+                if (w > 0.9f && p >= 0.33f && p < 0.37f && time - lastStrike > 0.5f && rHand != null)
+                {
+                    lastStrike = time;
+                    Vector3 at = new Vector3(rHand.position.x, transform.position.y + 0.08f, rHand.position.z);
+                    CombatVFX.Puff(at, up, new Color(0.55f, 0.6f, 0.55f, 0.5f));
+                }
                 break;
             }
             case Act.Wipe:

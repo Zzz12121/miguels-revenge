@@ -161,6 +161,11 @@ public class StoryProgress
 public static class SaveSystem
 {
     public const int SlotCount = 3;
+    /// <summary>
+    /// 新手教學完成選單的「快速遊戲模式」自己的存檔（save_quick.json、戰鬥紀錄 combat_history_quick.json）：
+    /// 不佔主畫面的三個存檔欄，主畫面也不會列出它；快速遊戲裡的自動存檔、暫停選單的存檔 / 讀檔都存在這裡
+    /// </summary>
+    public const int QuickSlot = SlotCount;
     const string LegacyFileName = "save.json";
 
     /// <summary>現在用哪一個存檔欄位（0 ~ SlotCount-1）；-1 = 還沒選（例如編輯器裡直接從漁村按 Play），不存檔</summary>
@@ -181,7 +186,7 @@ public static class SaveSystem
             return Application.persistentDataPath;
         }
     }
-    public static string SlotPath(int slot) => Path.Combine(DirectoryPath, $"save_{slot + 1}.json");
+    public static string SlotPath(int slot) => Path.Combine(DirectoryPath, slot == QuickSlot ? "save_quick.json" : $"save_{slot + 1}.json");
     public static string FilePath => ActiveSlot >= 0 ? SlotPath(ActiveSlot) : null;
     public static bool HasSave => FilePath != null && File.Exists(FilePath);
     public static bool HasSlot(int slot) { Migrate(); return File.Exists(SlotPath(slot)); }

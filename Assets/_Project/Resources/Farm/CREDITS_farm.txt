@@ -1,0 +1,13 @@
+漁村農地（VillageFarm）用到的外部素材，全部是 CC0（公眾領域，可商用、不用標示，這裡記下來源方便查）：
+
+作物模型（Rice_2/3、Lettuce_3/4、Carrot_3/4、Beet_3/4、Pumpkin_3/4、Corn_3/4、Wheat_4、Wheat_Crop .fbx）
+  Quaternius — Lowpoly Crops Pack（Nature Crops Pack）
+  https://opengameart.org/content/lowpoly-crops-pack
+  授權：CC0 1.0 Universal
+
+泥土貼圖
+  FarmSoil.jpg = ambientCG Ground048（1K Color）  https://ambientcg.com/view?id=Ground048
+  PaddyMud.jpg = ambientCG Ground036（1K Color）  https://ambientcg.com/view?id=Ground036
+  授權：CC0 1.0 Universal
+
+稻草人：找不到 CC0 的模型（找到的是 CC-BY 或付費），所以農地裡不放稻草人。

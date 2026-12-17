@@ -8,11 +8,11 @@ using UnityEngine.InputSystem;
 ///   - 選過路線：從這條路線的 6 個進階能力裡抽；另外有一半的機會混進一張「另外兩種基礎能力」之一
 ///     （沒選的那兩條路線的基礎提升，每種只能學一次，記在 StoryProgress 的 lesson.basic.Speed / Power / Health）。
 ///     進階能力都拿完了就只剩基礎能力可以選
-/// 效果跟能力植物一樣：數值直接加在玩家身上（PlayerState 存檔時一起存），右上角的能力清單多一行「修行　跑速 +15%」。
+/// 效果跟能力植物一樣（數值都在 PlayerPerks.Basic*）：直接加在玩家身上（PlayerState 存檔時一起存），右上角的能力清單多一行「修行　跑速 +12%」。
 /// </summary>
 public sealed class MonkLessonMenu : MonoBehaviour
 {
-    public const float SpeedBonus = 0.15f, AttackBonus = 0.25f, HealthBonus = 30f;
+    public const float SpeedBonus = PlayerPerks.BasicSpeedBonus, AttackBonus = PlayerPerks.BasicAttackBonus, HealthBonus = PlayerPerks.BasicHealthBonus;
     /// <summary>選過路線之後，每次修行混進一張「另外兩種基礎能力」的機會</summary>
     public const float ExtraBasicChance = 0.5f;
 

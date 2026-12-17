@@ -4,12 +4,15 @@ using UnityEngine;
 /// <summary>
 /// 技能條（遊戲平衡）：技能要靠普攻累積，不能一直放。
 ///   - 普攻打中一下 +1/HitsToFill（預設 10 下集滿；一刀砍中好幾隻每隻都算）。技能自己造成的傷害不算。
-///   - 虛空連斬與斷嶽集滿施放。踏風三格（含回斬），劍環六格。
+///   - 集滿才能放技能（虛空連斬、斷嶽），放出去就整條用掉；踏風三格（含回斬），劍環六格；拿長槍時的長槍大招只要 7 成、用掉 7 成（Cost，刻一道金線）；
 ///     × □ × 的滑剷繞背斬、R2 + △ □ 的跳躍劈擊是一般招式：不需要技能條，打中也跟普攻一樣累積；
 ///     格數不足時按技能：技能條外框閃紅、輕震一下，技能不會出來。蓄力 / 瞄準到一半取消不會扣。
 ///   - 牽引（拉索）不受限制：它也是過關卡用的移動手段。靶場（VFX_VoidRend_Bocchi）也不受限制，方便測特效。
-/// 畫在白色精力條正下方（跟 VitalsHud 同一套日式斜角外框）：深藍底、藍白色的能量往右流，
-/// 十格刻度；集滿時整條發亮、一閃一閃，右端冒出小火花。
+/// 畫在白色精力條正下方，跟 VitalsHud 的血條、精力條同一個風格：同一套日式斜角外框，
+/// 裡面是一管暗靛藍的墨（像血條的液體：液面是波浪、有緩緩往右流的光澤，打中一下液面晃一下、濺出小墨點），
+/// 九道淡淡的刻線（竹節，十下集滿）；集滿時外框和墨面泛起淡金色（跟茶屋甜點的護盾同一個金色），
+/// 右端飄出金色的煙（像精力條的霧），剛滿的那一下整條亮一下金光，
+/// 畫面下方出現一行字幕「感受到力量……已經準備好了。」（跟開場的字幕同一種：米白偏金的字、一圈淡淡的深色邊，一個字一個字出來，三秒後淡掉；放掉技能就收起來）。
 /// 不用在場景裡放東西：遊戲開始自動建立，換場景不會消失，技能條的值也會保留。
 /// </summary>
 public sealed class SkillGauge : MonoBehaviour
@@ -18,7 +21,12 @@ public sealed class SkillGauge : MonoBehaviour
 
     /// <summary>0 ~ 1</summary>
     public static float Value { get; private set; }
-    public static bool Ready => Value >= .999f;
+    public static bool Ready => Value >= Cost - .001f;
+    /// <summary>放一次大招要用掉多少（0 ~ 1）：拿長槍時的長槍大招只要 7 成（SpearCost），其他整條</summary>
+    public static float Cost => PlayerLoadout.Current == WeaponLoadout.Spear ? SpearCost : 1f;
+    public const float SpearCost = .7f;
+    /// <summary>整條集滿了（集滿就不再累積）</summary>
+    static bool Full => Value >= .999f;
 
     static SkillGauge instance;
     static float deniedAt = float.NegativeInfinity, filledAt = float.NegativeInfinity, gainedAt = float.NegativeInfinity;
@@ -29,8 +37,11 @@ public sealed class SkillGauge : MonoBehaviour
     static readonly Color Frame = new Color(0.45f, 0.29f, 0.16f, 0.95f);
     static readonly Color FrameInner = new Color(0.2f, 0.12f, 0.07f, 0.95f);
     static readonly Color Empty = new Color(0.05f, 0.07f, 0.12f, 0.92f);
-    static readonly Color Energy = new Color(0.35f, 0.7f, 1f);
-    static readonly Color EnergyBright = new Color(0.85f, 0.97f, 1f);
+    static readonly Color InkDeep = new Color(0.07f, 0.12f, 0.27f);       // 墨的底部：深靛藍
+    static readonly Color InkBright = new Color(0.2f, 0.33f, 0.56f);      // 墨面：暗藍（亮度、對比都壓低，跟血條一樣）
+    static readonly Color InkSheen = new Color(0.55f, 0.68f, 0.86f);      // 往右流的光澤
+    static readonly Color Notch = new Color(0.04f, 0.06f, 0.13f, 0.85f);  // 竹節刻線
+    static readonly Color Gold = new Color(1f, 0.84f, 0.48f);             // 集滿：跟護盾（SweetShield）同一個金色
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { instance = null; Value = 0f; deniedAt = filledAt = gainedAt = float.NegativeInfinity; }
@@ -54,11 +65,12 @@ public sealed class SkillGauge : MonoBehaviour
         return false;
     }
 
-    /// <summary>技能真的放出去了：整條用掉</summary>
+    /// <summary>技能真的放出去了：用掉 Cost（一般整條；長槍大招 7 成，多的留著）</summary>
     public static void Consume(Component caster)
     {
         if (Exempt(caster)) return;
-        Value = 0f;
+        Value = Mathf.Max(0f, Value - Cost);
+        if (Value < .001f) Value = 0f;
     }
 
     // Separate transaction. Charge and release retain the full-bar TryBegin/Consume path.
@@ -69,6 +81,13 @@ public sealed class SkillGauge : MonoBehaviour
         if(remaining<-.001f){Deny();return false;}
         Value=Mathf.Max(0,remaining);
         return true;
+    }
+
+    /// <summary>扣了技能條卻沒放出去（拿長槍時目標打不到）：把剛剛扣掉的 Cost 還回去</summary>
+    public static void Refund(Component caster)
+    {
+        if (Exempt(caster)) return;
+        Value = Mathf.Clamp01(Value + Cost);
     }
 
     /// <summary>直接補滿（新手教學用）</summary>
@@ -85,10 +104,11 @@ public sealed class SkillGauge : MonoBehaviour
 
     static void Gain(float amount)
     {
-        if (amount <= 0f || Ready) return;
+        if (amount <= 0f || Full) return;
+        bool was = Ready;
         Value = Mathf.Clamp01(Value + amount);
         gainedAt = Time.unscaledTime;
-        if (Ready) { filledAt = Time.unscaledTime; PadRumble.Pulse(.3f, .5f, .18f); }
+        if (!was && Ready) { filledAt = Time.unscaledTime; PadRumble.Pulse(.3f, .5f, .18f); }
     }
 
     // ---------------- 普攻累積 ----------------
@@ -97,7 +117,17 @@ public sealed class SkillGauge : MonoBehaviour
     PlayerCombat combat;
     float nextFind;
     Material mat;
-    float shown;
+    float shown, wave, lastValue;
+
+    struct Mote
+    {
+        public Vector2 pos, vel;
+        public float age, life, r0, r1;
+        public Color color;
+        public bool gas;   // true = 金色的煙（變大、變淡、往上飄），false = 濺出來的小墨點（受重力）
+    }
+    readonly List<Mote> motes = new List<Mote>();
+    float wispTimer;
 
     void Awake()
     {
@@ -114,7 +144,59 @@ public sealed class SkillGauge : MonoBehaviour
     void Update()
     {
         if (health == null && Time.unscaledTime >= nextFind) { nextFind = Time.unscaledTime + 1f; Hook(); }
-        shown = Mathf.MoveTowards(shown, Value, Time.unscaledDeltaTime * (Value < shown ? 3f : 1.6f));
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f), t = Time.unscaledTime;
+        shown = Mathf.MoveTowards(shown, Value, dt * (Value < shown ? 3f : 1.6f));
+        // 打中一下：液面晃一下、濺出兩三滴小墨點；用掉：整條晃
+        if (Mathf.Abs(Value - lastValue) > 0.001f)
+        {
+            wave = Mathf.Min(1f, wave + (Value > lastValue ? 0.45f : 0.8f));
+            if (Value > lastValue && health != null && !health.IsDead)
+            {
+                float edge = X + Slant * 0.5f + W * Value;
+                int n = Random.Range(2, 4);
+                for (int i = 0; i < n; i++)
+                    motes.Add(new Mote
+                    {
+                        pos = new Vector2(edge + Random.Range(-2f, 2f), Y + Random.Range(1f, H - 1f)),
+                        vel = new Vector2(Random.Range(-20f, 50f), Random.Range(-90f, -40f)),
+                        life = Random.Range(0.4f, 0.65f), r0 = Random.Range(1f, 1.7f), r1 = 0.5f,
+                        color = Color.Lerp(InkDeep, InkBright, Random.value),
+                    });
+            }
+            lastValue = Value;
+        }
+        wave = Mathf.MoveTowards(wave, 0f, dt * 0.9f) * Mathf.Exp(-dt * 1.2f);
+        // 集滿：右端偶爾冒出金色的煙
+        if (Ready)
+        {
+            wispTimer -= dt;
+            if (wispTimer <= 0f)
+            {
+                wispTimer = Random.Range(0.12f, 0.3f);
+                motes.Add(new Mote
+                {
+                    pos = new Vector2(X + Slant * 0.5f + W * Random.Range(0.55f, 1f), Y + Random.Range(0f, 2f)),
+                    vel = new Vector2(Random.Range(4f, 14f), Random.Range(-18f, -9f)),
+                    life = Random.Range(0.8f, 1.4f), r0 = 1.2f, r1 = Random.Range(3f, 5f),
+                    color = new Color(Gold.r, Gold.g, Gold.b, 0.3f), gas = true,
+                });
+            }
+        }
+        for (int i = motes.Count - 1; i >= 0; i--)
+        {
+            var m = motes[i];
+            m.age += dt;
+            if (m.age >= m.life) { motes.RemoveAt(i); continue; }
+            if (m.gas)
+            {
+                m.vel *= Mathf.Exp(-dt * 1.2f);
+                m.vel.y -= 6f * dt;
+                m.vel.x += Mathf.Sin(t * 2f + m.pos.y * 0.2f) * 10f * dt;
+            }
+            else m.vel.y += 380f * dt;
+            m.pos += m.vel * dt;
+            motes[i] = m;
+        }
     }
 
     void Hook()
@@ -149,11 +231,42 @@ public sealed class SkillGauge : MonoBehaviour
         if (RangeInputSettings.IsRange(health)) return;   // 靶場不顯示
         mat.SetPass(0);
         GL.PushMatrix();
-        GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f);
+        GameUI.HudPixelMatrix();   // 跟血條一起照螢幕大小放大
         GL.Begin(GL.TRIANGLES);
         Draw(Time.unscaledTime);
         GL.End();
         GL.PopMatrix();
+        DrawReadyLine(Time.unscaledTime);
+    }
+
+    // 集滿的那一刻：畫面下方一行字幕
+    const string ReadyLine = "感受到力量……已經準備好了。";
+    const float ReadyLineTime = 3.2f, ReadyRevealTime = 0.7f, ReadyFadeTime = 0.6f;
+    GUIStyle readyStyle;
+
+    void DrawReadyLine(float t)
+    {
+        float since = t - filledAt;
+        if (!Ready || since < 0f || since > ReadyLineTime) return;
+        float alpha = Mathf.Clamp01(since / 0.25f) * Mathf.Clamp01((ReadyLineTime - since) / ReadyFadeTime);
+        int n = Mathf.Clamp(Mathf.CeilToInt(ReadyLine.Length * Mathf.Clamp01(since / ReadyRevealTime)), 0, ReadyLine.Length);
+        if (n == 0 || alpha <= 0f) return;
+        string shown = ReadyLine.Substring(0, n);
+        float w = Screen.width, h = Screen.height;
+        readyStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, richText = false };
+        readyStyle.font = MenuSkin.Font;   // 選單 / 開場字幕的字型（沒有的話維持預設）
+        readyStyle.fontSize = Mathf.RoundToInt(Mathf.Clamp(h * 0.034f, 18f, 40f));
+        // 放在畫面下方、操作說明和拉索提示的上面
+        var r = new Rect(0f, h * 0.78f, w, h * 0.07f);
+        var prev = GUI.color;
+        GUI.color = Color.white;
+        readyStyle.normal.textColor = new Color(0.08f, 0.05f, 0.03f, 0.55f * alpha);
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                if (dx != 0 || dy != 0) GUI.Label(new Rect(r.x + dx * 2f, r.y + dy * 2f, r.width, r.height), shown, readyStyle);
+        readyStyle.normal.textColor = new Color(1f, 0.93f, 0.74f, alpha);   // 米白偏一點金（跟集滿的金色同一系）
+        GUI.Label(r, shown, readyStyle);
+        GUI.color = prev;
     }
 
     void Draw(float t)
@@ -161,51 +274,104 @@ public sealed class SkillGauge : MonoBehaviour
         float denied = Mathf.Clamp01(1f - (t - deniedAt) / .6f);
         float flashRed = denied * Mathf.Abs(Mathf.Sin(t * 25f));
         bool ready = Ready;
-        float pulse = ready ? .5f + .5f * Mathf.Sin(t * 6f) : 0f;
+        float pulse = ready ? .5f + .5f * Mathf.Sin(t * 3.2f) : 0f;   // 集滿：慢慢地一明一暗（不刺眼）
         Color frame = Color.Lerp(Frame, new Color(1f, .25f, .2f, 1f), flashRed);
-        if (ready) frame = Color.Lerp(frame, new Color(.6f, .85f, 1f, 1f), .35f + .35f * pulse);
+        if (ready) frame = Color.Lerp(frame, new Color(Gold.r * .8f, Gold.g * .7f, Gold.b * .45f, 1f), .35f + .3f * pulse);
         Para(X, Y, W, H, Slant, 2.5f, frame);
         Para(X, Y, W, H, Slant, 1.2f, FrameInner);
         Para(X, Y, W, H, Slant, 0f, Empty);
 
-        // 能量：切成小段，亮度隨時間往右流動
+        // 墨：橫的切成幾列、直的切成小段；右端（液面）是波浪，顏色上亮下暗、光澤往右流
         float level = Mathf.Clamp01(shown);
-        if (level > .002f)
-        {
-            float end = W * level;
-            int cols = Mathf.Max(2, Mathf.CeilToInt(end / 4f));
-            float justGained = Mathf.Clamp01(1f - (t - gainedAt) / .35f);
-            for (int c = 0; c < cols; c++)
-            {
-                float u0 = (float)c / cols, u1 = (float)(c + 1) / cols;
-                float x0 = end * u0, x1 = end * u1;
-                float wave = .5f + .5f * Mathf.Sin(x0 * .09f - t * 7f);
-                Color col = Color.Lerp(Energy, EnergyBright, .25f * wave + .5f * pulse + .4f * justGained * Mathf.Clamp01(1f - (end - x0) / 30f));
-                col.a = ready ? .95f : .8f;
-                Quad(new Vector2(X + Slant + x0, Y), new Vector2(X + Slant + x1, Y), new Vector2(X + x1, Y + H), new Vector2(X + x0, Y + H), col);
-            }
-            // 上緣的亮線
-            Para(X + Slant * .2f, Y, end, 1.2f, Slant * .2f, 0f, new Color(1f, 1f, 1f, .18f + .25f * pulse));
-        }
+        if (level > .002f) InkFill(level, t, ready, pulse);
 
-        // 十格刻度
+        // 竹節：九道淡淡的刻線（十下集滿）
         for (int i = 1; i < HitsToFill; i++)
         {
             float x = W * i / HitsToFill;
-            Quad(new Vector2(X + Slant + x, Y), new Vector2(X + Slant + x + 1f, Y), new Vector2(X + x + 1f, Y + H), new Vector2(X + x, Y + H), new Color(0f, 0f, 0f, .45f));
+            Quad(new Vector2(X + Slant + x, Y), new Vector2(X + Slant + x + 1f, Y), new Vector2(X + x + 1f, Y + H), new Vector2(X + x, Y + H), Notch);
         }
+        // 拿長槍：大招只要 7 成，在 7 成的地方畫一道金色的刻線
+        if (Cost < .999f)
+        {
+            float x = W * Cost;
+            var mark = new Color(Gold.r, Gold.g, Gold.b, ready ? .95f : .7f);
+            Quad(new Vector2(X + Slant + x - .5f, Y - 1.5f), new Vector2(X + Slant + x + 1.5f, Y - 1.5f), new Vector2(X + x + 1.5f, Y + H + 1.5f), new Vector2(X + x - .5f, Y + H + 1.5f), mark);
+        }
+        // 外框內側的細線（玻璃管的反光，跟血條一樣）
+        float hs = Slant * 1f / H;
+        Para(X + Slant - hs, Y, W, 1f, hs, 0f, new Color(1f, .9f, .75f, .07f));
 
-        // 集滿：右端冒小火花，剛滿的那一下整條閃白
         if (ready)
         {
-            for (int i = 0; i < 3; i++)
+            // 剛集滿的那一下：整條亮一下金光
+            float flash = Mathf.Clamp01(1f - (t - filledAt) / .5f);
+            if (flash > 0f) Para(X, Y, W, H, Slant, 1f, new Color(Gold.r, Gold.g, Gold.b, .55f * flash));
+        }
+        DrawMotes();
+    }
+
+    void InkFill(float level, float t, bool ready, float pulse)
+    {
+        const int rows = 4;
+        for (int r = 0; r < rows; r++)
+        {
+            float v0 = (float)r / rows, v1 = (float)(r + 1) / rows;
+            float y0 = Y + v0 * H, y1 = Y + v1 * H;
+            float sl0 = Slant * (1f - v0), sl1 = Slant * (1f - v1);
+            float xa0 = X + sl0, xa1 = X + sl1;
+            float xb0 = X + sl0 + W * level + Edge(y0, t, wave, level), xb1 = X + sl1 + W * level + Edge(y1, t, wave, level);
+            if (level >= .999f) { xb0 = X + sl0 + W; xb1 = X + sl1 + W; }
+            xb0 = Mathf.Max(xb0, xa0); xb1 = Mathf.Max(xb1, xa1);
+            int cols = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(xb0 - xa0, xb1 - xa1) / 6f));
+            for (int c = 0; c < cols; c++)
             {
-                float ph = t * 3f + i * 2.1f;
-                Vector2 c = new Vector2(X + Slant * .5f + W + 3f + 3f * Mathf.Sin(ph), Y + H * .5f + 3f * Mathf.Sin(ph * 1.6f));
-                Blob(c, 3f + 1.2f * Mathf.Sin(ph * 1.3f), new Color(.75f, .92f, 1f, .5f));
+                float u0 = (float)c / cols, u1 = (float)(c + 1) / cols;
+                Vector2 p00 = new Vector2(Mathf.Lerp(xa0, xb0, u0), y0), p10 = new Vector2(Mathf.Lerp(xa0, xb0, u1), y0);
+                Vector2 p01 = new Vector2(Mathf.Lerp(xa1, xb1, u0), y1), p11 = new Vector2(Mathf.Lerp(xa1, xb1, u1), y1);
+                Quad4(p00, p10, p11, p01, InkColor(p00, v0, t, ready, pulse), InkColor(p10, v0, t, ready, pulse),
+                      InkColor(p11, v1, t, ready, pulse), InkColor(p01, v1, t, ready, pulse));
             }
-            float flash = Mathf.Clamp01(1f - (t - filledAt) / .45f);
-            if (flash > 0f) Para(X, Y, W, H, Slant, 1f, new Color(1f, 1f, 1f, .6f * flash));
+            // 液面一條亮線
+            if (level < .999f)
+                Quad(new Vector2(xb0 - 1.2f, y0), new Vector2(xb0, y0), new Vector2(xb1, y1), new Vector2(xb1 - 1.2f, y1), new Color(.6f, .72f, .9f, .25f + .25f * wave));
+        }
+    }
+
+    /// <summary>液面邊緣的位移（跟血條同一條公式，幅度小一點：這條比較細）</summary>
+    static float Edge(float y, float t, float wave, float level)
+    {
+        float big = wave * 3.5f * Mathf.Sin(y * .7f + t * 15f) * (.6f + .4f * Mathf.Sin(t * 5.3f + level * 9f));
+        float idle = .6f * Mathf.Sin(y * .5f + t * 3.1f) + .35f * Mathf.Sin(y * 1.1f - t * 4.7f);
+        return big + idle;
+    }
+
+    static Color InkColor(Vector2 p, float v, float t, bool ready, float pulse)
+    {
+        Color c = Color.Lerp(InkBright, InkDeep, Mathf.SmoothStep(0f, 1f, v));
+        float flow = Mathf.Sin(p.x * .05f - t * 2.1f + p.y * .3f) * .5f + .5f;
+        c = Color.Lerp(c, InkSheen, Mathf.Pow(flow, 6f) * (1f - v) * .22f);
+        if (ready) c = Color.Lerp(c, Gold, (.12f + .12f * pulse) * (1f - v * .6f));   // 集滿：墨面泛起淡金色
+        c.a = 1f;
+        return c;
+    }
+
+    void DrawMotes()
+    {
+        foreach (var m in motes)
+        {
+            float k = m.age / m.life;
+            Color c = m.color;
+            if (m.gas)
+            {
+                c.a *= Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, k * 6f)) * (1f - k);
+                Blob(m.pos, Mathf.Lerp(m.r0, m.r1, Mathf.Sqrt(k)), c);
+            }
+            else
+            {
+                c.a = 1f - k * k;
+                Blob(m.pos, Mathf.Lerp(m.r0, m.r1, k) * 1.4f, c, true);
+            }
         }
     }
 
@@ -217,10 +383,10 @@ public sealed class SkillGauge : MonoBehaviour
         Quad(tl, tr, br, bl, c);
     }
 
-    static void Blob(Vector2 c, float r, Color col)
+    static void Blob(Vector2 c, float r, Color col, bool solid = false)
     {
         const int n = 12;
-        Color edge = new Color(col.r, col.g, col.b, 0f);
+        Color edge = new Color(col.r, col.g, col.b, solid ? col.a : 0f);
         for (int i = 0; i < n; i++)
         {
             float a0 = i * Mathf.PI * 2f / n, a1 = (i + 1) * Mathf.PI * 2f / n;
@@ -235,6 +401,12 @@ public sealed class SkillGauge : MonoBehaviour
         GL.Color(col);
         GL.Vertex3(a.x, a.y, 0f); GL.Vertex3(b.x, b.y, 0f); GL.Vertex3(c.x, c.y, 0f);
         GL.Vertex3(a.x, a.y, 0f); GL.Vertex3(c.x, c.y, 0f); GL.Vertex3(d.x, d.y, 0f);
+    }
+
+    static void Quad4(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color ca, Color cb, Color cc, Color cd)
+    {
+        GL.Color(ca); GL.Vertex3(a.x, a.y, 0f); GL.Color(cb); GL.Vertex3(b.x, b.y, 0f); GL.Color(cc); GL.Vertex3(c.x, c.y, 0f);
+        GL.Color(ca); GL.Vertex3(a.x, a.y, 0f); GL.Color(cc); GL.Vertex3(c.x, c.y, 0f); GL.Color(cd); GL.Vertex3(d.x, d.y, 0f);
     }
 }
 

@@ -40,10 +40,11 @@ public static class VillageErrands
         if (go != null && go.GetComponent<MerchantNPC>() != null && go.GetComponent<T>() == null) go.AddComponent<T>();
     }
 
-    /// <summary>村民平常的台詞：第一次講完整的，之後講招呼（跟 MerchantNPC 原本一樣）</summary>
+    /// <summary>村民平常的台詞：第一次講完整的，之後講招呼（跟 MerchantNPC 一樣；講過了記在存檔，重新進村子不會重講）</summary>
     public static List<string> BaseLines(MerchantNPC npc, ref bool talked)
     {
-        var lines = new List<string>(!talked || npc.repeatLines == null || npc.repeatLines.Length == 0 ? npc.guideLines ?? new string[0] : npc.repeatLines);
+        bool first = !talked && !npc.HasMet;
+        var lines = new List<string>(first || npc.repeatLines == null || npc.repeatLines.Length == 0 ? npc.guideLines ?? new string[0] : npc.repeatLines);
         talked = true;
         return lines;
     }

@@ -246,9 +246,9 @@ public sealed class TutorialDirector : MonoBehaviour
         Add("長槍：破陣突刺", () => $"按住 {K(GameAction.Sprint)} ＋ {K(GameAction.Attack)}", "拿長槍對準前方敵人，衝刺中按攻擊，一路貫穿沿途敵人。\n整段無敵，不用技能條，收招後冷卻 1.5 秒。",
             () => Playing<SpearArts>(s => s.Playing), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
             needs: new[] { GameAction.Sprint, GameAction.Attack });
-        Add("長槍：飛身貫地", () => $"{K(GameAction.Jump)} → {K(GameAction.Attack)}", "拿長槍靠近敵人，起跳後攻擊。落地時震傷周圍敵人。\n整段無敵，不用技能條，收招後冷卻 1.8 秒。",
-            () => Playing<SpearArts>(s => s.Playing && !motor.IsGrounded), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
-            end: UseGreatsword, needs: new[] { GameAction.Jump, GameAction.Attack });
+        Add("長槍：釘槍亂拳", () => $"{K(GameAction.Attack)} → {K(GameAction.Block)} → {K(GameAction.Attack)}", "靠近敵人，攻擊、格擋、再攻擊",
+            () => Playing<SpearArts>(s => s.PinPlaying), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
+            end: UseGreatsword, needs: new[] { GameAction.Attack, GameAction.Block });
 
         // ── 弓 ──
         Add("切換武器", () => K(GameAction.SwitchWeapon), "在刀和弓之間切換，換成弓", () => PlayerLoadout.Current == WeaponLoadout.BowKnife,

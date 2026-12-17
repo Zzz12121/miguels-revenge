@@ -26,12 +26,22 @@ public class CentipedeCredits : MonoBehaviour
         return false;
     }
 
-    /// <summary>GitHub repo（Zzz12121/miguels-revenge）的成員帳號</summary>
-    static readonly string[] Team = { "LinLeo109", "Zzz12121", "isc777", "kevin2-111110" };
+    /// <summary>製作團隊：負責項目 → GitHub repo（Zzz12121/miguels-revenge）的成員帳號</summary>
+    const string Lyc = "LinLeo109", Zeki = "Zzz12121", Iscole = "isc777", Kevin = "kevin2-111110";
+    static readonly (string role, string[] names)[] Team =
+    {
+        ("戰鬥操作", new[] { Iscole, Kevin }),
+        ("劇情設計", new[] { Lyc, Zeki }),
+        ("敵人設計", new[] { Iscole, Zeki }),
+        ("玩家設計", new[] { Zeki, Kevin }),
+        ("NPC 設計", new[] { Lyc }),
+        ("技能與特效", new[] { Iscole, Zeki, Kevin }),
+        ("UI / UX", new[] { Lyc }),
+    };
     const string Repo = "github.com/Zzz12121/miguels-revenge";
 
     const float AfterDefeat = 6f;      // 河鎮老者死亡演出結束後再進片尾
-    const float ScrollSeconds = 16f;   // 名單從下面捲到停住
+    const float ScrollSeconds = 22f;   // 名單從下面捲到停住（加上負責項目後變長，捲慢一點）
     const float HoldSeconds = 5f;      // 完整片尾與通關資訊留足閱讀時間
 
     static bool hooked;
@@ -89,8 +99,11 @@ public class CentipedeCredits : MonoBehaviour
     bool started, rolling, leaving;
     bool skipReady;
     float black, scroll, textAlpha, rollStart;
+    /// <summary>第一次看片尾：名單捲到一半就燒掉（CreditsBurn.cs）</summary>
+    CreditsBurn burn;
+    public const string SeenFlag = "ink.farewell.seen";
     ThirdPersonController lockedCtrl;
-    GUIStyle titleStyle, headStyle, nameStyle, smallStyle;
+    GUIStyle titleStyle, headStyle, roleStyle, nameStyle, smallStyle;
     static Texture2D pixel;
 
     void Update()
@@ -125,6 +138,7 @@ public class CentipedeCredits : MonoBehaviour
     {
         if (boss != null) boss.OnDefeated -= OnDefeated;
         if(townHealth)townHealth.OnDied-=OnTownDefeated;
+        burn?.Release();
         if (ownsReturn)
         {
             if(lockedCtrl){lockedCtrl.UnlockActions();lockedCtrl.inputEnabled=lockedInput;lockedCtrl.SuppressJump(.3f);}
@@ -215,6 +229,7 @@ public class CentipedeCredits : MonoBehaviour
             orbit.enabled=false;
         }
         previousMusic=GameAudio.CurrentMusic;
+        bool firstTime = !StoryProgress.Has(SeenFlag);
         for(float t=0;t<5.25f;t+=Time.deltaTime)
         {
             paperCover=1-Mathf.SmoothStep(0,1,t/1.45f);
@@ -233,15 +248,32 @@ public class CentipedeCredits : MonoBehaviour
         rollStart = Time.unscaledTime;
         for (float t = 0f; t < 0.8f; t += Time.deltaTime) { textAlpha = t / 0.8f; yield return null; }
         textAlpha = 1f;
-        while (scroll < ScrollSeconds) { scroll += Time.deltaTime; yield return null; }
-        scroll = ScrollSeconds;
-        for (float t = 0f; t < HoldSeconds; t += Time.deltaTime) yield return null;
-        for (float t = 0f; t < 1.2f; t += Time.deltaTime) { textAlpha = 1f - t / 1.2f; yield return null; }
-        textAlpha = 0f;
+        if (firstTime)
+        {
+            // 第一次：捲到一半（或按了跳過）名單紙就從右下角燒起來，燒成一片黑，直接回到暫居地
+            while (scroll < ScrollSeconds * .5f) { scroll += Time.deltaTime; yield return null; }
+            burn = new CreditsBurn();
+            GameAudio.StopMusic(3f);
+            while (!burn.Done)
+            {
+                if (scroll < ScrollSeconds) scroll = Mathf.Min(ScrollSeconds, scroll + Time.deltaTime * .5f);
+                burn.Tick(Time.deltaTime);
+                yield return null;
+            }
+            textAlpha = 0f;
+        }
+        else
+        {
+            while (scroll < ScrollSeconds) { scroll += Time.deltaTime; yield return null; }
+            scroll = ScrollSeconds;
+            for (float t = 0f; t < HoldSeconds; t += Time.deltaTime) yield return null;
+            for (float t = 0f; t < 1.2f; t += Time.deltaTime) { textAlpha = 1f - t / 1.2f; yield return null; }
+            textAlpha = 0f;
+        }
 
         leaving=true;
         StoryProgress.Current.flags?.Remove(ReturnFlag);
-        StoryProgress.Set("ink.farewell.seen");
+        StoryProgress.Set(SeenFlag);
         if (previousMusic) GameAudio.PlayMusic(previousMusic,.45f,1.6f);
         else GameAudio.StopMusic(1.6f);
         if (GameManager.Instance) GameManager.Instance.SaveGame("擊敗畫中河鎮的老者，回到漁村");
@@ -273,7 +305,7 @@ public class CentipedeCredits : MonoBehaviour
             GUI.color = new Color(0.92f, 0.88f, 0.8f, black);
             GUI.DrawTexture(new Rect(0f, 0f, w, h), paper, ScaleMode.ScaleAndCrop);
         }
-        if (textAlpha <= 0f) { GUI.color = Color.white; return; }
+        if (textAlpha <= 0f) { burn?.Draw(black); GUI.color = Color.white; return; }
 
         EnsureStyles(h);
         Color ink = onPaper ? new Color(0.17f, 0.11f, 0.065f, textAlpha) : new Color(1f, 0.96f, 0.88f, textAlpha);
@@ -287,7 +319,11 @@ public class CentipedeCredits : MonoBehaviour
             ("神使之復仇", headStyle, red, 0.12f),
             ("製作團隊", headStyle, red, 0.08f),
         };
-        foreach (var n in Team) lines.Add((n, nameStyle, ink, 0.065f));
+        foreach (var (role, names) in Team)
+        {
+            lines.Add((role, roleStyle, red, 0.055f));
+            lines.Add((string.Join("　　", names), nameStyle, ink, 0.07f));
+        }
         lines.Add(("", nameStyle, ink, 0.06f));
         lines.Add((Repo, smallStyle, soft, 0.12f));
         if(GameManager.Instance)
@@ -316,6 +352,7 @@ public class CentipedeCredits : MonoBehaviour
             y += lh;
         }
 
+        if (burn != null) { burn.Draw(black); GUI.color = Color.white; return; }
         if (rolling && !leaving && Time.unscaledTime - rollStart > 2f && scroll < ScrollSeconds)
         {
             const string action = "跳過";
@@ -341,11 +378,13 @@ public class CentipedeCredits : MonoBehaviour
             }
             titleStyle = Make(FontStyle.Bold);
             headStyle = Make(FontStyle.Bold);
+            roleStyle = Make(FontStyle.Bold);
             nameStyle = Make(FontStyle.Normal);
             smallStyle = Make(FontStyle.Normal);
         }
         titleStyle.fontSize = Mathf.RoundToInt(h * 0.065f);
         headStyle.fontSize = Mathf.RoundToInt(h * 0.042f);
+        roleStyle.fontSize = Mathf.RoundToInt(h * 0.03f);
         nameStyle.fontSize = Mathf.RoundToInt(h * 0.04f);
         smallStyle.fontSize = Mathf.RoundToInt(h * 0.024f);
     }

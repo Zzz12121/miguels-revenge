@@ -533,8 +533,12 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         feedbackUntil = Time.unscaledTime + FailureFeedbackSeconds + 0.2f;
     }
 
+    /// <summary>甩鉤的時間（秒，真實時間）：鉤爪從手裡放出來、在右手邊繞 1.25 圈，越轉越快</summary>
+    const float HookSpinTime = .42f;
+
     /// <summary>
-    /// 丟出鉤爪（Rope 外觀）：從右手飛到 target（目標會動就跟著），飛的時候繩子鬆鬆的甩動，勾住後很快拉直。
+    /// 丟出鉤爪（Rope 外觀）：先甩鉤（右手舉到肩膀外側，鉤爪在手邊繞一圈多、越轉越快），
+    /// 轉到最上面往前的那一刻放手，從那裡飛到 target（目標會動就跟著），飛的時候繩子鬆鬆的甩動，勾住後很快拉直。
     /// Energy 外觀直接跳過（光束是瞬間連上的）。
     /// </summary>
     IEnumerator ThrowHook(System.Func<Vector3> target, System.Func<bool> targetValid = null)
@@ -542,7 +546,25 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         hookBiteDir = Vector3.zero;
         if (look != TetherLook.Rope || rope == null) yield break;
         FaceFlat(target() - transform.position); // 先轉向目標再丟
-        Vector3 start = rope.HandPoint, prev = start;
+        // 甩鉤：從手後面開始（-2.5π ≡ 正後方）轉到正上方（0）放手；角速度從 0 一路加快
+        const float startAngle = -Mathf.PI * 2.5f;
+        bool whooshed = false;
+        for (float t = 0f; t < HookSpinTime; t += Time.unscaledDeltaTime)
+        {
+            if (targetValid != null && !targetValid()) yield break;
+            float u = Mathf.Clamp01(t / HookSpinTime);
+            Vector3 aim = target() - transform.position;
+            rope.Spin(aim, startAngle * (1f - Mathf.Pow(u, 1.5f)), Mathf.Lerp(.12f, .62f, Mathf.SmoothStep(0f, 1f, u * 2.2f)));
+            if (!whooshed && u > .55f)
+            {
+                whooshed = true;
+                GameAudio.Play("SFX/Gen/swing_whoosh_2", rope.HandPoint, 0.45f, 1.25f, 0.08f, 1f, 25f);
+            }
+            yield return null;
+        }
+        rope.Spin(target() - transform.position, 0f, .62f);
+        yield return null;   // 讓鉤爪擺到放手的位置（TetherRopeVisual 在 LateUpdate 才算出鉤爪在哪）
+        Vector3 start = rope.HookPoint, prev = start;
         float distance = Vector3.Distance(start, target());
         float duration = Mathf.Clamp(distance / hookSpeed, .12f, .5f);
         float arc = Mathf.Min(1.5f, distance * .06f);
@@ -901,7 +923,7 @@ public sealed class EnergyTetherSkill : MonoBehaviour
         }
         if (!aiming || failurePending) return;
         PadInput.DrawPointer();
-        GUIStyle style = new GUIStyle(GUI.skin.box)
+        GUIStyle style = new GUIStyle(GUI.skin.label)
         {
             fontSize = 15,
             alignment = TextAnchor.MiddleCenter,
@@ -919,7 +941,10 @@ public sealed class EnergyTetherSkill : MonoBehaviour
             : selectionLocked
                 ? "已鎖定：任意位置按住左鍵甩動後放開　滾輪↑ 拉自己／↓ 拉目標"
                 : "第一次左鍵只鎖定目標　游標移到左右邊緣可轉視角";
-        GUI.Box(new Rect(Screen.width * .5f - 270f, Screen.height - 92f, 540f, 42f), text, style);
+        // 跟選單、拿到物品的提示同一塊布：字自動變成墨色的標楷體（圖載不到時是深色面板）
+        var hintRect = new Rect(Screen.width * .5f - 270f, Screen.height - 92f, 540f, 42f);
+        using (GameUI.PaperPanel(hintRect))
+            GUI.Label(hintRect, text, style);
     }
 
     void OnDisable()

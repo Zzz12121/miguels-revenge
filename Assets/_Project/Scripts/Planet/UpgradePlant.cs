@@ -18,13 +18,10 @@ public class UpgradePlant : MonoBehaviour
     [Tooltip("離植物多近可以撿 (m)")]
     public float interactRange = 3f;
 
-    [Header("升級數值")]
-    [Tooltip("跑速提升比例（0.15 = +15%）")]
-    public float speedBonus = 0.15f;
-    [Tooltip("攻擊倍率增加（0.25 = 傷害 +25%）")]
-    public float attackBonus = 0.25f;
-    [Tooltip("最大生命增加")]
-    public float healthBonus = 30f;
+    // 升級數值：跟僧侶修行同一套（PlayerPerks.Basic*），不再從 Inspector 調（場景裡存的舊數字 0.15 / 0.25 / 30 不用了）
+    static float speedBonus => PlayerPerks.BasicSpeedBonus;
+    static float attackBonus => PlayerPerks.BasicAttackBonus;
+    static float healthBonus => PlayerPerks.BasicHealthBonus;
 
     [Header("進階植物（第二株）")]
     [Tooltip("勾選 = 依照第一株植物選的路線，給三選一的進階能力")]

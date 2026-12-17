@@ -59,6 +59,8 @@ public sealed class IslandCycle : MonoBehaviour
         bool restart = from == BossRematch.IslandScene && StoryProgress.Has(BossRematch.IslandCheckpointFlag);
         var p = PlayerHealth.Find();
         if (arrival != null && p != null && (fromVillage || restart)) Residence.MovePlayer(p, arrival);
+        // 這一輪已經摸過檢查點（重來、從村子過來、存檔讀回來）：石碑直接亮著，走過去不再觸發
+        if (checkpoint != null && StoryProgress.Has(BossRematch.IslandCheckpointFlag)) checkpoint.MarkReached();
 
         if (centipedeGone)
         {
@@ -102,6 +104,8 @@ public sealed class IslandCycle : MonoBehaviour
             checkpoint = go.AddComponent<Checkpoint>();
             checkpoint.buildStoneStele = true;
             checkpoint.snapToGround = true;
+            checkpoint.healOnTouch = false;   // 不補血
+            checkpoint.triggerOnce = true;    // 只觸發一次
         }
         if (Ground(rim + dir * (CheckpointInland + 1f), out var stand))
         {

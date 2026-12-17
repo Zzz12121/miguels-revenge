@@ -4,8 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 日式的血量 / 精力條（取代 PlayerHealth、PlayerStamina 原本的簡易長方形）：
-///   - 外形：頭尾斜切的平行四邊形，深色底、咖啡色外框；血條右邊幾顆血滴是剩下的命（GameManager.Lives），
-///     少一條命那顆血滴破掉、濺出小血點，變成空的殼
+///   - 外形：頭尾斜切的平行四邊形，深色底、咖啡色外框（剩下幾條命不畫在這裡）
 ///   - 血量像液體：數值用彈簧追（會晃一下再停）、液面的邊緣是波浪，扣血時波浪變大、濺出幾滴血，
 ///     失去的那段先留著暗紅色、慢慢流掉；補血時液面湧上來、冒小氣泡；裡面有緩緩流動的光澤
 ///   - 茶屋甜點：護盾（SweetShield）是血條上一層淡金色的釉，從左邊算起、長度 = 護盾 / 最大生命，擋下傷害時閃一下；
@@ -21,8 +20,12 @@ public class VitalsHud : MonoBehaviour
     public static bool Hidden;
 
     // ---- 版面（像素，螢幕左上角起算，跟原本的血條同一個位置） ----
-    const float HpX = 20f, HpY = 18f, HpW = 196f, HpH = 14f, HpSlant = 6f;
-    const float StX = 20f, StY = 38f, StW = 176f, StH = 8f, StSlant = 4f;
+    const float HpX = 20f, HpY = 18f, HpH = 14f, HpSlant = 6f;
+    const float StX = 20f, StY = 38f, StH = 8f, StSlant = 4f;
+    // 長度跟著上限走：最大生命 / 精力是 100（一開始）時是原本的長度，升級多了條子就往右伸長（慢慢長出來）
+    const float BaseHpW = 196f, BaseStW = 176f, BaseMaxHealth = 100f, BaseMaxStamina = 100f;
+    const float MinLengthScale = 0.4f, MaxLengthScale = 2.4f;   // 惡魔型態（上限 ×0.3）也看得出變短；最長不超過螢幕寬的 45%
+    float HpW = BaseHpW, StW = BaseStW;
 
     // ---- 顏色 ----
     static readonly Color Frame = new Color(0.45f, 0.29f, 0.16f, 0.95f);        // 外框：咖啡色
@@ -32,7 +35,6 @@ public class VitalsHud : MonoBehaviour
     static readonly Color HpBright = new Color(0.56f, 0.14f, 0.12f);            // 暗朱紅（液面）：亮度、對比都壓低
     static readonly Color HpTrail = new Color(0.36f, 0.13f, 0.11f, 0.8f);       // 剛失去的那段
     static readonly Color HpHeal = new Color(0.72f, 0.4f, 0.32f);
-    static readonly Color DropTop = new Color(0.45f, 0.1f, 0.09f), DropBottom = new Color(0.28f, 0.05f, 0.05f); // 命的血滴（暗）
     static readonly Color StEmpty = new Color(0.07f, 0.08f, 0.09f, 0.9f);
     static readonly Color StMist = new Color(0.86f, 0.93f, 0.91f);              // 白綠的霧
     static readonly Color StLow = new Color(1f, 0.62f, 0.38f);
@@ -57,10 +59,6 @@ public class VitalsHud : MonoBehaviour
     float hpShown = 1f, hpVel, hpTrail = 1f, hpTrailHold, hpWave, hpHealGlow, lastHp = -1f;
     // 精力：氣體
     float stShown = 1f, lastSt = -1f, wispTimer;
-    // 命（血滴）：上一次的數量、每顆剛破掉多久（< 0 = 沒在破）
-    int lastLives = -1;
-    readonly float[] dropBreak = new float[8];
-    const float DropX = HpX + HpW + HpSlant + 10f, DropGap = 9.5f, DropR = 3.1f, DropTilt = 28f;
 
     struct Particle
     {
@@ -109,6 +107,7 @@ public class VitalsHud : MonoBehaviour
         if (!FindPlayer()) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
         float t = Time.unscaledTime;
+        UpdateLengths(dt, lastHp < 0f);
 
         // 血量：彈簧追目標（稍微超過再回來，像液體晃一下）；扣血時失去的那段停一下再流掉
         float hp = Mathf.Clamp01(health.Health / Mathf.Max(1f, health.maxHealth));
@@ -160,28 +159,6 @@ public class VitalsHud : MonoBehaviour
             }
         }
 
-        // 少了一條命：那顆血滴破掉、濺出小血點
-        var gm = GameManager.Instance;
-        int lives = gm != null ? gm.Lives : -1;
-        if (lastLives < 0) lastLives = lives;
-        if (lives >= 0 && lives < lastLives)
-            for (int i = lives; i < lastLives && i < dropBreak.Length; i++)
-            {
-                dropBreak[i] = 0.001f;
-                Vector2 c = DropCenter(i);
-                for (int k = 0; k < 6; k++)
-                    particles.Add(new Particle
-                    {
-                        pos = c + new Vector2(Random.Range(-2f, 2f), Random.Range(-2f, 2f)),
-                        vel = new Vector2(Random.Range(-60f, 60f), Random.Range(-110f, -30f)),
-                        life = Random.Range(0.5f, 0.8f), r0 = Random.Range(1.2f, 2.2f), r1 = 0.6f,
-                        color = Color.Lerp(HpDeep, HpBright, Random.value),
-                    });
-            }
-        if (lives > lastLives) for (int i = 0; i < dropBreak.Length; i++) dropBreak[i] = 0f;
-        lastLives = lives;
-        for (int i = 0; i < dropBreak.Length; i++) if (dropBreak[i] > 0f) dropBreak[i] = Mathf.Min(1f, dropBreak[i] + dt * 3f);
-
         for (int i = particles.Count - 1; i >= 0; i--)
         {
             var p = particles[i];
@@ -198,6 +175,20 @@ public class VitalsHud : MonoBehaviour
             p.pos += p.vel * dt;
             particles[i] = p;
         }
+    }
+
+    /// <summary>條子的長度 = 原本的長度 × 上限 / 100（有上下限）；剛找到玩家時直接定位，之後慢慢伸長 / 縮短</summary>
+    void UpdateLengths(float dt, bool snap)
+    {
+        float maxW = Mathf.Max(BaseHpW, GameUI.HudW * 0.45f - HpX);   // HUD 座標（GameUI.HudScale 放大前）
+        float hpTarget = Mathf.Min(maxW, BaseHpW * Mathf.Clamp(health.maxHealth / BaseMaxHealth, MinLengthScale, MaxLengthScale));
+        float stMax = stamina != null ? stamina.maxStamina : BaseMaxStamina;
+        float stTarget = Mathf.Min(maxW, BaseStW * Mathf.Clamp(stMax / BaseMaxStamina, MinLengthScale, MaxLengthScale));
+        float k = snap ? 1f : 1f - Mathf.Exp(-dt * 4f);
+        HpW = Mathf.Lerp(HpW, hpTarget, k);
+        StW = Mathf.Lerp(StW, stTarget, k);
+        if (Mathf.Abs(HpW - hpTarget) < 0.05f) HpW = hpTarget;
+        if (Mathf.Abs(StW - stTarget) < 0.05f) StW = stTarget;
     }
 
     Color MistColor(float t)
@@ -258,7 +249,7 @@ public class VitalsHud : MonoBehaviour
         {
             mat.SetPass(0);
             GL.PushMatrix();
-            GL.LoadPixelMatrix(0f, Screen.width, Screen.height, 0f); // 跟 GUI 一樣：左上角是原點、y 往下
+            GameUI.HudPixelMatrix(); // 跟 GUI 一樣：左上角是原點、y 往下；跟著螢幕大小放大（GameUI.HudScale）
             DrawGL(Time.unscaledTime, showStamina);
             GL.PopMatrix();
         }
@@ -270,7 +261,6 @@ public class VitalsHud : MonoBehaviour
         GL.Begin(GL.TRIANGLES);
         DrawHealth(t);
         DrawShield(t);
-        DrawLives(t);
         if (showStamina) { DrawStamina(t); DrawBonusStamina(t); }
         DrawParticles(showStamina);
         GL.End();
@@ -405,78 +395,6 @@ public class VitalsHud : MonoBehaviour
     static void ParaPart(float x, float y, float w, float h, float slant, float a, float b, Color c)
     {
         Quad(new Vector2(x + slant + w * a, y), new Vector2(x + slant + w * b, y), new Vector2(x + w * b, y + h), new Vector2(x + w * a, y + h), c);
-    }
-
-    // ---- 命（血滴） ----
-
-    Vector2 DropCenter(int i) => new Vector2(DropX + i * DropGap, HpY + HpH * 0.5f + 1.5f);
-
-    /// <summary>
-    /// 血條右邊一排血滴：還在的命是紅色、上面一點高光，輕輕地一顆接一顆起伏；
-    /// 用掉的命是咖啡色的空殼（剛用掉時先脹大、變淡再縮回空殼）
-    /// </summary>
-    void DrawLives(float t)
-    {
-        var gm = GameManager.Instance;
-        if (gm == null) return;
-        int max = Mathf.Clamp(gm.maxLives, 1, dropBreak.Length), lives = Mathf.Clamp(gm.Lives, 0, max);
-        for (int i = 0; i < max; i++)
-        {
-            Vector2 c = DropCenter(i);
-            bool full = i < lives;
-            float br = dropBreak[i];
-            if (full)
-            {
-                c.y += Mathf.Sin(t * 2.2f - i * 0.9f) * 0.6f; // 輕輕地起伏，一顆接一顆
-                Drop(c, DropR + 1.1f, FrameInner);
-                Drop(c, DropR, DropTop, DropBottom);
-                Dot(c + new Vector2(-1.1f, -0.7f), 0.75f, new Color(0.9f, 0.6f, 0.55f, 0.45f));
-            }
-            else
-            {
-                Drop(c, DropR + 1.1f, Frame);
-                Drop(c, DropR, new Color(0.15f, 0.09f, 0.06f, 0.95f));
-                if (br > 0f && br < 1f) // 剛破掉：紅色的血滴脹大、變淡
-                {
-                    Color fade = DropTop;
-                    fade.a = 1f - br;
-                    Drop(c, DropR * (1f + 0.6f * br), fade, new Color(DropBottom.r, DropBottom.g, DropBottom.b, 1f - br));
-                }
-            }
-        }
-    }
-
-    /// <summary>血滴：下面是圓、上面收成尖角（c = 圓心，r = 半徑），整顆往右斜 DropTilt 度；top / bottom 是上下的顏色</summary>
-    static void Drop(Vector2 c, float r, Color col) => Drop(c, r, col, col);
-
-    static void Drop(Vector2 c, float r, Color top, Color bottom)
-    {
-        float tilt = DropTilt * Mathf.Deg2Rad, cs = Mathf.Cos(tilt), sn = Mathf.Sin(tilt);
-        Vector2 R(Vector2 p) { Vector2 d = p - c; return c + new Vector2(d.x * cs - d.y * sn, d.x * sn + d.y * cs); }
-        Vector2 tip = R(c + new Vector2(0f, -r * 2.1f));
-        const int n = 14;
-        // 從尖角往下兩條切線碰到圓的地方（尖端在圓心上方 2.1r，切點在正上方往兩邊約 61 度）
-        float a0 = -Mathf.PI * 0.5f - 1.07f, a1 = -Mathf.PI * 0.5f + 1.07f; // acos(1 / 2.1)
-        // 圓的部分：從 a1 繞一大圈到 a0 + 2π
-        float span = (a0 + Mathf.PI * 2f) - a1;
-        for (int i = 0; i < n; i++)
-        {
-            float u0 = a1 + span * i / n, u1 = a1 + span * (i + 1) / n;
-            Vector2 p0 = c + new Vector2(Mathf.Cos(u0), Mathf.Sin(u0)) * r, p1 = c + new Vector2(Mathf.Cos(u1), Mathf.Sin(u1)) * r;
-            Color c0 = Color.Lerp(top, bottom, Mathf.InverseLerp(-r, r, p0.y - c.y)), c1 = Color.Lerp(top, bottom, Mathf.InverseLerp(-r, r, p1.y - c.y));
-            p0 = R(p0); p1 = R(p1);
-            GL.Color(Color.Lerp(top, bottom, 0.5f)); GL.Vertex3(c.x, c.y, 0f);
-            GL.Color(c0); GL.Vertex3(p0.x, p0.y, 0f);
-            GL.Color(c1); GL.Vertex3(p1.x, p1.y, 0f);
-        }
-        // 上面的尖角：尖端、兩個切點、圓心
-        Vector2 q0 = R(c + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * r), q1 = R(c + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * r);
-        GL.Color(top); GL.Vertex3(tip.x, tip.y, 0f);
-        GL.Color(Color.Lerp(top, bottom, 0.2f)); GL.Vertex3(q1.x, q1.y, 0f);
-        GL.Color(Color.Lerp(top, bottom, 0.2f)); GL.Vertex3(q0.x, q0.y, 0f);
-        GL.Color(Color.Lerp(top, bottom, 0.2f)); GL.Vertex3(q0.x, q0.y, 0f);
-        GL.Color(Color.Lerp(top, bottom, 0.2f)); GL.Vertex3(q1.x, q1.y, 0f);
-        GL.Color(Color.Lerp(top, bottom, 0.5f)); GL.Vertex3(c.x, c.y, 0f);
     }
 
     // ---- 精力 ----

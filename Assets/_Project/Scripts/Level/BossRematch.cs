@@ -461,6 +461,7 @@ public sealed class BossRematchScene : MonoBehaviour
 
         // 村民的閒聊 / 分享道人往事（接在修行的選項後面）、最後一戰前的海邊集合
         VillageChatter.Install();
+        ScholarTale.Install();
         FinalGathering.Install();
     }
 
@@ -486,27 +487,46 @@ public sealed class BossRematchScene : MonoBehaviour
         }
     }
 
-    /// <summary>從孤島坐船回來：在棧橋的末端上岸</summary>
+    /// <summary>
+    /// 從孤島坐船回來：直接站在棧橋靠岸的那一頭（沙灘上），面向村子。
+    /// 以前放在棧橋末端的擋牆（Pier_End，看不見的高牆，中心在半空）上方 3 m 往下找地面，射線碰不到橋面就停在半空，人從空中掉下來
+    /// </summary>
     IEnumerator ArriveAtPier()
     {
         BossRematch.ArriveAtPier = false;
         var p = PlayerHealth.Find();
-        var pier = GameObject.Find("Pier_End") ?? GameObject.Find("Pier");
-        if (p == null || pier == null) yield break;
-        Vector3 at = pier.transform.position;
-        // 棧橋的末端往岸邊（北邊）走一點，站在橋面上
+        if (p == null || !PierShore(out Vector3 at)) yield break;
         var marker = new GameObject("PierArrival").transform;
-        marker.position = at + Vector3.forward * 3f + Vector3.up * 3f;
-        if (Physics.Raycast(marker.position, Vector3.down, out var hit, 10f, ~0, QueryTriggerInteraction.Ignore))
-            marker.position = hit.point + Vector3.up * 1.05f;
-        marker.rotation = Quaternion.LookRotation(Vector3.forward);
+        marker.SetPositionAndRotation(at, Quaternion.LookRotation(Vector3.forward));
         Residence.MovePlayer(p, marker);
-        Destroy(marker.gameObject);
         while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
+        // 載入完套用帶過來的狀態時可能又把人放回別的地方：不在岸邊就再放一次
+        p = PlayerHealth.Find();
+        if (p != null && (p.transform.position - at).sqrMagnitude > 1f) Residence.MovePlayer(p, marker);
+        Destroy(marker.gameObject);
         yield return new WaitForSeconds(0.6f);
         p = PlayerHealth.Find();
         if (p != null && !StoryDialogue.Active)
             StoryDialogue.Play(BossCycleStory.Monologue(new[] { "回到漁村了。", "整頓好了，就從村長家後院的門回孤島吧。" }, p.transform));
+    }
+
+    /// <summary>棧橋靠岸那一頭再往岸上（北邊）2.5 m 的地面，回傳角色的位置（角色原點在膠囊中心：地面往上 1.05 m）</summary>
+    static bool PierShore(out Vector3 at)
+    {
+        at = Vector3.zero;
+        var pier = GameObject.Find("Pier");   // 棧橋的根物件：放在靠岸那一頭、橋面的高度，往南（-z）伸進海裡
+        if (pier == null) return false;
+        Vector3 p = pier.transform.position + Vector3.forward * 2.5f;
+        // 往下找地面：只算朝上的面，選最接近橋面高度的那一個（擋牆的頂、海底都不算）
+        float best = float.MaxValue, y = p.y;
+        foreach (var h in Physics.RaycastAll(p + Vector3.up * 6f, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (h.normal.y < 0.5f || h.collider.GetComponentInParent<PlayerHealth>() != null) continue;
+            float d = Mathf.Abs(h.point.y - p.y);
+            if (d < best) { best = d; y = h.point.y; }
+        }
+        at = new Vector3(p.x, y + 1.05f, p.z);
+        return true;
     }
 
     DialogueChoice LessonChoice()

@@ -31,10 +31,19 @@ public sealed class FinalGathering : MonoBehaviour
     public static bool AllMet { get { foreach (var p in Partners) if (!StoryProgress.Has(MetFlag(p))) return false; return true; } }
     public static bool Won => StoryProgress.Has(WonFlag);
     public static bool Running { get; private set; }
+    /// <summary>正在跟黑龍 / 屍潮打（開打 → 龍倒下或屍潮退走；最後一擊的過場也算）：WafuBattleMusic 這段時間播龍戰的曲子</summary>
+    public static bool Fighting => current != null && current.battle;
+    static FinalGathering current;
 
     static readonly int[] Waves = { 4, 6, 8 };
-    /// <summary>黑龍的血量：跟道場的道士一樣（DojoMasterBoss.maxHealth 15000），再照打完幾輪加成</summary>
-    const float DragonBaseHealth = 15000f;
+    /// <summary>黑龍的血量：原本跟道場的道士一樣（15000），2026-12 改成六成（9000），再照打完幾輪加成</summary>
+    const float DragonBaseHealth = 9000f;
+    /// <summary>
+    /// 黑龍剩兩成血時回彈一次：像載入條倒退的那一下（很快、先快後慢），血條一口氣補回最大血量的三成，
+    /// 補完停一下才打得到（回彈的這段時間打不到）。一場只有一次，倒下重來會再有
+    /// </summary>
+    const float ReboundAt = 0.2f, ReboundAmount = 0.3f, ReboundTime = 0.45f, ReboundStall = 0.7f;
+    bool reboundDone, rebounding;
     /// <summary>黑龍剩這麼多血以下（一半）：殭屍退走、不再上岸，大家全力打龍</summary>
     const float FinalPhaseRatio = 0.5f;
     bool finalPhase;
@@ -102,7 +111,7 @@ public sealed class FinalGathering : MonoBehaviour
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => Running = false;
+    static void ResetStatics() { Running = false; current = null; }
 
     void Start()
     {
@@ -267,8 +276,10 @@ public sealed class FinalGathering : MonoBehaviour
     IEnumerator Run()
     {
         Running = true;
+        current = this;
         aborted = false;
         finalPhase = false;
+        reboundDone = rebounding = false;
         bool first = !StoryProgress.Has(GatheredFlag);
         player = PlayerHealth.Find();
         motor = player.GetComponent<ThirdPersonController>();
@@ -748,7 +759,42 @@ public sealed class FinalGathering : MonoBehaviour
     bool DragonTargetable(Vector3 from, float range) =>
         dragon != null && !dragon.Dead && dragon.Health != null && !dragon.Health.Invulnerable && (dragon.AimPoint - from).sqrMagnitude < range * range;
 
-    /// <summary>對黑龍丟一發（法術 / 箭）：傷害 = 龍最大血量 × damage‰</summary>
+    /// <summary>同伴（村民、道人）打黑龍的傷害倍率：打龍的主力是玩家</summary>
+    const float AllyDragonScale = 0.5f;
+    /// <summary>正在算同伴打中黑龍的那一下（OnDragonDamaged：龍在天上也算）</summary>
+    bool allyHit;
+
+    /// <summary>同伴打中黑龍</summary>
+    void AllyDamageDragon(float amount, Vector3 at)
+    {
+        if (dragon == null || dragon.Dead || dragon.Health == null) return;
+        allyHit = true;
+        try { dragon.Health.TakeDamage(amount * AllyDragonScale, at); }
+        finally { allyHit = false; }
+    }
+
+    /// <summary>
+    /// 玩家正在出招（長槍的招式、跳躍劈擊、盾滑、幻影、虛空連斬、一般的揮砍）：
+    /// 黑龍飛在天上時，這些招式（龍還在地上時就出手的）都打不到牠——天上只有箭、擲出去的長槍打得到
+    /// </summary>
+    bool PlayerInMove()
+    {
+        if (player == null) return false;
+        var spear = player.GetComponentInChildren<SpearArts>();
+        if (spear != null && spear.Playing) return true;
+        var leap = player.GetComponentInChildren<LeapCleaveStrike>();
+        if (leap != null && leap.Playing) return true;
+        var slide = player.GetComponentInChildren<ShieldSlideStrike>();
+        if (slide != null && slide.Playing) return true;
+        var phantom = player.GetComponentInChildren<PhantomStrike>();
+        if (phantom != null && phantom.Busy) return true;
+        var melee = player.GetComponentInChildren<MeleeCombat>();
+        if (melee != null && melee.IsAttacking) return true;
+        foreach (var s in FindObjectsByType<VoidRendSkillDemo>(FindObjectsSortMode.None)) if (s.IsPlaying) return true;
+        return false;
+    }
+
+    /// <summary>對黑龍丟一發（法術 / 箭）：傷害 = 龍最大血量 × damage‰（× AllyDragonScale）</summary>
     void FireAtDragon(Ally a, bool arrow)
     {
         a.cooldown = a.interval * Random.Range(0.85f, 1.2f);
@@ -758,7 +804,7 @@ public sealed class FinalGathering : MonoBehaviour
         float dmg = d.Health.maxHealth * a.damage / 1000f;
         var kind = ShotKind(a);
         Perform(a, d.AimPoint, () =>
-            AllyShot.Fire(HandPoint(me), () => d != null ? d.AimPoint : Vector3.zero, () => d != null && !d.Dead, at => d.Health.TakeDamage(dmg, at),
+            AllyShot.Fire(HandPoint(me), () => d != null ? d.AimPoint : Vector3.zero, () => d != null && !d.Dead, at => AllyDamageDragon(dmg, at),
                 me.color, kind == AllyShot.Kind.Arrow ? 0.12f : me == taoist ? 0.5f : 0.3f, kind == AllyShot.Kind.Arrow ? 60f : kind == AllyShot.Kind.Bottle ? 26f : 38f, kind,
                 kind == AllyShot.Kind.Bottle ? 3f : 0f));
     }
@@ -850,7 +896,7 @@ public sealed class FinalGathering : MonoBehaviour
                     CombatVFX.Puff(foe.transform.position + Vector3.up * 1.4f, Vector3.up, new Color(1f, 0.85f, 0.35f), true);
                 }
             }
-            else if (hitDragon && dragon != null && !dragon.Dead) dragon.Health.TakeDamage(dragon.Health.maxHealth * 0.003f, at);
+            else if (hitDragon && dragon != null && !dragon.Dead && dragon.Grounded) AllyDamageDragon(dragon.Health.maxHealth * 0.003f, at);   // 出手時龍已經飛走：打空
         };
         if (a.moves == null) { strike(); return; }
         switch (a.name)
@@ -1089,7 +1135,9 @@ public sealed class FinalGathering : MonoBehaviour
         foreach (var n in FindObjectsByType<MerchantNPC>(FindObjectsSortMode.None))
         {
             if (n == elder || System.Array.IndexOf(Partners, n.speakerName) >= 0 || n.gameObject.scene != gameObject.scene) continue;
-            Put(n.transform, n.GetComponent<NpcRoutine>(), null);
+            // 路上走動的村民（VillagerWalker）也掛著 MerchantNPC：走路的腳本要一起關掉，
+            // 不然被放進村長家之後會直接朝原本的路線走回去，一路穿過村長家的牆和房子
+            Put(n.transform, n.GetComponent<NpcRoutine>(), n.GetComponent<VillagerWalker>());
         }
         foreach (var w in FindObjectsByType<VillagerWalker>(FindObjectsSortMode.None))
             if (w.GetComponent<MerchantNPC>() == null) Put(w.transform, w.GetComponent<NpcRoutine>(), w);
@@ -1118,13 +1166,55 @@ public sealed class FinalGathering : MonoBehaviour
 
     void OnDragonDamaged(float amount)
     {
-        if (dragon == null || dragon.Health == null || finisherPending) return;
+        if (dragon == null || dragon.Health == null || finisherPending || rebounding) return;
         var h = dragon.Health;
+        // 龍飛在天上（包括被暈眩、正在往下掉）：龍還在地上時就出手的招式打不到牠，這一下的血還回去（BossHealth 在這之後才判斷死掉）
+        if (!dragon.Grounded && !allyHit && !SpearArts.ThrownHit && PlayerInMove())
+        {
+            h.SetHealth(Mathf.Min(h.maxHealth, h.Health + amount));
+            return;
+        }
+        // 剩兩成：回彈（這一下會打死牠也先留一口氣，BossHealth 在這之後才判斷死掉）
+        if (!reboundDone && h.Health <= h.maxHealth * ReboundAt)
+        {
+            if (h.Health <= 0f) h.SetHealth(1f);
+            reboundDone = true;
+            StartCoroutine(Rebound());
+            return;
+        }
         if (h.Health > h.maxHealth * FinisherRatio) return;
         // 這一下會打死牠：先把血補回一點（BossHealth 在這之後才判斷死掉），最後一擊留給玩家
         if (h.Health <= 0f) h.SetHealth(1f);
         h.Invulnerable = true;
         finisherPending = true;
+    }
+
+    /// <summary>剩兩成血時的回彈：怒吼、身上冒黑煙，血條像載入條倒退那樣很快地往回跳三成（先快後慢），停一下才又打得到</summary>
+    IEnumerator Rebound()
+    {
+        var h = dragon != null ? dragon.Health : null;
+        if (h == null) yield break;
+        rebounding = true;
+        h.Invulnerable = true;
+        float from = h.Health, to = Mathf.Min(h.maxHealth, from + h.maxHealth * ReboundAmount);
+        Vector3 body = dragon.transform.position + Vector3.up * 3f;
+        Vector3 head = dragon.HeadBone != null ? dragon.HeadBone.position : body + Vector3.up * 2f;
+        GameAudio.Play("SFX/dragon_roar", head, 0.85f, 0.75f, 0.03f, 0.6f, 200f);
+        GameAudio.Play("SFX/RPG/cloth2", head, 0.5f, 0.55f, 0f, 0.5f, 120f);   // 載入條倒退那一下的聲音，低一點
+        for (int i = 0; i < 10; i++)
+            CombatVFX.Puff(Vector3.Lerp(body, head, i / 9f) + Random.insideUnitSphere * 1.5f, Vector3.up + Random.insideUnitSphere * 0.6f, new Color(0.05f, 0.04f, 0.06f));
+        VictoryBanner.ShowSmall("黑龍怒吼", "傷口冒出黑煙，又癒合了一大截", BannerColor);
+        for (float t = 0f; t < ReboundTime; t += Time.deltaTime)
+        {
+            if (h == null || h.IsDead || aborted) { rebounding = false; yield break; }
+            float k = Mathf.Clamp01(t / ReboundTime);
+            h.SetHealth(Mathf.Lerp(from, to, 1f - (1f - k) * (1f - k)));
+            yield return null;
+        }
+        if (h != null && !h.IsDead) h.SetHealth(to);
+        yield return new WaitForSeconds(ReboundStall);   // 跟載入條一樣：跳完停一下
+        if (h != null && !h.IsDead && !aborted && !finisherPending && dragon != null && !dragon.Dead) h.Invulnerable = false;
+        rebounding = false;
     }
 
     /// <summary>
@@ -1266,8 +1356,13 @@ public sealed class FinalGathering : MonoBehaviour
             dragon.Health.SetHealth(0f);
         }
         foreach (var l in lookers) if (l != null && l.transform == player.transform) Destroy(l);
+        // 拿長槍（或拿著弓、近戰武器是長槍）：最後一擊用長槍大招「燃槍處刑」
+        bool spear = PlayerLoadout.Current == WeaponLoadout.Spear
+            || (PlayerLoadout.Current == WeaponLoadout.BowKnife && PlayerLoadout.LastMelee == WeaponLoadout.Spear);
+        if (spear && PlayerLoadout.Current != WeaponLoadout.Spear) PlayerLoadout.Equip(WeaponLoadout.Spear);
         yield return Wait(0.3f);
-        if (!FinisherMark.Leap(player, Ground(head), (dragon.HeadBone != null ? dragon.HeadBone.position.y : head.y + 2f) + 1f, Strike))
+        bool started = spear && FinisherMark.Spear(player, Ground(head), Strike);
+        if (!started && !FinisherMark.Leap(player, Ground(head), (dragon.HeadBone != null ? dragon.HeadBone.position.y : head.y + 2f) + 1f, Strike))
         {
             // 跳躍劈擊用不了（沒有這個招式）：照原本衝上去砍一刀
             yield return WalkPlayer(Ground(head + inland * 3.2f), 1f);
@@ -1309,6 +1404,7 @@ public sealed class FinalGathering : MonoBehaviour
         finalPhase = false;
         if (dragon != null) { dragon.Disarm(); dragon.EndAssault(); }
         finisherPending = finisherRunning = false;
+        reboundDone = rebounding = false;
         caption = null;
         VillageStorm.End();
         EndCamera();
@@ -1353,6 +1449,7 @@ public sealed class FinalGathering : MonoBehaviour
 
     void OnDestroy()
     {
+        if (current == this) current = null;
         if (ShrineTrial.Override == (System.Func<ShrineTrial.Quest>)Quest) ShrineTrial.Override = null;
         if (VictoryCongratulations.Skip == (System.Func<BossHealth, bool>)SkipCongratulations) VictoryCongratulations.Skip = null;
         if (player != null) player.OnDied -= OnPlayerDied;

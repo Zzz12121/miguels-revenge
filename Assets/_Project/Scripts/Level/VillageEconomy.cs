@@ -476,6 +476,7 @@ public sealed class VillageEconomy : MonoBehaviour
 {
     static VillageEconomy host;
     static bool fishermanTaught;
+    const string FishTaughtFlag = "fish.taught";
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { host = null; fishermanTaught = false; rackWood = rackRope = rackFish = null; cylinderMesh = sphereMesh = null; }
@@ -672,9 +673,11 @@ public sealed class VillageEconomy : MonoBehaviour
         string key = InteractPrompt.KeyName;
         fisherman.linesProvider = () =>
         {
-            if (!fishermanTaught)
+            // 釣魚的教學只講一次（記在存檔）
+            if (!fishermanTaught && !StoryProgress.Has(FishTaughtFlag))
             {
                 fishermanTaught = true;
+                StoryProgress.Set(FishTaughtFlag);
                 var lines = new List<string>(guide ?? new string[0])
                 {
                     "……你也想釣釣看？我旁邊還空著。想釣就跟我說一聲，或是站到我旁邊的魚簍那裡按 " + key + "。",

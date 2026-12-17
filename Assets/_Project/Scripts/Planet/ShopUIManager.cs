@@ -74,7 +74,7 @@ public class ShopUIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 綁定到【跑速 +10%】按鈕
+    /// 綁定到【跑速 +8%】按鈕（跟能力植物一起微降：10% → 8%）
     /// </summary>
     public void OnBuySpeedUpgrade()
     {
@@ -83,10 +83,10 @@ public class ShopUIManager : MonoBehaviour
 
         if (playerInventory.ConsumeResource(resourceName, speedUpgradeCost))
         {
-            playerController.walkSpeed *= 1.1f;
-            playerController.sprintSpeed *= 1.1f;
+            playerController.walkSpeed *= 1.08f;
+            playerController.sprintSpeed *= 1.08f;
             UpdateResourceUI();
-            SetDialogue("Transaction successful! Your movement speed has been increased by 10%.");
+            SetDialogue("Transaction successful! Your movement speed has been increased by 8%.");
         }
         else
         {
@@ -95,7 +95,7 @@ public class ShopUIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 綁定到【攻擊力 +5】按鈕
+    /// 綁定到【攻擊力 +6】按鈕（微升：5 → 6）
     /// </summary>
     public void OnBuyAttackUpgrade()
     {
@@ -108,11 +108,11 @@ public class ShopUIManager : MonoBehaviour
             {
                 for (int i = 0; i < playerCombat.comboDamage.Length; i++)
                 {
-                    playerCombat.comboDamage[i] += 5f;
+                    playerCombat.comboDamage[i] += 6f;
                 }
             }
             UpdateResourceUI();
-            SetDialogue("Transaction successful! Your attack power has been increased by 5 points.");
+            SetDialogue("Transaction successful! Your attack power has been increased by 6 points.");
         }
         else
         {

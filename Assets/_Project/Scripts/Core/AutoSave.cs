@@ -75,7 +75,8 @@ public class AutoSave : MonoBehaviour
     void OnFightRecorded(CombatRecord r)
     {
         if (r == null || r.training || r.result == CombatLog.Practice) return;
-        string who = string.IsNullOrEmpty(r.opponent) ? null : r.opponent;
+        // 不提打了幾個（「和道場老師父 ×3的戰鬥結束」→「和道場老師父的戰鬥結束」）
+        string who = string.IsNullOrEmpty(r.opponent) || r.opponent.StartsWith("（") ? null : CombatLog.PlainName(r.opponent);
         string reason = r.result == CombatLog.Win ? (who != null ? $"打倒了{who}" : "打贏了一場戰鬥")
                       : r.result == CombatLog.Loss ? (who != null ? $"敗給了{who}" : "倒下了")
                       : (who != null ? $"和{who}的戰鬥結束" : "戰鬥結束");
@@ -151,20 +152,21 @@ public class AutoSave : MonoBehaviour
         }
         float a = Mathf.Clamp01(since / 0.25f) * Mathf.Clamp01((2.6f - since) / 0.6f);
         string text = $"已自動存檔　{shownReason}";
-        bool hasScroll=UnknownScrollPickup.Has(PlayerHealth.Find());
-        var r = new Rect(0f, hasScroll?42f:Screen.height - 64f, Screen.width - 36f, 26f);
+        using var hud = GameUI.Hud();   // 右下角：跟道具格一起照螢幕大小放大
+        bool hasScroll = UnknownScrollPickup.Has(PlayerHealth.Find());   // 身上有無名卷軸：右下角顯示卷軸提示，存檔字樣移到上面
+        var r = new Rect(0f, hasScroll ? 42f : GameUI.HudH - 64f, GameUI.HudW - 36f, 26f);
         if (MenuSkin.Cloth != null)
         {
             // 一小塊破紙，上面墨色的字（跟其他提示同一個風格）
             float tw = style.CalcSize(new GUIContent(text)).x;
             GameUI.Paper(new Rect(r.xMax - tw - 22f, r.y - 8f, tw + 40f, r.height + 16f), false, a);
             style.normal.textColor = new Color(MenuSkin.Ink.r, MenuSkin.Ink.g, MenuSkin.Ink.b, 0.95f * a);
-            GUI.Label(r, text, style);
+            GameUI.HudLabel(r, text, style);
             return;
         }
         style.normal.textColor = new Color(0f, 0f, 0f, 0.6f * a);
-        GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), text, style);
+        GameUI.HudLabel(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), text, style);
         style.normal.textColor = new Color(1f, 0.94f, 0.82f, 0.9f * a);
-        GUI.Label(r, text, style);
+        GameUI.HudLabel(r, text, style);
     }
 }
