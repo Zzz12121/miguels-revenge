@@ -58,7 +58,7 @@ public sealed class DojoElderEscape : MonoBehaviour
         // Keep multi-hit cinematic skills from taking the boss below the threshold while we wait for their camera.
         if (!encounter || !encounter.escapeAtHalfHealth) return;
         bool fighting = Started || encounter.Running || (boss && boss.FightActive);
-        float threshold = health.maxHealth * .5f;
+        float threshold = health.maxHealth * BossRematch.ElderEscapeFraction;   // 12/17：50% → 80%（比例統一在 BossRematch）
         if (fighting && health.Health < threshold) health.SetHealth(threshold);
         if (Started || !encounter.Running || health.Health > threshold) return;
         Started = true;

@@ -28,6 +28,9 @@ public class ThirdPersonController : MonoBehaviour
     [Tooltip("反向移動時的加速度倍率")]
     [Range(1f, 3f)] public float reversalAcceleration = 1.65f;
     [Header("鎖定敵人（L）時的移動")]
+    [Tooltip("關（預設）：鎖定時站著不動就轉身面向敵人；一移動就照一般方式、一般速度往移動方向走 / 跑。\n" +
+             "開：舊版的警戒移動（臉一直朝敵人、警戒姿勢、側併步 / 倒退，速度照下面三個倍率）")]
+    public bool lockGuardMovement = false;
     // （欄位改過名字：舊版存在場景裡的 0.178 / 0.28 之類的值不會再蓋掉新的預設值）
     [Tooltip("鎖定時往前的速度倍率（臉朝敵人、持刀小跑，照法環）。動畫原速 = 3.15 m/s（走路 4.5 × 0.7）；要更快就按住衝刺")]
     [Range(0.05f, 1f)] public float lockForwardJogFactor = 0.7f;
@@ -155,6 +158,9 @@ public class ThirdPersonController : MonoBehaviour
         horizontalVelocity = Vector3.zero;
         verticalVelocity = 0f;
         ballistic = false;
+        // 動畫用的速度也要歸零：技能 / 演出控制期間 Update 不會重算它，不清掉的話會一直停在開始前的走 / 跑速度
+        // （例如邊跑邊按 R 展卷，整段終局演出主角都在原地播跑步動畫）
+        AnimationSpeed = 0f;
     }
     /// <summary>技能控制中：照 delta 移動（會被牆擋住）</summary>
     public CollisionFlags ScriptedMove(Vector3 delta)
@@ -302,6 +308,7 @@ public class ThirdPersonController : MonoBehaviour
         if (!target) return 1f;
         bool moving = moveDir.sqrMagnitude > 0.001f;
         if (sprint && moving) return 1f;   // 衝刺：一般的跑步
+        if (!lockGuardMovement && moving) return 1f;   // 12/17：移動時照一般方式（一般速度、轉向移動方向），只有站著時面向敵人
         Vector3 toTarget = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
         if (toTarget.sqrMagnitude < 0.01f) return 1f;
         LockOnStrafing = true;

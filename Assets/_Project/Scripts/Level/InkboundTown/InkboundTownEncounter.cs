@@ -30,10 +30,11 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
         Health=elder.GetComponent<BossHealth>();
         if(!Health)Health=elder.gameObject.AddComponent<BossHealth>();
         Health.maxHealth=InkboundTownJourney.Pending?InkboundTownJourney.MaximumHealth:elder.maxHealth;
-        entryHealth=InkboundTownJourney.Pending?InkboundTownJourney.RemainingHealth:Health.maxHealth*initialHealthFraction;
+        // 從符印進城：接著道場逃走時的比例（BossRematch.ElderEscapeFraction）；場景裡存的 initialHealthFraction 不再使用
+        entryHealth=InkboundTownJourney.Pending?InkboundTownJourney.RemainingHealth:Health.maxHealth*BossRematch.ElderEscapeFraction;
         if(gameObject.scene.name==InkboundTownJourney.Scene)
         {
-            Health.SurvivalFloor=Health.maxHealth*.05f;
+            Health.SurvivalFloor=Health.maxHealth*BossRematch.ElderAwakenFraction;
             if(StoryProgress.Has(InkboundFinale.AwakeFlag))entryHealth=Health.SurvivalFloor;
         }
         Health.ResetHealth();Health.SetHealth(entryHealth);Health.ShowBar=false;Health.bossName="遊墨行者";Health.flashTime=0;

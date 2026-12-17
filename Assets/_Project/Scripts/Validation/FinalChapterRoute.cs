@@ -92,7 +92,7 @@ public sealed partial class FinalChapterProbe
     {
         var t=Town;
         var director=t.Finale;
-        Check(director&&director.Stage==InkboundFinale.Beat.Battle && Mathf.Approximately(t.Health.Health,t.Health.maxHealth*.5f),
+        Check(director&&director.Stage==InkboundFinale.Beat.Battle && Mathf.Approximately(t.Health.Health,t.Health.maxHealth*BossRematch.ElderEscapeFraction),
             "second phase starts at half health");
         Move(P,player,Quaternion.LookRotation(actor-player).eulerAngles.y,5f);
         t.elder.transform.position=actor;
@@ -114,7 +114,7 @@ public sealed partial class FinalChapterProbe
         t.Health.TakeDamage(t.Health.maxHealth*4,t.elder.transform.position);
         t.Health.SetHealth(-200);
         yield return new WaitForSecondsRealtime(.75f);
-        Check(director.AwakeningCount==1 && director.Awakened && !t.Health.IsDead && Mathf.Approximately(t.Health.Health,t.Health.maxHealth*.05f),
+        Check(director.AwakeningCount==1 && director.Awakened && !t.Health.IsDead && Mathf.Approximately(t.Health.Health,t.Health.maxHealth*BossRematch.ElderAwakenFraction),
               $"overkill clamped, hp={t.Health.Health}/{t.Health.maxHealth} once");
         yield return Shot("09-awake-"+mode);
         Check(director.Activations==0,"no automatic activation");
