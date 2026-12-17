@@ -178,6 +178,9 @@ public class VillageReturn : MonoBehaviour
         while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
         var p = PlayerHealth.Find();
         if (p != null && !p.IsDead) p.HealFull();
+        // 重新載入用的是進孤島時的狀態（藥水是那時候的數量）：藥水也補滿
+        var items = p != null ? p.GetComponent<PlayerItems>() : null;
+        if (items != null) items.RefillAll();
         GameManager.Instance?.RestoreLives();
         yield return new WaitForSecondsRealtime(0.4f);
         overlayTitle = overlaySub = null;

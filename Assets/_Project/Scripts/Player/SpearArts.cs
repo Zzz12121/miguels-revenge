@@ -10,32 +10,38 @@ using UnityEngine.SceneManagement;
 ///     蹲低、槍往後收（蓄勢）→ 朝前方的敵人直線爆衝（最遠 9.5 m），槍放平往前推，
 ///     一路貫穿：路上每個敵人都被刺中一次（傷害 baseDamage × chargeMultiplier），衝過頭一點再煞住
 ///
-///   飛身貫地：跳起來（或按住衝刺跳）之後按攻擊（PS4：△ 再按 □；鍵盤：Space 再左鍵）
-///     飛到敵人頭上 → 雙手把槍舉到胸口、槍尖朝下（停一下蓄勢）→ 整個人往下把槍插進敵人
-///     （傷害 baseDamage × plungeMultiplier）→ 地面震波，旁邊的敵人也被震到（shockDamage）
-///     拿長槍時它取代大刀的「跳劈」（LeapCleaveStrike：同一組按鍵，拿長槍時先關掉）
-///   一個武器兩招：拿長槍時大刀的「盾滑」（ShieldSlideStrike，翻滾 攻擊 翻滾）也關掉，換回大刀再打開
+///   釘槍亂拳（SpearPin.cs）：攻擊 → 格擋 → 攻擊（每兩下之間 comboWindow 秒內）
+///     跳到敵人頭上把槍往下釘、定住敵人 → 落到面前左右亂拳（鏡頭拉近）→ 拔槍蓄勢、全力刺進中心 → 往後跳開（鏡頭拉回來）
+///   拿長槍時大刀的「跳劈」（LeapCleaveStrike）、「盾滑」（ShieldSlideStrike）都關掉，換回大刀再打開；
+///   跳起來按攻擊就是一般的空中攻擊（MeleeCombat，PlayerLoadout.SpecialSpearPose 擺成雙手持槍）
 ///
-/// 整段無敵；附近（突刺：前方）沒有敵人時不會發動（照常攻擊）。空中側閃剛結束時按攻擊交給幻影分身突進。
-/// 傷害會乘上鐵匠鋪升級的倍率（WeaponForge.DamageScale）。
+///   長槍大招（SpearUltimate.cs）：拿長槍時技能條的大招（虛空連斬）換成這招：蓄力放開直接把長槍丟出去，
+///     插中的敵人暈眩 3 秒 → 飛身一踢把槍踢進去、拔回來；暈眩這段時間攻擊力 ×2（PlayerLoadout.BeginSurge）。只要 7 成技能條。
+///
+/// 特效的基底色是紅色（大刀的跳劈是淡藍、小刀的幻影分身是藍）。
+/// 整段無敵；附近（突刺：前方）沒有敵人時不會發動（照常攻擊 / 格擋）。
+/// 傷害會乘上鐵匠鋪升級的倍率（WeaponForge.DamageScale）和攻擊力加倍（PlayerLoadout.DamageSurge）。
 /// 不用在場景裡放東西：每個場景自動掛到玩家身上（跟 LeapCleaveStrike 一樣）。
 /// 動作：手和槍交給 PlayerLoadout 的雙手持槍 IK（PlayerLoadout.ArtPose：往後收 / 往前推 / 舉高、槍指的方向），
-///      身體用 Run / Jump / Fall / Land 動畫當底，往下刺時借用跳劈的程序化姿勢（LeapCleavePose：腰腹、腿）。
+///      槍離手（丟出去、插在敵人身上）用 PlayerLoadout.Loose，空手的姿勢（指著敵人、揮拳、踢）用 PlayerLoadout.Fists；
+///      身體用 Run / Jump / Fall / Land 動畫當底，加上跳劈的程序化姿勢（LeapCleavePose：腰腹、腿）。
+///      敵人定住借虛空連斬的 HoldVictim（VoidRendSpearHandoff.cs）。
 /// </summary>
 [DefaultExecutionOrder(-310)]   // 比 PlayerCombat、LeapCleaveStrike 早：□ 在同一幀先被這裡接走
-public sealed class SpearArts : MonoBehaviour
+public sealed partial class SpearArts : MonoBehaviour
 {
     [Header("按鍵判定")]
-    [Tooltip("按了跳躍之後，多久內按攻擊算「飛身貫地」（人還沒離地也算）")]
-    public float comboWindow = .5f;
+    [Tooltip("釘槍亂拳：攻擊 → 格擋 → 攻擊，每兩下之間最多隔幾秒")]
+    public float comboWindow = .7f;
     [Tooltip("冷卻時間（秒）：招式整段做完之後才開始算")]
-    public float chargeCooldown = 1.5f, plungeCooldown = 1.8f;
+    public float chargeCooldown = 1.5f, pinCooldown = 5f;
 
     [Header("找目標")]
     public float chargeRadius = 10f;
     [Tooltip("突刺只找前方這個角度內的敵人（鏡頭的前方）")]
     public float chargeAngle = 75f;
-    public float plungeRadius = 10f;
+    [Tooltip("釘槍亂拳找多近的敵人（鏡頭前方 pinAngle 度內）")]
+    public float pinRadius = 5.5f, pinAngle = 100f;
 
     [Header("破陣突刺")]
     public float windupSeconds = .16f;
@@ -45,28 +51,29 @@ public sealed class SpearArts : MonoBehaviour
     public float overshoot = 2.6f;
     public float maxDash = 9.5f;
 
-    [Header("飛身貫地")]
-    public float riseSeconds = .34f;
-    public float hoverSeconds = .16f;
-    public float plungeSeconds = .12f;
-    public float stuckSeconds = .16f;
-    public float recoverSeconds = .3f;
-    [Tooltip("飛到敵人頭頂上方多高")]
-    public float apexAboveHead = 1.3f;
-
     [Header("傷害")]
     public float baseDamage = 40f;
     public float chargeMultiplier = 1.8f;
-    public float plungeMultiplier = 2.4f;
+    [Tooltip("槍釘下去、擲槍插中時地上震波（特效）的半徑")]
     public float shockRadius = 2.8f;
-    public float shockDamage = 20f;
+
+    // 長槍的特效基底色：紅（大刀的跳劈是淡藍、小刀的幻影分身是藍）
+    static readonly Color Red = new Color(1f, .16f, .1f);
+    static readonly Color RedHot = new Color(1f, .42f, .28f);        // 中心亮一點：拖尾、閃光
+    static readonly Color RedDeep = new Color(.7f, .04f, .04f);
+    static readonly Color RedDust = new Color(.72f, .42f, .36f, .5f); // 地上揚起的灰帶一點紅
+    static readonly Color Ghost = new Color(1f, .25f, .18f, .4f);     // 殘影
+
+    enum Move { Charge, Pin, Ultimate }
 
     /// <summary>現在拿的是長槍（這兩招可以用）</summary>
     public bool Active => PlayerLoadout.Current == WeaponLoadout.Spear && combat != null && !combat.bowMode;
     public bool Playing { get; private set; }
     /// <summary>冷卻剩幾秒（招式進行中 = 整段冷卻）。給 MoveCooldownHud 畫圓形倒數</summary>
-    public float ChargeRemaining => Playing && playingCharge ? chargeCooldown : Mathf.Max(0f, nextCharge - Time.unscaledTime);
-    public float PlungeRemaining => Playing && !playingCharge ? plungeCooldown : Mathf.Max(0f, nextPlunge - Time.unscaledTime);
+    public float ChargeRemaining => Playing && playingMove == Move.Charge ? chargeCooldown : Mathf.Max(0f, nextCharge - Time.unscaledTime);
+    public float PinRemaining => Playing && playingMove == Move.Pin ? pinCooldown : Mathf.Max(0f, nextPin - Time.unscaledTime);
+    /// <summary>正在出釘槍亂拳（教學判定用）</summary>
+    public bool PinPlaying => Playing && playingMove == Move.Pin;
 
     ThirdPersonController motor;
     PlayerCombat combat;
@@ -80,14 +87,19 @@ public sealed class SpearArts : MonoBehaviour
     LeapCleavePose pose;
     Transform model;
     Vector3 modelPos;
-    float nextCharge, nextPlunge, groundOffset;
+    float nextCharge, nextPin, groundOffset;
     ParticleSystem tipTrail;   // 衝刺 / 往下插時槍尖拖的光：招式結束就停掉（掛在槍上不會自己消失）
-    float jumpAt = float.NegativeInfinity;
-    bool bodyWasEnabled, driverWasEnabled, playingCharge, leapDisabledByUs, slideDisabledByUs;
+    float attackAt = float.NegativeInfinity, blockAt = float.NegativeInfinity;   // 攻擊 → 格擋 → 攻擊
+    bool bodyWasEnabled, driverWasEnabled, leapDisabledByUs, slideDisabledByUs;
+    Move playingMove;
+    Transform rShoulder, lShoulder;
+    /// <summary>兩個肩關節的中間比角色原點高多少（招式開始時量；雙手握著插住的槍時用來決定身體放哪）</summary>
+    float shoulderLift = .35f;
+    SkinnedMeshRenderer[] skins;
 
     static bool hooked;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { hooked = false; PlayerLoadout.ArtPose = default; }
+    static void ResetStatics() { hooked = false; PlayerLoadout.ArtPose = default; PlayerLoadout.Loose = default; PlayerLoadout.Fists = default; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
@@ -117,23 +129,30 @@ public sealed class SpearArts : MonoBehaviour
     void Update()
     {
         UpdateSwordMoves();
+        UpdateHold();
+        SurgeGlow();
         if (Playing) return;
-        if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked || motor == null) { jumpAt = float.NegativeInfinity; return; }
+        if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked || motor == null) { attackAt = blockAt = float.NegativeInfinity; return; }
         if (!Active) return;
         float now = Time.unscaledTime;
-        if (InputBindings.Pressed(GameAction.Jump)) jumpAt = now;
+        if (InputBindings.Pressed(GameAction.Block))
+            blockAt = now - attackAt <= comboWindow ? now : float.NegativeInfinity;
         if (!InputBindings.Pressed(GameAction.Attack)) return;
 
-        bool air = !motor.IsGrounded || now - jumpAt <= comboWindow;
-        if (air)
+        // 攻擊 → 格擋 → 攻擊：釘槍亂拳（附近沒有敵人 / 冷卻中：這一下照常是普攻，可以當成下一輪的第一下）
+        if (now - blockAt <= comboWindow)
         {
-            // 空中側閃中 / 剛側閃完：交給幻影分身突進
-            if (motor.IsAirDashing || (Time.time - motor.LastAirDashEndTime <= .25f && !motor.IsGrounded)) return;
-            if (now < nextPlunge || !CanStart()) return;
-            jumpAt = float.NegativeInfinity;
-            if (FindTarget(plungeRadius, 180f, out var t, out var d)) StartCoroutine(Plunge(t, d));
+            blockAt = float.NegativeInfinity;
+            if (now >= nextPin && CanStart() && FindTarget(pinRadius, pinAngle, out var pt, out var pd))
+            {
+                attackAt = float.NegativeInfinity;
+                StartCoroutine(Pin(pt, pd));
+                return;
+            }
         }
-        else if (InputBindings.Held(GameAction.Sprint))
+        attackAt = now;
+
+        if (motor.IsGrounded && InputBindings.Held(GameAction.Sprint))
         {
             if (now < nextCharge || !CanStart()) return;
             if (FindTarget(chargeRadius, chargeAngle, out var t, out var d)) StartCoroutine(Charge(t, d));
@@ -141,7 +160,7 @@ public sealed class SpearArts : MonoBehaviour
     }
 
     /// <summary>
-    /// 一個武器兩招：拿長槍時把大刀的跳劈（同一組按鍵換成飛身貫地）和盾滑關掉，換回別的武器再打開（只打開自己關掉的）
+    /// 一個武器兩招：拿長槍時把大刀的跳劈和盾滑關掉（跳起來按攻擊就是長槍的空中攻擊），換回別的武器再打開（只打開自己關掉的）
     /// </summary>
     void UpdateSwordMoves()
     {
@@ -166,9 +185,14 @@ public sealed class SpearArts : MonoBehaviour
         if (!motor.inputEnabled || motor.IsStunned || combat.bowMode || SkillAimCancellation.IsAiming) return false;
         if (slide != null && slide.Playing) return false;
         if (leap != null && leap.Playing) return false;
+        return !SkillBusy();
+    }
+
+    static bool SkillBusy()
+    {
         foreach (var skill in FindObjectsByType<VoidRendSkillDemo>(FindObjectsInactive.Exclude))
-            if (skill.IsPlaying) return false;
-        return true;
+            if (skill.IsPlaying) return true;
+        return false;
     }
 
     /// <summary>附近活著的敵人：越近、越在鏡頭（或角色）前方的越優先；maxAngle 以外的不算</summary>
@@ -197,10 +221,10 @@ public sealed class SpearArts : MonoBehaviour
 
     // ---------------- 共用：開始 / 結束 ----------------
 
-    void Begin(bool charge)
+    void Begin(Move move)
     {
         Playing = true;
-        playingCharge = charge;
+        playingMove = move;
         motor.LockActions();
         motor.ResetMotion();
         combat.CancelTransientActions();
@@ -215,24 +239,41 @@ public sealed class SpearArts : MonoBehaviour
         model = animator != null ? animator.transform : null;
         modelPos = model != null ? model.localPosition : Vector3.zero;
         pose = null;
-        if (!charge && animator != null && animator.isHuman)
+        rShoulder = lShoulder = null;
+        if (animator != null && animator.isHuman)
         {
-            pose = animator.GetComponent<LeapCleavePose>();
-            if (pose == null) pose = animator.gameObject.AddComponent<LeapCleavePose>();
-            pose.Init(animator, transform);
+            rShoulder = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            lShoulder = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            if (rShoulder != null && lShoulder != null)
+                shoulderLift = Mathf.Clamp(.5f * (rShoulder.position.y + lShoulder.position.y) - transform.position.y, .1f, .8f);
+            if (move != Move.Charge)
+            {
+                pose = animator.GetComponent<LeapCleavePose>();
+                if (pose == null) pose = animator.gameObject.AddComponent<LeapCleavePose>();
+                pose.Init(animator, transform);
+            }
         }
         weapon = GetComponentInChildren<PlayerWeaponPresenter>(true);
+        skins = GetComponentsInChildren<SkinnedMeshRenderer>();
     }
 
     void Cleanup()
     {
         CombatVFX.EndTrail(tipTrail); tipTrail = null;
+        EndZoom();
+        ultSkill = null;
+        // 釘槍亂拳中斷：放開敵人；大招插中後的暈眩（有時間限制）留著，時間到 UpdateHold 再放
+        if (heldBy != null && float.IsPositiveInfinity(holdUntil)) ReleaseHold();
         if (!Playing) return;
         Playing = false;
         PadRumble.Release();   // 招式做完：震動不要拖著
         float now = Time.unscaledTime;
-        if (playingCharge) nextCharge = now + chargeCooldown; else nextPlunge = now + plungeCooldown;   // 冷卻從招式結束才開始算
+        // 冷卻從招式結束才開始算（大招用的是技能條，沒有冷卻）
+        if (playingMove == Move.Charge) nextCharge = now + chargeCooldown;
+        else if (playingMove == Move.Pin) nextPin = now + pinCooldown;
         PlayerLoadout.ArtPose = default;
+        PlayerLoadout.Loose = default;
+        PlayerLoadout.Fists = default;
         if (pose != null) { pose.arch = 0f; pose.strike = 0f; }
         if (model != null) model.localPosition = modelPos;
         if (health != null) health.SetSkillInvulnerability(this, false);
@@ -242,29 +283,39 @@ public sealed class SpearArts : MonoBehaviour
         if (motor != null) { motor.ResetMotion(); motor.UnlockActions(); }
     }
 
-    void OnDisable() { StopAllCoroutines(); Cleanup(); }
+    void OnDisable() { StopAllCoroutines(); Cleanup(); ReleaseHold(); }
 
     static void Art(float weight, float pull, float extend, float raise, Vector3 dir) =>
         PlayerLoadout.ArtPose = new PlayerLoadout.SpearArtPose { weight = weight, pull = pull, extend = extend, raise = raise, dir = dir };
 
-    /// <summary>衝刺時槍上的電：一道電流順著槍桿（從槍尖往後 0.8 m），偶爾槍尖冒一道分岔的閃電</summary>
+    static void Loose(float weight, Vector3 tip, Vector3 dir, float rightGrab = 0f, float rightAt = 0f, float leftGrab = 0f, float leftAt = 0f) =>
+        PlayerLoadout.Loose = new PlayerLoadout.LooseSpearPose { weight = weight, tip = tip, dir = dir, rightGrab = rightGrab, rightAt = rightAt, leftGrab = leftGrab, leftAt = leftAt };
+
+    /// <summary>槍上的紅電：一道電流順著槍桿（從槍尖往後 0.8 m），偶爾槍尖冒一道分岔的閃電</summary>
     static void SpearLightning(Transform tip, Vector3 dir)
     {
-        ElectricFx.Play(ElectricFx.Streak, tip.position - dir * .8f, 2.2f, Color.white, 40f, tip, dir);
-        if (Random.value < .45f) ElectricFx.Play(ElectricFx.Branch, tip.position, 1.1f, Color.white, 40f, tip, dir);
+        ElectricFx.Play(ElectricFx.Streak, tip.position - dir * .8f, 2.2f, Red, 40f, tip, dir);
+        if (Random.value < .45f) ElectricFx.Play(ElectricFx.Branch, tip.position, 1.1f, RedHot, 40f, tip, dir);
     }
 
     Transform Tip => weapon != null && weapon.BladeTip != null ? weapon.BladeTip
         : animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : transform;
 
-    float Damage(float multiplier) => baseDamage * multiplier * WeaponForge.DamageScale;
+    float Damage(float multiplier) => baseDamage * multiplier * WeaponForge.DamageScale * PlayerLoadout.DamageSurge;
+
+    Vector3 ShoulderR => rShoulder != null ? rShoulder.position : transform.position + Vector3.up * shoulderLift + transform.right * .17f;
+    Vector3 ShoulderL => lShoulder != null ? lShoulder.position : transform.position + Vector3.up * shoulderLift - transform.right * .17f;
+
+    /// <summary>雙手要握在 grip（兩手中間）時身體放哪：肩膀在手的後上方（手往前伸一點、低一點）</summary>
+    Vector3 RootForGrip(Vector3 grip, Vector3 flatFwd) => grip - Vector3.up * (shoulderLift - .3f) - flatFwd * .4f;
+
+    void Ghosts(float life = .22f) { if (skins != null && skins.Length > 0) AfterimageGhost.Spawn(skins, Ghost, life); }
 
     // ---------------- 破陣突刺 ----------------
 
     IEnumerator Charge(Transform target, IDamageable damageable)
     {
-        Begin(true);
-        var skins = GetComponentsInChildren<SkinnedMeshRenderer>();
+        Begin(Move.Charge);
         try
         {
             Vector3 dir = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
@@ -292,8 +343,8 @@ public sealed class SpearArts : MonoBehaviour
             float flat = Vector3.ProjectOnPlane(target.position - start, Vector3.up).magnitude;
             Vector3 end = start + dir * Mathf.Clamp(flat + overshoot, 4f, maxDash);
             var pierced = new HashSet<IDamageable>();
-            if (Tip != null) tipTrail = CombatVFX.Trail(Tip, new Color(.95f, .9f, .75f), .14f);
-            if (Tip != null) ElectricFx.Play(ElectricFx.Burst, Tip.position, 1.3f, Color.white, 36f);
+            if (Tip != null) tipTrail = CombatVFX.Trail(Tip, RedHot, .14f);
+            if (Tip != null) ElectricFx.Play(ElectricFx.Burst, Tip.position, 1.3f, Red, 36f);
             float nextFx = 0f, nextSpark = 0f;
             Vector3 prev = transform.position;
             for (float t = 0f; t < dashSeconds; t += Time.deltaTime)
@@ -309,8 +360,8 @@ public sealed class SpearArts : MonoBehaviour
                 if (t >= nextFx)
                 {
                     nextFx = t + .04f;
-                    CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .5f));
-                    if (skins.Length > 0) AfterimageGhost.Spawn(skins, new Color(1f, .85f, .6f, .38f), .22f);
+                    CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, RedDust);
+                    Ghosts();
                 }
                 PadRumble.Pulse(.35f, .25f, .05f);
                 yield return null;
@@ -327,7 +378,7 @@ public sealed class SpearArts : MonoBehaviour
                 MoveOnGround(Vector3.Lerp(skidFrom, skidTo, 1f - (1f - u) * (1f - u)));
                 Art(1f - u * u, 0f, 1f - Mathf.SmoothStep(0f, 1f, u), 0f, level);
                 if (t < skidSeconds * .5f)
-                    CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .4f));
+                    CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(RedDust.r, RedDust.g, RedDust.b, .4f));
                 yield return null;
             }
         }
@@ -350,160 +401,112 @@ public sealed class SpearArts : MonoBehaviour
             // 一般招式：沒有強敵的技能傷害上限；打中算普攻，會累積技能條
             d.TakeDamage(dealt, point);
             combat.ReportSkillHit(dealt, d, point, true, countsAsSkill: false);
-            CombatVFX.Impact(point, new Color(1f, .8f, .45f));
-            CombatVFX.Slash(point, dir, new Color(1f, .95f, .85f));
+            CombatVFX.Impact(point, Red);
+            CombatVFX.Slash(point, dir, RedHot);
             GameAudio.Play("SFX/RPG/knifeSlice", point, 1f, .9f + .1f * done.Count, .05f, 1f, 35f);
             PadRumble.Pulse(.8f, .6f, .12f);
         }
     }
 
-    // ---------------- 飛身貫地 ----------------
+    // ---------------- 擲槍、釘槍共用 ----------------
 
-    IEnumerator Plunge(Transform target, IDamageable damageable)
+    /// <summary>敵人身上要瞄的地方：腳底往上 1.05 m（矮的敵人：身高的 55%）、敵人的中心線上</summary>
+    static Vector3 AimPoint(Transform target, float feet, float height) =>
+        new Vector3(target.position.x, feet + Mathf.Min(1.05f, height * .55f), target.position.z);
+
+    static Vector3 FlatOr(Vector3 d, Vector3 fallback)
     {
-        Begin(false);
-        try
-        {
-            Vector3 dir = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
-            if (dir.sqrMagnitude < .01f) dir = transform.forward;
-            dir.Normalize();
-            Vector3 down = (-Vector3.up * .92f + dir * .38f).normalized;
-            float enemyRadius = Radius(target, out float enemyTop);
-            float ground = GroundY(transform.position, out float gy) ? gy : transform.position.y - groundOffset;
-            bool grounded = transform.position.y - ground < groundOffset + .3f;
-
-            // ── 1. 飛到敵人頭上：槍慢慢舉到胸口、槍尖轉朝下 ──
-            Play("Jump", .05f);
-            if (grounded)
-            {
-                GameAudio.Play("SFX/Gen/jump_whoosh_1", transform.position, .9f, .95f, .05f, 1f, 25f);
-                CombatVFX.Ring(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, new Color(.85f, .9f, 1f), 1.1f);
-            }
-            float rise = grounded ? riseSeconds : riseSeconds * .65f;
-            Vector3 from = transform.position;
-            float apexY = Mathf.Max(Mathf.Max(enemyTop, target.position.y + 1.6f) + apexAboveHead + groundOffset, from.y + .4f);
-            for (float t = 0f; t < rise; t += Time.deltaTime)
-            {
-                if (TargetGone(target, damageable)) yield break;
-                float u = Mathf.Clamp01(t / rise);
-                Vector3 apex = target.position - dir * .3f;
-                Vector3 p = Vector3.Lerp(from, apex, 1f - (1f - u) * (1f - u));
-                p.y = Mathf.Lerp(from.y, apexY, Mathf.Sin(u * Mathf.PI * .5f));
-                transform.position = p;
-                FaceTo(target.position);
-                float k = Mathf.SmoothStep(0f, 1f, u);
-                Art(k, .5f * k, 0f, k, down);
-                if (pose != null) { pose.arch = .5f * k; pose.strike = 0f; }
-                yield return null;
-            }
-
-            // ── 2. 蓄勢：停在頭頂，槍再往上提 ──
-            Play("Fall", .1f);
-            Vector3 hover = transform.position;
-            Transform tip = Tip;
-            for (float t = 0f; t < hoverSeconds; t += Time.deltaTime)
-            {
-                if (TargetGone(target, damageable)) yield break;
-                float u = Mathf.Clamp01(t / hoverSeconds);
-                transform.position = hover + Vector3.up * (.15f * Mathf.Sin(u * Mathf.PI * .5f));
-                FaceTo(target.position);
-                Art(1f, Mathf.Lerp(.5f, 1f, u), 0f, 1f, down);
-                if (pose != null) pose.arch = Mathf.Lerp(.5f, .8f, u);
-                if (tip != null) CombatVFX.Puff(tip.position, Random.onUnitSphere, new Color(1f, .85f, .55f, .7f), true);
-                if (tip != null && Time.frameCount % 5 == 0) ElectricFx.Play(ElectricFx.Branch, tip.position, 1.1f, Color.white, 40f, tip, Vector3.down);
-                PadRumble.Pulse(.2f + .4f * u, .1f + .3f * u, .06f);
-                yield return null;
-            }
-
-            // ── 3. 往下插：整個人砸下去，槍插進敵人 ──
-            if (tip != null) tipTrail = CombatVFX.Trail(tip, new Color(1f, .92f, .75f), .2f);
-            GameAudio.Play("SFX/Gen/swing_whoosh_2", transform.position, 1f, .8f, .05f, 1f, 25f);
-            Vector3 strikeFrom = transform.position;
-            Vector3 landing = target.position - dir * (enemyRadius * .5f + .45f);
-            landing.y = LandingGround(landing, target, ground) + groundOffset;
-            bool hit = false;
-            for (float t = 0f; t < plungeSeconds; t += Time.deltaTime)
-            {
-                float u = Mathf.Clamp01(t / plungeSeconds);
-                transform.position = Vector3.Lerp(strikeFrom, landing, u * u);
-                Art(1f, 1f - u, Mathf.SmoothStep(0f, 1f, u), 1f - .35f * u, down);
-                if (pose != null) { pose.strike = Mathf.SmoothStep(0f, 1f, u); pose.arch = .8f * (1f - pose.strike); }
-                if (!hit && u >= .5f) { hit = true; Impale(target, damageable); }
-                yield return null;
-            }
-            transform.position = landing;
-            if (!hit) Impale(target, damageable);
-            CombatVFX.EndTrail(tipTrail); tipTrail = null;
-
-            // ── 4. 落地震波 ──
-            Vector3 groundPoint = landing - Vector3.up * groundOffset;
-            ShockwaveFx.Spawn(groundPoint + Vector3.up * .1f, shockRadius, .32f, .32f);
-            // 落雷：一道直的閃電打在槍插下去的地方，地上炸開一團電
-            ElectricFx.Play(ElectricFx.Bolt, groundPoint + Vector3.up * 1.7f, 3.6f, Color.white, 30f);
-            ElectricFx.Play(ElectricFx.Burst, groundPoint + Vector3.up * .4f, shockRadius * 1.1f, Color.white, 30f);
-            for (int i = 0; i < 3; i++)
-            {
-                var o = Quaternion.Euler(0f, i * 120f + Random.Range(-20f, 20f), 0f) * Vector3.forward;
-                ElectricFx.Play(ElectricFx.Branch, groundPoint + o * shockRadius * .45f + Vector3.up * .25f, 1.4f, Color.white, 34f, null, o);
-            }
-            CombatVFX.Ring(groundPoint + Vector3.up * .05f, new Color(1f, .9f, .7f), shockRadius);
-            for (int i = 0; i < 8; i++)
-            {
-                var o = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
-                CombatVFX.Puff(groundPoint + o * .5f + Vector3.up * .05f, o + Vector3.up * .6f, new Color(.75f, .7f, .6f, .6f));
-            }
-            ThirdPersonCamera.ShakeMain(.4f, .3f);
-            PadRumble.Pulse(1f, .8f, .3f);
-            GameAudio.Play("SFX/Gen/hit_heavy_1", groundPoint, 1f, .8f, .05f, 1f, 35f);
-            ShockNearby(groundPoint, damageable);
-
-            // ── 5. 槍插在地上停一下，再拔起來站好 ──
-            Play("Land", .05f);
-            for (float t = 0f; t < stuckSeconds; t += Time.deltaTime)
-            {
-                Art(1f, 0f, 1f, .65f, down);
-                if (model != null) model.localPosition = modelPos + Vector3.down * .3f;
-                yield return null;
-            }
-            GameAudio.Play("SFX/RPG/clothBelt2", transform.position, .7f, 1.1f, .05f, 1f, 20f);
-            for (float t = 0f; t < recoverSeconds; t += Time.deltaTime)
-            {
-                float u = Mathf.Clamp01(t / recoverSeconds);
-                float k = 1f - Mathf.SmoothStep(0f, 1f, u);
-                Art(k, 0f, k, .65f * k, down);
-                if (pose != null) pose.strike = k;
-                if (model != null) model.localPosition = modelPos + Vector3.down * (.3f * k * k);
-                yield return null;
-            }
-        }
-        finally { Cleanup(); }
+        d.y = 0f;
+        return d.sqrMagnitude > .001f ? d.normalized : fallback;
     }
 
-    void Impale(Transform target, IDamageable damageable)
+    static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, float u) => Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(b, c, u), u);
+    static Vector3 BezierTangent(Vector3 a, Vector3 b, Vector3 c, float u) => 2f * (1f - u) * (b - a) + 2f * u * (c - b);
+
+    /// <summary>砸下去：地面震波、紅色落雷、地上炸開一團紅電、揚起的灰</summary>
+    void SlamBurst(Vector3 groundPoint)
     {
-        if (TargetGone(target, damageable)) return;
-        Vector3 point = target.position + Vector3.up * 1.1f;
-        float dealt = Damage(plungeMultiplier);
-        damageable.TakeDamage(dealt, point);
-        combat.ReportSkillHit(dealt, damageable, point, true, countsAsSkill: false);
-        CombatVFX.Slash(point + Vector3.up * .5f, Vector3.down, new Color(1f, .95f, .85f));
-        CombatVFX.Impact(point, new Color(1f, .8f, .4f));
-        GameAudio.Play("SFX/RPG/knifeSlice", point, 1f, .75f, .05f, 1f, 35f);
+        ShockwaveFx.Spawn(groundPoint + Vector3.up * .1f, shockRadius, .32f, .32f);
+        ElectricFx.Play(ElectricFx.Bolt, groundPoint + Vector3.up * 1.7f, 3.6f, Red, 30f);
+        ElectricFx.Play(ElectricFx.Burst, groundPoint + Vector3.up * .4f, shockRadius * 1.1f, RedHot, 30f);
+        for (int i = 0; i < 3; i++)
+        {
+            var o = Quaternion.Euler(0f, i * 120f + Random.Range(-20f, 20f), 0f) * Vector3.forward;
+            ElectricFx.Play(ElectricFx.Branch, groundPoint + o * shockRadius * .45f + Vector3.up * .25f, 1.4f, Red, 34f, null, o);
+        }
+        CombatVFX.Ring(groundPoint + Vector3.up * .05f, Red, shockRadius);
+        for (int i = 0; i < 8; i++)
+        {
+            var o = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
+            CombatVFX.Puff(groundPoint + o * .5f + Vector3.up * .05f, o + Vector3.up * .6f, RedDust);
+        }
+        ThirdPersonCamera.ShakeMain(.4f, .3f);
+        PadRumble.Pulse(1f, .8f, .3f);
+        GameAudio.Play("SFX/Gen/hit_heavy_1", groundPoint, 1f, .8f, .05f, 1f, 35f);
     }
 
-    void ShockNearby(Vector3 center, IDamageable main)
+    // ---------------- 定住敵人（借虛空連斬的 HoldVictim） ----------------
+
+    VoidRendSkillDemo heldBy;     // 誰幫忙定住的（放開也要找它）
+    Transform heldVictim;
+    IDamageable heldDamageable;
+    float holdUntil, heldTop, nextStunFx, nextSurgeFx;
+    /// <summary>大招插中之後的暈眩還沒結束</summary>
+    public bool Stunning => heldBy != null && !float.IsPositiveInfinity(holdUntil);
+
+    static VoidRendSkillDemo FindHolder()
     {
-        var done = new HashSet<IDamageable> { main };
-        foreach (var c in Physics.OverlapSphere(center + Vector3.up, shockRadius, ~0, QueryTriggerInteraction.Ignore))
-        {
-            if (c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerHealth>() != null) continue;
-            var d = c.GetComponentInParent<IDamageable>();
-            if (d == null || d.IsDead || !done.Add(d) || !(d is Component owner) || !CalligraphyWorldIsolation.Allows(owner.transform)) continue;
-            Vector3 p = c.ClosestPoint(center + Vector3.up);
-            float dealt = shockDamage * WeaponForge.DamageScale;
-            d.TakeDamage(dealt, p);
-            combat.ReportSkillHit(dealt, d, p, false, countsAsSkill: false);
-        }
+        foreach (var s in FindObjectsByType<VoidRendSkillDemo>(FindObjectsInactive.Exclude))
+            if (!s.IsPlaying) return s;
+        return null;
+    }
+
+    /// <summary>定住敵人（AI、移動、攻擊、動畫都停）：seconds 秒後自己放開（0 = 招式自己放）。場景裡沒有虛空連斬：不定住</summary>
+    bool Hold(VoidRendSkillDemo skill, Transform enemy, IDamageable d, float seconds)
+    {
+        ReleaseHold();
+        if (skill == null) skill = FindHolder();
+        if (skill == null || enemy == null || d == null || d.IsDead) return false;
+        skill.HoldSpearVictim(enemy);
+        heldBy = skill; heldVictim = enemy; heldDamageable = d;
+        holdUntil = seconds > 0f ? Time.time + seconds : float.PositiveInfinity;
+        Radius(enemy, out heldTop);
+        nextStunFx = 0f;
+        return true;
+    }
+
+    void ReleaseHold()
+    {
+        if (heldBy == null) { heldBy = null; return; }
+        var skill = heldBy;
+        heldBy = null; heldVictim = null; heldDamageable = null;
+        // 虛空連斬自己正在放（換回大刀放的）：它結束時會一起放開，這裡不要搶著放掉它挑起來的敵人
+        if (!skill.IsPlaying) skill.ReleaseSpearVictim();
+    }
+
+    /// <summary>暈眩時間到 / 敵人倒了：放開；暈眩中頭上冒紅電</summary>
+    void UpdateHold()
+    {
+        if (heldBy == null) return;
+        if (TargetGone(heldVictim, heldDamageable) || Time.time >= holdUntil) { ReleaseHold(); return; }
+        if (!Stunning || Time.time < nextStunFx) return;
+        nextStunFx = Time.time + .28f;
+        Vector3 head = new Vector3(heldVictim.position.x, heldTop + .3f, heldVictim.position.z);
+        var o = Quaternion.Euler(0f, Time.time * 400f % 360f, 0f) * Vector3.forward * .35f;
+        ElectricFx.Play(ElectricFx.Branch, head + o, .7f, Red, 34f, null, Vector3.Cross(Vector3.up, o).normalized);
+        CombatVFX.Puff(head - o, Vector3.up, new Color(1f, .3f, .2f, .6f), true);
+    }
+
+    /// <summary>攻擊力加倍中：槍尖一直冒紅光</summary>
+    void SurgeGlow()
+    {
+        if (!PlayerLoadout.Surging || !Active || Time.time < nextSurgeFx) return;
+        nextSurgeFx = Time.time + .1f;
+        if (weapon == null) weapon = GetComponentInChildren<PlayerWeaponPresenter>(true);
+        Transform tip = weapon != null ? weapon.BladeTip : null;
+        if (tip == null) return;
+        CombatVFX.Puff(tip.position, Random.onUnitSphere, new Color(1f, .25f, .15f, .7f), true);
+        if (Random.value < .25f) ElectricFx.Play(ElectricFx.Branch, tip.position, .8f, Red, 40f, tip, tip.forward);
     }
 
     // ---------------- 小工具（跟 LeapCleaveStrike 一樣的做法） ----------------

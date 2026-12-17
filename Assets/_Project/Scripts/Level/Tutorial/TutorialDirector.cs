@@ -242,9 +242,9 @@ public sealed class TutorialDirector : MonoBehaviour
         Add("長槍：破陣突刺", () => $"按住 {K(GameAction.Sprint)} ＋ {K(GameAction.Attack)}", "已換成長槍，面向敵人突刺",
             () => Playing<SpearArts>(s => s.Playing), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
             needs: new[] { GameAction.Sprint, GameAction.Attack });
-        Add("長槍：飛身貫地", () => $"{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，跳起來往下刺",
-            () => Playing<SpearArts>(s => s.Playing && !motor.IsGrounded), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
-            end: UseGreatsword, needs: new[] { GameAction.Jump, GameAction.Attack });
+        Add("長槍：釘槍亂拳", () => $"{K(GameAction.Attack)} → {K(GameAction.Block)} → {K(GameAction.Attack)}", "靠近敵人，攻擊、格擋、再攻擊",
+            () => Playing<SpearArts>(s => s.PinPlaying), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
+            end: UseGreatsword, needs: new[] { GameAction.Attack, GameAction.Block });
 
         // ── 弓 ──
         Add("切換武器", () => K(GameAction.SwitchWeapon), "在刀和弓之間切換，換成弓", () => PlayerLoadout.Current == WeaponLoadout.BowKnife,

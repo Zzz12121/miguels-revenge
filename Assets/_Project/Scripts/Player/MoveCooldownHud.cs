@@ -10,7 +10,7 @@ using UnityEngine;
 /// 圓的右邊一塊斜的漆板寫目前配置的按鍵（手把 / 鍵盤自動切換）。
 /// 風格跟血條、精力條、技能條同一套：咖啡色外框、深咖啡內側、墨藍的冷卻、好了是金色；字用選單的字型。
 /// 圖示載不到的話退回原本的純色圓 +「盾」「劈」字。
-/// 拿長槍時（SpearArts，一個武器兩招）：「盾」「劈」換成長槍的兩招——R2 + □（破陣突刺，「刺」）、△ □（飛身貫地，「貫」），圖示 Move_SpearCharge / Move_SpearPlunge。
+/// 拿長槍時（SpearArts，一個武器兩招）：「盾」「劈」換成長槍的兩招——R2 + □（破陣突刺，「刺」）、□ 格擋 □（釘槍亂拳，「釘」），圖示 Move_SpearCharge / Move_SpearPlunge。
 /// </summary>
 public sealed class MoveCooldownHud : MonoBehaviour
 {
@@ -106,7 +106,7 @@ public sealed class MoveCooldownHud : MonoBehaviour
         if (SpearMode)
         {
             Track(0, arts.ChargeRemaining);
-            Track(1, arts.PlungeRemaining);
+            Track(1, arts.PinRemaining);
         }
         else
         {
@@ -170,7 +170,7 @@ public sealed class MoveCooldownHud : MonoBehaviour
             ? new[]
             {
                 (true, arts.ChargeRemaining, arts.chargeCooldown, "刺", $"{N(GameAction.Sprint)} + {N(GameAction.Attack)}"),
-                (true, arts.PlungeRemaining, arts.plungeCooldown, "貫", $"{N(GameAction.Jump)} {N(GameAction.Attack)}"),
+                (true, arts.PinRemaining, arts.pinCooldown, "釘", $"{N(GameAction.Attack)} {N(GameAction.Block)} {N(GameAction.Attack)}"),
             }
             : new[]
             {

@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 技能條（遊戲平衡）：技能要靠普攻累積，不能一直放。
 ///   - 普攻打中一下 +1/HitsToFill（預設 10 下集滿；一刀砍中好幾隻每隻都算）。技能自己造成的傷害不算。
-///   - 集滿才能放技能（虛空連斬、技能 2~4），放出去就整條用掉；
+///   - 集滿才能放技能（虛空連斬、技能 2~4），放出去就整條用掉；拿長槍時的長槍大招只要 7 成、用掉 7 成（Cost，刻一道金線）；
 ///     × □ × 的滑剷繞背斬、R2 + △ □ 的跳躍劈擊是一般招式：不需要技能條，打中也跟普攻一樣累積；
 ///     沒集滿時按技能：技能條外框閃紅、輕震一下，技能不會出來。蓄力 / 瞄準到一半取消不會扣。
 ///   - 牽引（拉索）不受限制：它也是過關卡用的移動手段。靶場（VFX_VoidRend_Bocchi）也不受限制，方便測特效。
@@ -21,7 +21,12 @@ public sealed class SkillGauge : MonoBehaviour
 
     /// <summary>0 ~ 1</summary>
     public static float Value { get; private set; }
-    public static bool Ready => Value >= .999f;
+    public static bool Ready => Value >= Cost - .001f;
+    /// <summary>放一次大招要用掉多少（0 ~ 1）：拿長槍時的長槍大招只要 7 成（SpearCost），其他整條</summary>
+    public static float Cost => PlayerLoadout.Current == WeaponLoadout.Spear ? SpearCost : 1f;
+    public const float SpearCost = .7f;
+    /// <summary>整條集滿了（集滿就不再累積）</summary>
+    static bool Full => Value >= .999f;
 
     static SkillGauge instance;
     static float deniedAt = float.NegativeInfinity, filledAt = float.NegativeInfinity, gainedAt = float.NegativeInfinity;
@@ -60,11 +65,12 @@ public sealed class SkillGauge : MonoBehaviour
         return false;
     }
 
-    /// <summary>技能真的放出去了：整條用掉</summary>
+    /// <summary>技能真的放出去了：用掉 Cost（一般整條；長槍大招 7 成，多的留著）</summary>
     public static void Consume(Component caster)
     {
         if (Exempt(caster)) return;
-        Value = 0f;
+        Value = Mathf.Max(0f, Value - Cost);
+        if (Value < .001f) Value = 0f;
     }
 
     /// <summary>直接補滿（新手教學用）</summary>
@@ -81,10 +87,11 @@ public sealed class SkillGauge : MonoBehaviour
 
     static void Gain(float amount)
     {
-        if (amount <= 0f || Ready) return;
+        if (amount <= 0f || Full) return;
+        bool was = Ready;
         Value = Mathf.Clamp01(Value + amount);
         gainedAt = Time.unscaledTime;
-        if (Ready) { filledAt = Time.unscaledTime; PadRumble.Pulse(.3f, .5f, .18f); }
+        if (!was && Ready) { filledAt = Time.unscaledTime; PadRumble.Pulse(.3f, .5f, .18f); }
     }
 
     // ---------------- 普攻累積 ----------------
@@ -265,6 +272,13 @@ public sealed class SkillGauge : MonoBehaviour
         {
             float x = W * i / HitsToFill;
             Quad(new Vector2(X + Slant + x, Y), new Vector2(X + Slant + x + 1f, Y), new Vector2(X + x + 1f, Y + H), new Vector2(X + x, Y + H), Notch);
+        }
+        // 拿長槍：大招只要 7 成，在 7 成的地方畫一道金色的刻線
+        if (Cost < .999f)
+        {
+            float x = W * Cost;
+            var mark = new Color(Gold.r, Gold.g, Gold.b, ready ? .95f : .7f);
+            Quad(new Vector2(X + Slant + x - .5f, Y - 1.5f), new Vector2(X + Slant + x + 1.5f, Y - 1.5f), new Vector2(X + x + 1.5f, Y + H + 1.5f), new Vector2(X + x - .5f, Y + H + 1.5f), mark);
         }
         // 外框內側的細線（玻璃管的反光，跟血條一樣）
         float hs = Slant * 1f / H;

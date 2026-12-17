@@ -8,7 +8,8 @@ using UnityEngine.InputSystem;
 ///     動作（PotionSip）：武器收起來，右手從腰間拿出小藥瓶舉到嘴邊仰頭喝，喝完放回去再拿出武器
 ///   - 精力藥水：按 G 喝，一樣花 1.8 秒喝完，喝完精力全滿
 /// 數量存在 PlayerInventory（跟草藥一樣），所以會跟著換關卡 / 存檔。
-/// 治癒藥水像原素瓶：死亡重生後補回「買過的總數」，喝掉的會回來；精力藥水用掉就沒了。
+/// 藥水像原素瓶：倒下就補回「拿到過的總數」（治癒、精力藥水都是），喝掉的會回來。
+/// 倒下的那一刻就補（不是重生時才補）：被抬回村子、孤島重來這種換場景的倒下不會觸發重生，背包照樣跟著帶過去。
 /// 身上有消耗品時，畫面右下角顯示數量和按鍵。PlayerHealth 會自動加上這個元件。
 /// </summary>
 public class PlayerItems : MonoBehaviour
@@ -17,6 +18,8 @@ public class PlayerItems : MonoBehaviour
     /// <summary>買過幾瓶治癒藥水（重生時補到這個數量）</summary>
     public const string HealingPotionMax = "HealingPotionMax";
     public const string StaminaPotion = "StaminaPotion";
+    /// <summary>拿到過幾瓶精力藥水（倒下時補到這個數量）</summary>
+    public const string StaminaPotionMax = "StaminaPotionMax";
     public static readonly Color StaminaColor = new Color(0.96f, 0.92f, 0.82f);
 
     public Key potionKey = Key.Q;
@@ -63,6 +66,7 @@ public class PlayerItems : MonoBehaviour
         {
             health.OnRespawned += RefillPotions;
             health.OnDied += CancelDrink;
+            health.OnDied += RefillOnDeath;
         }
         if (controller != null) controller.OnDoubleJump += PlayDoubleJump;
     }
@@ -74,6 +78,7 @@ public class PlayerItems : MonoBehaviour
         {
             health.OnRespawned -= RefillPotions;
             health.OnDied -= CancelDrink;
+            health.OnDied -= RefillOnDeath;
         }
         if (controller != null) controller.OnDoubleJump -= PlayDoubleJump;
         CancelDrink();
@@ -84,13 +89,38 @@ public class PlayerItems : MonoBehaviour
         if (visual != null) visual.PlayGesture(doubleJumpAnimation, 0.6f);
     }
 
-    /// <summary>重生時：治癒藥水補回買過的總數</summary>
+    bool refilledOnDeath;
+
+    /// <summary>倒下的那一刻：兩種藥水都補回拿到過的總數（重生時再說一聲）</summary>
+    void RefillOnDeath()
+    {
+        refilledOnDeath = Refill(HealingPotion, HealingPotionMax) | Refill(StaminaPotion, StaminaPotionMax) || refilledOnDeath;
+    }
+
+    /// <summary>重生時：還沒補的補滿，提示「藥水已補滿」</summary>
     void RefillPotions()
     {
-        int max = Count(HealingPotionMax), now = Count(HealingPotion);
-        if (max <= now) return;
-        Inventory.AddResource(HealingPotion, max - now);
-        Say($"治癒藥水已補滿（{max}）");
+        bool any = Refill(HealingPotion, HealingPotionMax) | Refill(StaminaPotion, StaminaPotionMax) || refilledOnDeath;
+        refilledOnDeath = false;
+        if (any) Say("藥水已補滿");
+    }
+
+    /// <summary>
+    /// 倒下後整個場景重新載入（孤島從吊橋重來）時呼叫：重新載入套用的是進場景時的狀態，倒下那一刻補的藥水不算，
+    /// 這裡再補一次（兩種藥水都補回拿到過的總數），有補就提示「藥水已補滿」
+    /// </summary>
+    public void RefillAll() => RefillPotions();
+
+    /// <summary>把 item 補到 maxKey 記的數量；舊存檔沒記總數（手上比總數多）就把總數補上。回傳有沒有補</summary>
+    bool Refill(string item, string maxKey)
+    {
+        var inv = Inventory;
+        if (inv == null) return false;
+        int max = inv.GetResource(maxKey), now = inv.GetResource(item);
+        if (now > max) { inv.AddResource(maxKey, now - max); return false; }
+        if (now == max) return false;
+        inv.AddResource(item, max - now);
+        return true;
     }
 
     PlayerInventory Inventory => GetComponent<PlayerInventory>();
@@ -107,6 +137,7 @@ public class PlayerItems : MonoBehaviour
         if (inv == null) inv = gameObject.AddComponent<PlayerInventory>();
         inv.AddResource(item, amount);
         if (item == HealingPotion) inv.AddResource(HealingPotionMax, amount);
+        else if (item == StaminaPotion) inv.AddResource(StaminaPotionMax, amount);
     }
 
     /// <summary>現在能不能使用道具（死亡、對話、選單、暫停、喝藥中、翻滾中都不行）</summary>
@@ -208,7 +239,7 @@ public class PlayerItems : MonoBehaviour
         if (controller != null) controller.UnlockActions();
     }
 
-    /// <summary>死掉時中斷（藥水已經喝掉了，重生時會補回來）</summary>
+    /// <summary>死掉時中斷（藥水已經喝掉了，倒下時會補回來）</summary>
     void CancelDrink()
     {
         if (drinkRoutine != null) StopCoroutine(drinkRoutine);
@@ -246,7 +277,7 @@ public class PlayerItems : MonoBehaviour
         const float w = 220f, h = 40f, gap = 12f, margin = 24f;   // 布的毛邊會往外多一點：格子之間留寬一點
         float x = GameUI.HudW - w - margin;
         float y = GameUI.HudH - margin - h;
-        int potions = Count(HealingPotion), potionMax = Count(HealingPotionMax), staminaPotions = Count(StaminaPotion);
+        int potions = Count(HealingPotion), potionMax = Count(HealingPotionMax), staminaPotions = Count(StaminaPotion), staminaMax = Count(StaminaPotionMax);
         int powder = BatPowder.Stock;
         if (powder > 0 || BatPowder.Active)
         {
@@ -257,12 +288,13 @@ public class PlayerItems : MonoBehaviour
         // 蝙蝠群來了：提醒撒石粉
         if (powder > 0 && !BatPowder.Active && BatPowder.SwarmWarning && Mathf.Repeat(Time.time, 0.8f) < 0.55f)
             GameUI.Banner($"蝙蝠來了！按【{InputBindings.DisplayName(GameAction.BatPowder)}】撒石粉", new Color(1f, 0.9f, 0.6f));
-        if (staminaPotions > 0)
+        // 喝光了也繼續顯示（0 / 3），提醒倒下後會補回來
+        if (staminaPotions > 0 || staminaMax > 0)
         {
-            Slot(new Rect(x, y, w, h), InputBindings.DisplayName(GameAction.StaminaPotion), "精力藥水", $"×{staminaPotions}", StaminaInk, true);
+            string count = staminaMax > 0 ? $"{staminaPotions}/{staminaMax}" : $"×{staminaPotions}";
+            Slot(new Rect(x, y, w, h), InputBindings.DisplayName(GameAction.StaminaPotion), "精力藥水", count, StaminaInk, staminaPotions > 0);
             y -= h + gap;
         }
-        // 喝光了也繼續顯示（0 / 3），提醒重生後會補回來
         if (potions > 0 || potionMax > 0)
         {
             string count = potionMax > 0 ? $"{potions}/{potionMax}" : $"×{potions}";

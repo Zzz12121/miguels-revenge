@@ -2702,9 +2702,10 @@ public static class JapaneseVillageBuilder
         for (float z = z1 - 2f; z >= z0 + 6f - 0.01f; z -= 4f) JVGarden.Place("Fence_400_01", wall, new Vector3(x1, fenceY, z), -90f);
         for (float z = z0 + 2f; z <= z1 - 6f + 0.01f; z += 4f) JVGarden.Place("Fence_400_01", wall, new Vector3(x0, fenceY, z), 90f);
 
-        // 看不見的高牆：拉索也飛不進來，一定要從祠堂的後門走
+        // 看不見的牆：只到圍牆屋瓦的頂端（走路被圍牆擋住，跳得過去、拉索飛得過去；以前 90 m 高、連拉索都飛不進來）
         void Barrier(string name, Vector3 center, Vector3 size) => BoundsBox(yard, name, center, size, Quaternion.identity);
-        const float high = 90f;
+        float barrierTop = (float.IsNegativeInfinity(trialWallTop) ? ground + 1.9f : trialWallTop) + 0.05f;
+        float high = barrierTop - (ground - 2f);
         float cy = ground + high * 0.5f - 2f;
         Barrier("Yard_North", new Vector3(0f, cy, z1), new Vector3(x1 - x0 + 0.5f, high, 0.5f));
         Barrier("Yard_East", new Vector3(x1, cy, (z0 + z1) * 0.5f), new Vector3(0.5f, high, z1 - z0 + 0.5f));
@@ -2712,8 +2713,6 @@ public static class JapaneseVillageBuilder
         float southLength = x1 - shrineHalf;
         Barrier("Yard_SouthEast", new Vector3(shrineHalf + southLength * 0.5f, cy, z0), new Vector3(southLength, high, 0.5f));
         Barrier("Yard_SouthWest", new Vector3(-shrineHalf - southLength * 0.5f, cy, z0), new Vector3(southLength, high, 0.5f));
-        float ridge = ground + JapaneseVillageHouses.RidgeY(HouseDepth) * ShrineScale;
-        Barrier("Yard_OverShrine", new Vector3(0f, ridge + high * 0.5f, ShrineZ), new Vector3(shrineHalf * 2f + 8f, high, 0.5f));
 
         // 從後門延伸出來的飛石和石燈籠
         string[] walkway = { "Stone_Walkway_01", "Stone_Walkway_02", "Stone_Walkway_03", "Stone_Walkway_04" };
@@ -4666,7 +4665,7 @@ public static class JapaneseVillageBuilder
         box.size = size;
     }
 
-    /// <summary>看不見的牆：可以涉水但不能走進深海，也不能走出地形範圍或從棧橋掉下去</summary>
+    /// <summary>看不見的牆：可以涉水但不能走進深海，也不能走出地形範圍（棧橋邊沒有牆，掉下去由 PierFallRescue 放回橋上）</summary>
     static void BuildBounds()
     {
         var root = new GameObject("Bounds").transform;
@@ -4700,13 +4699,7 @@ public static class JapaneseVillageBuilder
             BoundsBox(root, $"Shore_{i}", new Vector3(mid.x, (boxTop + bottom) * 0.5f, mid.y), new Vector3(length, boxTop - bottom, 1f), Quaternion.Euler(0f, yaw, 0f));
         }
 
-        // 棧橋兩側與盡頭：橋面以上有牆，不會掉進深水
-        float pierZ = (PierStartZ + PierEndZ) * 0.5f;
-        float bottomOfWall = PierDeckY + 0.05f;
-        float wallCenter = (top + bottomOfWall) * 0.5f, wallHeight = top - bottomOfWall;
-        BoundsBox(root, "Pier_East", new Vector3(PierX + PierWidth * 0.5f + 0.35f, wallCenter, pierZ), new Vector3(0.5f, wallHeight, PierLength + 0.5f), Quaternion.identity);
-        BoundsBox(root, "Pier_West", new Vector3(PierX - PierWidth * 0.5f - 0.35f, wallCenter, pierZ), new Vector3(0.5f, wallHeight, PierLength + 0.5f), Quaternion.identity);
-        BoundsBox(root, "Pier_End", new Vector3(PierX, wallCenter, PierEndZ - 0.3f), new Vector3(PierWidth + 1.2f, wallHeight, 0.5f), Quaternion.identity);
+        // 棧橋兩側與盡頭不放牆（以前有看不見的高牆）：走出去會掉進海裡，Level/InvisibleWallTrim.cs 的 PierFallRescue 把人放回棧橋上
     }
 
     static void PlacePlayer()

@@ -299,6 +299,7 @@ public sealed partial class VoidRendSkillDemo
         calligraphyHit = 0;
         lockedSelection = selection;
         target = selection.marker.transform;
+        if (TrySpearUltimate()) return;     // 拿長槍：換成長槍大招（VoidRendSpearHandoff.cs）
         PrepareSkillOrigin();
         SuspendPracticeControlsForSkill();
         StartCoroutine(GuardedSequence(PlaySequence()));
