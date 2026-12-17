@@ -17,10 +17,13 @@ public sealed class AfterimageGhost : MonoBehaviour
     Color color;
     float life, age;
 
-    public static void Spawn(SkinnedMeshRenderer[] renderers, Color color, float life)
+    public static void Spawn(SkinnedMeshRenderer[] renderers, Color color, float life) => Spawn(renderers, color, life, null);
+
+    /// <summary>ink 不是 null：用墨風格的乾筆殘影材質（InkAfterimages.Paper，輪廓被筆觸蝕開），顏色換成玩家的青白色調</summary>
+    public static void Spawn(SkinnedMeshRenderer[] renderers, Color color, float life, InkSpatter ink)
     {
         if (renderers == null) return;
-        var material = SharedMaterial();
+        var material = ink ? ink.GhostMaterial() : SharedMaterial();
         if (material == null) return;
         foreach (var source in renderers)
         {
@@ -43,6 +46,8 @@ public sealed class AfterimageGhost : MonoBehaviour
             ghost.color = color;
             ghost.life = Mathf.Max(.05f, life);
             ghost.block = new MaterialPropertyBlock();
+            ghost.ink = ink;
+            if (ink) ghost.life *= 1.6f;   // 乾筆殘影是慢慢蝕開的，留久一點才看得到過程
             ghost.Apply(1f);
         }
     }
@@ -58,8 +63,15 @@ public sealed class AfterimageGhost : MonoBehaviour
         return sharedMaterial;
     }
 
+    InkSpatter ink;
     void Apply(float k)
     {
+        if (ink)
+        {
+            ink.GhostBlock(block, PlayerInkSpatter.GhostTone, 1f - k, Mathf.Clamp01(color.a * 2f));
+            meshRenderer.SetPropertyBlock(block);
+            return;
+        }
         var c = color;
         c.a *= k * k;
         block.SetColor(ColorId, c);

@@ -165,7 +165,7 @@ public sealed class PhantomStrike : MonoBehaviour
         // 分身出現 + 爆衝
         GameAudio.Play("SFX/Magic/clone_appear", transform.position, .7f, 1.1f, .05f, .3f);
         GameAudio.Play("SFX/Magic/dash_burst", transform.position, .7f, 1.15f, .05f, .3f);
-        CombatVFX.Puff(transform.position, -approach, new Color(ghostColor.r, ghostColor.g, ghostColor.b, .7f), true);
+        PlayerInkSpatter.Puff(this, transform.position, -approach, new Color(ghostColor.r, ghostColor.g, ghostColor.b, .7f), true);
 
         // 短蓄勢：原地先壓成突進的姿勢（PlayerVisualAnimator 看到 ScriptedMoveDirection 就會切過去）、面向敵人
         Vector3 firstDir = Flat(control - start);

@@ -583,7 +583,14 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
             if (bar == null) bar = go.AddComponent<SkeletonCentipedeCloneHealthBar>();
             bar.label = cloneCount == 1 ? "分身" : $"分身 {i + 1}";
 
-            if (batSwarm != null && batSwarm.summonEffectPrefab != null)
+            var sweep = GetComponent<SkeletonCentipedeSweepVfx>();
+            if (sweep != null && sweep.inkStyle)
+            {
+                // 骨灰墨：分身從地底竄出（畫在本體的筆上，分身自己的筆還沒建好）
+                var ink = SkeletonCentipedeAshInk.For(this);
+                ink.Erupt(pos, cloneSpawnEffectScale * 1.2f, ink.BodyScale * cloneScale);
+            }
+            else if (batSwarm != null && batSwarm.summonEffectPrefab != null)
             {
                 var fx = Instantiate(batSwarm.summonEffectPrefab, pos, Quaternion.identity);
                 fx.transform.localScale = Vector3.one * cloneSpawnEffectScale;

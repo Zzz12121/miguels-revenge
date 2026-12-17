@@ -63,6 +63,14 @@ public class PlayerArrow : MonoBehaviour
     {
         spawnTime = Time.time;
         if (homingTarget != null) lastHomingTargetPos = homingTarget.position;
+        // 墨風格：箭拖一條霜白細絲，沿路甩焦墨點（跟技能 2~4 同一套），不畫發光拖尾
+        inkTrail = PlayerInkSpatter.Hero();
+        if (inkTrail)
+        {
+            inkEdge = inkTrail.Track(transform, transform, style == Style.Ultimate ? .85f : style == Style.BlueViolet ? .65f : .5f, silk: true);
+            inkTrail.Emit(inkEdge, float.MaxValue, .7f);
+            return;
+        }
         var glow = new GameObject("ArrowTrailGlow");
         glow.transform.SetParent(transform, false);
         if (style == Style.BlueViolet)
@@ -152,7 +160,7 @@ public class PlayerArrow : MonoBehaviour
 
         if (transform.position.y < waterLevel)
         {
-            CombatVFX.Puff(transform.position, Vector3.up, new Color(0.8f, 0.9f, 1f, 0.7f));
+            PlayerInkSpatter.Puff(null, transform.position, Vector3.up, new Color(0.8f, 0.9f, 1f, 0.7f));
             GameAudio.Play("SFX/RPG/cloth4", transform.position, 0.5f, 1.4f, 0.1f, 1f, 30f);
             Destroy(gameObject);
         }
@@ -261,8 +269,13 @@ public class PlayerArrow : MonoBehaviour
     }
 
     /// <summary>插在打到的東西上，過幾秒消失</summary>
+    PlayerInkSpatter inkTrail;
+    InkSpatter.Edge inkEdge;
+    void OnDestroy() { if (inkTrail) inkTrail.Release(inkEdge); }
+
     void Stick(RaycastHit hit)
     {
+        if (inkTrail) { inkTrail.Release(inkEdge); inkEdge = null; }
         stuck = true;
         transform.position = hit.point - transform.forward * 0.3f;
         transform.SetParent(hit.collider.transform, true);

@@ -32,6 +32,24 @@ public class SkeletonBat : MonoBehaviour
 
     public Mode CurrentMode { get; private set; } = Mode.Orbit;
 
+    // ── 骨灰墨（百足的 inkStyle 開著時由技能設定）：飛行甩出焦墨點和淡灰霧，散開 / 被打散時一小團墨 ──
+    SkeletonCentipedeAshInk ink;
+    float inkSize, inkCarried;
+    Vector3 inkLast;
+    /// <summary>用百足的骨灰墨畫這隻蝙蝠的墨跡（size = 墨點大小倍率）</summary>
+    public void UseInk(SkeletonCentipedeAshInk painter, float size)
+    {
+        if (painter == null || ink != null) return;
+        ink = painter;
+        inkSize = size;
+        inkLast = transform.position;
+        ink.bats++;
+    }
+    void OnDestroy()
+    {
+        if (ink != null) ink.bats--;
+    }
+
     Transform model;
     Vector3 flapAxisLocal = Vector3.forward;   // 在 model 空間裡的脊椎方向，翅膀繞它上下拍
     readonly List<(Transform bone, Quaternion bind, float side, float amount)> wingBones = new();
@@ -122,6 +140,7 @@ public class SkeletonBat : MonoBehaviour
     public void Disperse(Vector3 awayFrom)
     {
         if (CurrentMode == Mode.Disperse) return;
+        if (ink != null) ink.Puff(transform.position, inkSize);
         CurrentMode = Mode.Disperse;
         disperseStart = Time.time;
         baseScale = transform.localScale;
@@ -163,6 +182,7 @@ public class SkeletonBat : MonoBehaviour
                 {
                     onHit = null;
                     CurrentMode = Mode.Disperse;
+                    if (ink != null) ink.Puff(transform.position, inkSize * 1.4f);
                     Destroy(gameObject);
                     return;
                 }
@@ -188,6 +208,17 @@ public class SkeletonBat : MonoBehaviour
         }
     }
 
+    void InkTrail()
+    {
+        if (ink == null) return;
+        float dt = Mathf.Max(Time.deltaTime, .0001f);
+        Vector3 v = (transform.position - inkLast) / dt;
+        inkLast = transform.position;
+        // 散開時越飛越小，墨跡跟著變少
+        float fade = CurrentMode == Mode.Disperse ? Mathf.Clamp01(transform.localScale.x / Mathf.Max(.0001f, baseScale.x)) : 1f;
+        if (fade > .2f) ink.Wisp(transform.position, v, inkSize * fade, ref inkCarried);
+    }
+
     void Steer(Vector3 direction, float bank)
     {
         if (direction.sqrMagnitude < 0.0001f) return;
@@ -198,6 +229,7 @@ public class SkeletonBat : MonoBehaviour
 
     void LateUpdate()
     {
+        InkTrail();
         // 翅膀：繞脊椎上下拍，往下拍比往上抬快一點（比較有力）
         flapPhase += flapFrequency * Mathf.PI * 2f * Time.deltaTime * (CurrentMode == Mode.Dive ? 1.3f : 1f);
         float s = Mathf.Sin(flapPhase);

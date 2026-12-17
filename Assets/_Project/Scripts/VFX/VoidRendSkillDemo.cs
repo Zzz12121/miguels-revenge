@@ -32,6 +32,26 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
     [Min(2f)] public float teleportRadius = 3.4f;
     [Range(3, 10)] public int teleportCount = 6;
 
+    [Tooltip("開：技能 1 的刀光、裂縫、光環、碎片全部改成技能 2~4 的墨風格（PlayerInkSpatter）；關：原本的青紫色發光線")]
+    public bool inkStyle = true;
+    /// <summary>墨風格時的筆（關掉、或 PlayerInkSpatter.Enabled 關掉時為 null）</summary>
+    PlayerInkSpatter Ink => inkStyle ? caster ? PlayerInkSpatter.For(caster) : PlayerInkSpatter.Hero() : null;
+    static float InkSize(float width) => Mathf.Clamp(width * 5f, .3f, .9f);
+    [Tooltip("墨風格時技能 1 的霜白光線亮度（斬痕刀芯、裂縫邊緣；HDR 倍率，1 = 原本）")]
+    public float inkGlow = 1f;
+    [Tooltip("墨風格時斬擊冒出的墨煙份量（0 = 不冒煙）")]
+    public float inkHaze = 1f;
+
+    /// <summary>墨風格的斬痕：連斬（DashLattice）中留著等收招一起蝕開，其他時候照原本線條的時間留著</summary>
+    void InkCut(PlayerInkSpatter ink, Vector3 from, Vector3 to, float width, float lifetime)
+    {
+        bool held = Stage == "DashLattice" && lifetime > .15f;
+        var scar = ink.Cut(from, to, width, held ? float.MaxValue : Mathf.Clamp(lifetime, .25f, 2.5f), .05f, inkGlow);
+        // 斬痕冒出墨煙（細的斬痕少一點）
+        if (inkHaze > 0) ink.Haze(from, to, Mathf.Clamp(width * 3f, .35f, .9f), inkHaze * (width < .1f ? .25f : 1f));
+        if (held) heldInkCuts.Add((ink, scar));
+    }
+
     readonly Color cyan = new Color(0.18f, 0.82f, 1f, 1f);
     readonly Color pale = new Color(0.82f, 0.98f, 1f, 1f);
     readonly Color violet = new Color(0.52f, 0.28f, 1f, 1f);
@@ -320,6 +340,38 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
 
     void SpawnSpaceRift(Vector3 center)
     {
+        if (Ink is { } ink)
+        {
+            // 墨風格的時空斬裂：三道交錯、鋸齒狀的空間裂縫，中間發黑、裂邊霜白，裂開撐住約 2 秒再從兩端合起來
+            for (int layer = 0; layer < 3; layer++)
+            {
+                float angle = layer == 0 ? 18f : layer == 1 ? -48f : 82f;
+                Vector3 cam = Camera.main ? Camera.main.transform.position : center - Vector3.forward * 8f;
+                Quaternion face = Quaternion.LookRotation(center - cam, Vector3.up);
+                Quaternion q = face * Quaternion.AngleAxis(angle, Vector3.forward);
+                Vector3 axis = q * Vector3.right;
+                Vector3 side = q * Vector3.up;
+                var points = new Vector3[11];
+                for (int i = 0; i < points.Length; i++)
+                {
+                    float u = i / (points.Length - 1f) - 0.5f;
+                    float jag = (i == 0 || i == points.Length - 1) ? 0f : Random.Range(-0.32f, 0.32f);
+                    points[i] = center + (axis * (u * (7.8f + layer)) + side * jag) * effectRangeMultiplier;
+                }
+                ink.Rift(points, .3f - layer * .05f, 2.2f + layer * .15f, .12f, inkGlow * 1.3f);
+                if (inkHaze > 0) ink.Haze(points[0], points[points.Length - 1], .9f, inkHaze);
+                ink.Streak(points[0], points[points.Length - 1], side, .7f);
+            }
+            // 裂縫周圍再補幾道細的斬痕
+            for (int i = 0; i < 6; i++)
+            {
+                Vector3 d = Random.onUnitSphere;
+                float len = Random.Range(1.6f, 3.4f) * effectRangeMultiplier;
+                Vector3 c = center + Random.insideUnitSphere * 1.2f;
+                ink.Rift(new[] { c - d * len * .5f, c + d * len * .5f }, Random.Range(.12f, .22f), Random.Range(1f, 1.6f), .06f, inkGlow * 1.3f);
+            }
+            return;
+        }
         for (int layer = 0; layer < 3; layer++)
         {
             // Keep the main tears close to the camera plane so their dark cores
@@ -350,6 +402,12 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
 
     void SpawnBurst(Vector3 center)
     {
+        if (Ink is { } ink)
+        {
+            // 墨風格的收招：筆墨霧氣炸開、翻湧、往上散去
+            ink.InkBloom(center, 2f, 1.1f);
+            return;
+        }
         SpawnRing(center, 0.4f, 4.7f, 0.16f, 0.85f, Color.white);
         SpawnRing(center, 0.2f, 3.7f, 0.3f, 0.58f, cyan);
         SpawnParticles(center, 96, 1.2f, 11f, 0.035f, 0.22f, pale);
@@ -365,6 +423,15 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
 
     void SpawnSlashPair(Vector3 center, Vector3 direction, float length, float width, float lifetime, Color color)
     {
+        if (Ink is { } ink)
+        {
+            // 墨風格：一道斬痕（斬擊殘留）＋沿線少量墨點
+            // 細的（空間格子那種）畫短一點：原本是很細的發光線，換成墨筆太長會滿畫面都是
+            Vector3 h = direction.normalized * length * (width < .05f ? .3f : .5f);
+            InkCut(ink, center - h, center + h, Mathf.Clamp(width * 2.6f, .075f, .32f), lifetime);
+            if (width > .05f) ink.Streak(center - h, center + h, Vector3.Cross(direction, Vector3.up), InkSize(width) * .6f);
+            return;
+        }
         Vector3 half = direction.normalized * length * 0.5f;
         Vector3 side = Vector3.Cross(direction.normalized, Vector3.up).normalized;
         if (side.sqrMagnitude < .01f) side = Vector3.right;
@@ -387,6 +454,20 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
     void SpawnArc(Vector3 center, Quaternion rotation, float radius, float startAngle, float endAngle, float width, float lifetime, Color color)
     {
         const int count = 28;
+        if (Ink is { } ink)
+        {
+            // 墨風格：沿著弧甩一道墨刀氣（只取幾段，墨點才不會太多）
+            Vector3 prev = default;
+            for (int i = 0; i <= 6; i++)
+            {
+                float t = i / 6f;
+                float a = Mathf.Lerp(startAngle, endAngle, t) * Mathf.Deg2Rad;
+                Vector3 p = center + rotation * new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius * 0.72f, 0f);
+                if (i > 0) ink.Streak(prev, p, rotation * Vector3.forward, InkSize(width) * Mathf.Lerp(.6f, 1f, Mathf.Sin(t * Mathf.PI)));
+                prev = p;
+            }
+            return;
+        }
         Vector3[] points = new Vector3[count];
         for (int i = 0; i < count; i++)
         {
@@ -405,6 +486,12 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
 
     void SpawnRing(Vector3 center, float startRadius, float endRadius, float width, float lifetime, Color color)
     {
+        if (Ink is { } ink)
+        {
+            ink.Mark(center, endRadius * .85f, Mathf.Max(.8f, lifetime * 2f));
+            ink.Shock(center + Vector3.up * .05f, endRadius, Mathf.Clamp(endRadius * .18f, .3f, .9f));
+            return;
+        }
         const int count = 49;
         Vector3[] points = new Vector3[count];
         for (int i = 0; i < count; i++)
@@ -420,6 +507,14 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
 
     LineRenderer SpawnRibbon(IReadOnlyList<Vector3> points, Material material, float width, float lifetime, Color color)
     {
+        if (Ink is { } ink)
+        {
+            // 墨風格：不產生發光線，沿著線甩墨（淡淡的光暈層略過；黑色的裂縫核心畫得又濃又粗）
+            if (color.a < .3f) return null;
+            float k = color.maxColorComponent < .05f ? .9f : InkSize(width);
+            for (int i = 1; i < points.Count; i++) ink.Streak(points[i - 1], points[i], Vector3.up, k);
+            return null;
+        }
         width *= 1.4f;
         lifetime = Mathf.Min(lifetime, .65f);
         GameObject go = new GameObject("VoidRend_Ribbon");
@@ -460,6 +555,7 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
 
     void SpawnParticles(Vector3 position, int count, float lifetime, float speed, float minSize, float maxSize, Color color)
     {
+        if (Ink is { } ink) { ink.Burst(position, Mathf.Clamp(speed * .07f + count * .004f, .3f, 1.4f)); return; }
         GameObject go = new GameObject("VoidRend_Shards");
         go.SetActive(false);
         go.transform.SetParent(effectsRoot, false);
@@ -507,7 +603,14 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
 
     void CreateAfterimage(bool drawDash = false)
     {
-        if (afterimageMaterial == null || caster == null) return;
+        if (caster == null) return;
+        if (Ink != null)
+        {
+            // 墨風格：跟技能 2~4 一樣的乾筆殘影
+            PlayerInkSpatter.Ghost(caster, caster.GetComponentsInChildren<SkinnedMeshRenderer>(), new Color(1f, 1f, 1f, drawDash ? .4f : .5f), drawDash ? .32f : .48f);
+            return;
+        }
+        if (afterimageMaterial == null) return;
         foreach (SkinnedMeshRenderer source in caster.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
             if (!source.enabled) continue;

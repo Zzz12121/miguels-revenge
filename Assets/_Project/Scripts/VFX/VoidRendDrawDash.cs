@@ -128,7 +128,7 @@ public sealed partial class VoidRendSkillDemo
         // 跟空中側閃同一種殘影（AfterimageGhost），密一點、留久一點，鏡頭固定時才看得出一路衝過去
         if (drawGhostRenderers == null || drawGhostRenderers.Length == 0)
             drawGhostRenderers = caster.GetComponentsInChildren<SkinnedMeshRenderer>();
-        AfterimageGhost.Spawn(drawGhostRenderers, drawGhostColor, drawGhostLife);
+        PlayerInkSpatter.Ghost(this, drawGhostRenderers, drawGhostColor, drawGhostLife);
         // Small parallel, broken arcs follow the silhouette, never a solid white screen flash.
         for (int i = 0; i < 4; i++)
         {

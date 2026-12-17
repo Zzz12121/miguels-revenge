@@ -44,6 +44,12 @@ public class SkeletonCentipedeBatGuardSkill : MonoBehaviour
     public float healEffectScale = 3f;
     public GameObject summonEffectPrefab;
     public float summonEffectScale = 2.5f;
+    [Tooltip("開：骨灰墨（召喚竄出墨柱、回血時骨灰和暗紅墨往身上吸、被打斷時一圈墨爆開）；關：原本的 Hovl 特效 / 綠圈")]
+    public bool inkStyle = true;
+    [Tooltip("蝙蝠墨跡大小")]
+    public float batInkSize = .55f;
+    SkeletonCentipedeAshInk ink;
+    SkeletonCentipedeAshInk Ink => inkStyle ? ink ??= SkeletonCentipedeAshInk.For(this) : null;
 
     public bool IsRunning { get; private set; }
 
@@ -100,7 +106,8 @@ public class SkeletonCentipedeBatGuardSkill : MonoBehaviour
         if (healing && !healInterrupted && amount > 0f)
         {
             healInterrupted = true;   // 回血被打斷：剩下的回血量降到十分之一
-            CombatVFX.Ring(transform.position, new Color(0.55f, 0.9f, 0.45f), 3f);
+            if (Ink != null) Ink.Shock(transform.position + Vector3.up * Ink.BodyScale, orbitRadius * .8f, Ink.BodyScale * .8f);
+            else CombatVFX.Ring(transform.position, new Color(0.55f, 0.9f, 0.45f), 3f);
         }
         float ratio = health.Health / Mathf.Max(1f, health.maxHealth);
         // 一次被打掉很多血可能一口氣跨過好幾個門檻：每個門檻都排一次
@@ -114,6 +121,9 @@ public class SkeletonCentipedeBatGuardSkill : MonoBehaviour
 
     void Update()
     {
+        // 回血中：骨灰和暗紅墨一直往身上吸（被打斷後只剩一點點）
+        if (healing && Ink != null)
+            Ink.Gather(transform.position + Vector3.up * Ink.BodyScale * .9f, orbitRadius * .7f, Ink.BodyScale * .7f, (healInterrupted ? .05f : .4f) * Time.deltaTime * 60f);
         if (!IsRunning || bats.Count == 0) return;
         var player = PlayerHealth.Find();
         if (player == null || player.IsDead || contactDamage <= 0f) return;
@@ -148,9 +158,10 @@ public class SkeletonCentipedeBatGuardSkill : MonoBehaviour
             if (driver.IsDead) break;
 
             orbitAnchor.position = transform.position;
-            Spawn(summonEffectPrefab, transform.position, summonEffectScale, null);
+            if (Ink != null) Ink.Erupt(transform.position, orbitRadius * .5f, Ink.BodyScale * .8f);
+            else Spawn(summonEffectPrefab, transform.position, summonEffectScale, null);
             SummonBats();
-            var heal = Spawn(healEffectPrefab, transform.position, healEffectScale, transform);
+            var heal = Ink != null ? null : Spawn(healEffectPrefab, transform.position, healEffectScale, transform);
 
             // 分幾次脈衝回血（BossHealth.SetHealth 每次會閃一下白，剛好當作回血的視覺提示）
             float total = health != null ? health.maxHealth * healFraction : 0f;
@@ -184,6 +195,7 @@ public class SkeletonCentipedeBatGuardSkill : MonoBehaviour
             Vector3 from = transform.position + new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad)) * orbitRadius * 0.4f;
             var bat = SkeletonBat.Spawn(batPrefab, from, Quaternion.LookRotation(Vector3.up + Vector3.forward * 0.01f), batScale * UnityEngine.Random.Range(0.85f, 1.15f));
             if (bat == null) return;
+            bat.UseInk(Ink, batInkSize);
             // 分兩層、正反方向繞，看起來比較像一團蝠群
             bool upper = i % 2 == 0;
             bat.StartOrbit(orbitAnchor, orbitRadius * (upper ? 1f : 0.8f), orbitHeight * (upper ? 1.3f : 0.7f),

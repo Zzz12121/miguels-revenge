@@ -32,6 +32,17 @@ public sealed class ElectricFx : MonoBehaviour
     public static ElectricFx Play(string sheet, Vector3 position, float size, Color tint, float fps = 30f,
                                   Transform follow = null, Vector3 along = default)
     {
+        // 墨風格（目前只有玩家的長槍會用到電）：改成焦墨＋霜白火星
+        var ink = PlayerInkSpatter.Hero();
+        if (ink)
+        {
+            Vector3 dir = along.sqrMagnitude > .0001f ? along.normalized : Vector3.up;
+            if (sheet == Streak) ink.Streak(position - dir * size * .3f, position + dir * size * .3f, Vector3.up, .45f);
+            else if (sheet == Bolt) { ink.Streak(position + Vector3.up * size * .5f, position - Vector3.up * size * .5f, Vector3.right, .8f); ink.Burst(position - Vector3.up * size * .45f, .7f); }
+            else if (sheet == Burst) ink.Burst(position, Mathf.Clamp(size * .35f, .35f, 1.2f));
+            else ink.Puff(position, .4f);
+            return null;
+        }
         var frames = Frames(sheet);
         if (frames == null || frames.Length == 0) return null;
         var go = new GameObject("VFX_Electric_" + sheet);
