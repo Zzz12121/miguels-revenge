@@ -491,7 +491,8 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
         if (!hasLockMove || controller == null) return;
         // 小跑步、下坡時 CharacterController 的「在地上」會一幀一幀閃：離地超過 0.2 秒才算真的離開地面，不然動畫會一直切來切去（腳抽動）
         lockAirTime = grounded ? 0f : lockAirTime + Time.deltaTime;
-        lockAnimActive = !blocked && lockAirTime < 0.2f && controller.LockOnStrafing;
+        // 警戒姿勢 / 側併步 / 倒退只在開了 lockGuardMovement 時用；預設鎖定時站著就是一般待機、只轉身面向敵人
+        lockAnimActive = !blocked && lockAirTime < 0.2f && controller.LockOnStrafing && controller.lockGuardMovement;
         animator.SetBool(LockOnHash, lockAnimActive);
         if (!lockAnimActive) return;
 

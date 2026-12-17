@@ -24,6 +24,12 @@ public static class BossRematch
 {
     public const string DojoScene = "DojoArena_ArchitecturePreview", IslandScene = "ForestIsland";
     public const float HealthPerWin = 0.3f, DamagePerWin = 0.15f;
+    /// <summary>
+    /// 道士（玄清道人 / 遊墨行者）的血量比例，照當輪最大血量計算（之後調最大血量，門檻會跟著等比例變）：
+    ///   ElderEscapeFraction：道場打到剩這麼多就逃進畫裡；畫中河鎮也從這個比例開始打（從符印進城時）。
+    ///   ElderAwakenFraction：畫中河鎮打到剩這麼多就停住、覺醒，等玩家展卷斬殺。
+    /// </summary>
+    public const float ElderEscapeFraction = 0.8f, ElderAwakenFraction = 0.05f;
     /// <summary>打完這麼多輪，道士決定帶大家去打最後一戰</summary>
     public const int FinalCycles = 3;
     /// <summary>這一輪摸過孤島的檢查點：死掉重來、從村子過去都從那裡開始（換下一輪時清掉）</summary>
