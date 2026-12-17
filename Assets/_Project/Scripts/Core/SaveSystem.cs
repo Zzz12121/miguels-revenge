@@ -171,7 +171,17 @@ public static class SaveSystem
 
     static bool migrated;
 
-    public static string SlotPath(int slot) => Path.Combine(Application.persistentDataPath, $"save_{slot + 1}.json");
+    internal static string DirectoryPath
+    {
+        get
+        {
+#if FINAL_CHAPTER_CHECKS || UNITY_EDITOR
+            if (FinalChapterProbe.Isolated) return FinalChapterProbe.SaveDirectory;
+#endif
+            return Application.persistentDataPath;
+        }
+    }
+    public static string SlotPath(int slot) => Path.Combine(DirectoryPath, $"save_{slot + 1}.json");
     public static string FilePath => ActiveSlot >= 0 ? SlotPath(ActiveSlot) : null;
     public static bool HasSave => FilePath != null && File.Exists(FilePath);
     public static bool HasSlot(int slot) { Migrate(); return File.Exists(SlotPath(slot)); }
@@ -183,7 +193,7 @@ public static class SaveSystem
         migrated = true;
         try
         {
-            string legacy = Path.Combine(Application.persistentDataPath, LegacyFileName);
+            string legacy = Path.Combine(DirectoryPath, LegacyFileName);
             if (File.Exists(legacy) && !File.Exists(SlotPath(0))) File.Move(legacy, SlotPath(0));
         }
         catch (System.Exception e) { Debug.LogWarning($"[SaveSystem] 舊存檔搬移失敗：{e.Message}"); }

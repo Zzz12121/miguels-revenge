@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Local landscape transformation with a seamless return to the entry coordinate.</summary>
-public sealed class CalligraphyPaintingWorld : MonoBehaviour
+public sealed partial class CalligraphyPaintingWorld : MonoBehaviour
 {
     public enum WorldPhase { Entering,Contained,Exiting,Finished }
     public WorldPhase Phase=>Finished?WorldPhase.Finished:age<entrySeconds?WorldPhase.Entering:age<entrySeconds+containedSeconds?WorldPhase.Contained:WorldPhase.Exiting;
@@ -108,6 +108,7 @@ public sealed class CalligraphyPaintingWorld : MonoBehaviour
     }
     void BuildHangingInk()
     {
+        fallingInk=new InkStripBatch(transform,"天河垂墨",9312,1);
         for(int i=0;i<20;i++)
         {
             float a=i*2.39996f,r=Mathf.Lerp(18,radius*boss.paintingWorld.streamSpread,Mathf.Sqrt((i+.5f)/20));
@@ -123,7 +124,7 @@ public sealed class CalligraphyPaintingWorld : MonoBehaviour
                 line.widthCurve=new AnimationCurve(new Keyframe(0,.05f),new Keyframe(.2f,.7f),new Keyframe(.45f,.24f),new Keyframe(.7f,1),new Keyframe(1,0));
                 var shifted=new Vector3[48];for(int k=0;k<48;k++)shifted[k]=basis[k]+new Vector3(Mathf.Sin(k*.16f+i+strand)*strand*.8f,0,Mathf.Cos(k*.2f+i)*strand*.5f);
                 curtains.Add(new HangingStroke{line=line,basis=shifted,points=new Vector3[48],seed=i*.7f+strand});
-                Register(line,new Color(.002f,.004f,.006f,strand==0?.8f:.7f));
+                Register(line,new Color(.002f,.004f,.006f,strand==0?.47f:.316f));
             }
         }
         if(ink.originalInkMaterial)for(int i=0;i<24;i++)
@@ -383,6 +384,7 @@ public sealed class CalligraphyPaintingWorld : MonoBehaviour
             }
             s.line.SetPositions(s.points);
         }
+        PaintCurtains(alpha);
         footprintClock-=Time.deltaTime;
         var controller=player.GetComponent<ThirdPersonController>();
         // Capsule depenetration can jitter a few millimetres while idle. Require genuine net
@@ -454,6 +456,8 @@ public sealed class CalligraphyPaintingWorld : MonoBehaviour
     }
     void OnDisable()
     {
+        fallingInk?.Dispose();fallingInk=null;
+        CalligraphyInkDragon.ClearPainting(this);
         ReturnToEntry();
         if(worldCamera)worldCamera.farClipPlane=originalFarClip;
         owners.Remove(this);

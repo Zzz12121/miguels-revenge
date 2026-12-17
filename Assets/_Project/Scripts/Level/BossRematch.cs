@@ -385,7 +385,7 @@ public sealed class BossRematchScene : MonoBehaviour
         var encounter = FindAnyObjectByType<InkboundTownEncounter>();
         Transform elder = encounter != null && encounter.elder != null ? encounter.elder.transform : null;
         bool done = false;
-        StoryDialogue.Play(BossCycleStory.Lines(BossCycleStory.Decision(), p != null ? p.transform : null, elder, BossCycleStory.TownElder), () => done = true);
+        StoryDialogue.Play(BossCycleStory.Lines(BossCycleStory.Decision(), p != null ? p.transform : null, elder, BossCycleStory.TownElder), () => done = true, autoplay:true);
         while (!done) yield return null;
         AutoSave.Request("玄清道人決定帶大家出海");
     }
@@ -461,6 +461,8 @@ public sealed class BossRematchScene : MonoBehaviour
     /// <summary>打倒畫中的道士、片尾之後回到村子：在暫居地醒來，自言自語一兩句</summary>
     IEnumerator WakeAtResidence()
     {
+        bool autoWake = CentipedeCredits.Returning;
+        while (CentipedeCredits.Returning) yield return null;
         bool cycle = BossRematch.WakeCycleCounted;
         BossRematch.WakeAtResidence = BossRematch.WakeCycleCounted = false;
         var p = PlayerHealth.Find();
@@ -474,7 +476,7 @@ public sealed class BossRematchScene : MonoBehaviour
         {
             var lines = new List<string>(BossCycleStory.Wake(BossRematch.Cycles, cycle));
             if (letter != null) lines.AddRange(MonkLetter.Noticed);
-            StoryDialogue.Play(BossCycleStory.Monologue(lines.ToArray(), p.transform));
+            StoryDialogue.Play(BossCycleStory.Monologue(lines.ToArray(), p.transform), autoplay:autoWake);
         }
     }
 

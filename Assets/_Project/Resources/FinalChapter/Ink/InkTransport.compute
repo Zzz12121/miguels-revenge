@@ -1,0 +1,149 @@
+// Local 3D dye transport. A deposition step splats parcels from the current animated skin,
+// then a semi-Lagrangian backtrace, curl stirring and a pressure projection transport the wash.
+// Velocity is world units / second. The moving grid is snapped to integer voxels by the owner.
+#pragma kernel Clear
+#pragma kernel Deposit
+#pragma kernel Transport
+#pragma kernel Divergence
+#pragma kernel Jacobi
+#pragma kernel Project
+
+struct InkSource {float4 position;float4 jet;};
+StructuredBuffer<InkSource> _Drops;
+RWStructuredBuffer<int4> _Inject;
+Texture3D<float4> _State;
+Texture3D<float4> _Previous;
+RWTexture3D<float2> _Corrected;
+SamplerState sampler_State;
+RWTexture3D<float4> _Next;
+Texture3D<float> _Pressure;
+RWTexture3D<float> _PressureNext;
+RWTexture3D<float> _Divergence;
+float4 _Dim;        // grid dimensions and cell size
+float4 _Origin;     // lower corner, elapsed time
+float4 _Motion;     // grid displacement in old uvw, step
+int _Count;
+
+uint Address(uint3 p) {return p.x+(uint)_Dim.x*(p.y+p.z*(uint)_Dim.y);}
+[numthreads(8,4,8)]
+void Clear(uint3 k:SV_DispatchThreadID)
+{
+    _Inject[Address(k)]=0;
+    _Next[k]=0;
+}
+
+[numthreads(4,4,4)]
+void Deposit(uint3 tid:SV_GroupThreadID,uint3 index:SV_GroupID)
+{
+    if(index.x>=(uint)_Count)return;
+    InkSource s=_Drops[index.x];
+    float3 q=(s.position.xyz-_Origin.xyz)/_Dim.w-.5;
+    int3 p=(int3)floor(q)+(int3)tid-1;
+    if(any(p<1)||any(p>=(int3)_Dim.xyz-1))return;
+    float3 d=p-q;
+    float mass=exp2(-dot(d,d)*s.jet.w)*s.position.w;
+    int4 inc=(int4)round(clamp(float4(s.jet.xyz,1),-12,12)*mass*1024);
+    if(inc.w==0)return;
+    uint voxel=Address(p);
+    InterlockedAdd(_Inject[voxel].x,inc.x);
+    InterlockedAdd(_Inject[voxel].y,inc.y);
+    InterlockedAdd(_Inject[voxel].z,inc.z);
+    InterlockedAdd(_Inject[voxel].w,inc.w);
+}
+
+[numthreads(8,4,8)]
+void Transport(uint3 p:SV_DispatchThreadID)
+{
+    float3 uv=(p+.5)/_Dim.xyz;
+    float3 old=uv+_Motion.xyz;
+    float stepTime=_Motion.w;
+    float4 impulse=_Inject[Address(p)]*(1.0/1024);
+    _Inject[Address(p)]=0;
+    float3 initial=_State.SampleLevel(sampler_State,saturate(old),0).xyz;
+    float3 offset=initial*stepTime/(_Dim.xyz*_Dim.w);
+    float3 halfMotion=_State.SampleLevel(sampler_State,saturate(old-offset*.5),0).xyz;
+    float3 track=old-halfMotion*stepTime/(_Dim.xyz*_Dim.w);
+    float4 field=_State.SampleLevel(sampler_State,saturate(track),0);
+    if(any(track<0)||any(track>1))field=0;
+    float3 w=(p+.5)*_Dim.w+_Origin.xyz;
+    float t=_Origin.w;
+    float3 velocity=field.xyz*exp2(-2.24*stepTime);
+    // Two divergence-free curl bands. Smaller whorls break up the trailing tongue.
+    float3 curl=sin(w.yzx*6.93+cos(w.zxy*3.61)+float3(2,-3,1.7)*t);
+    curl+=.57*cos(w.zxy*14.3+sin(w.yzx*8.3)+float3(4.6,3.7,-5)*t);
+    velocity+=(curl*2.16+float3(0,.44,0))*stepTime*saturate(field.w*5.4);
+    velocity=lerp(velocity,impulse.xyz/max(.001,impulse.w),saturate(impulse.w*stepTime*14));
+    float density=min(1.92,field.w*exp2(-4.76*stepTime)+min(2,impulse.w)*stepTime*6.06);
+    float3 fade=saturate((min(uv,1-uv)*_Dim.xyz-1.0)*.38);
+    float mask=fade.x*fade.y*fade.z;
+    _Next[p]=float4(velocity,density)*mask;
+}
+
+float4 Vel(int3 p){return _State.Load(int4(clamp(p,0,(int3)_Dim.xyz-1),0));}
+float P(int3 p){return _Pressure.Load(int4(clamp(p,0,(int3)_Dim.xyz-1),0));}
+static const int3 Dx=int3(1,0,0),Dy=int3(0,1,0),Dz=int3(0,0,1);
+
+[numthreads(8,4,8)]
+void Divergence(uint3 u:SV_DispatchThreadID)
+{
+    int3 p=u;
+    float3 dx=Vel(p+Dx).xyz-Vel(p-Dx).xyz;
+    float3 dy=Vel(p+Dy).xyz-Vel(p-Dy).xyz;
+    float3 dz=Vel(p+Dz).xyz-Vel(p-Dz).xyz;
+    float d=.5*(dx.x+dy.y+dz.z);
+    float3 omega=.5*float3(dy.z-dz.y,dz.x-dx.z,dx.y-dy.x);
+    // Limited MacCormack correction on the density only. Backward diffusion would otherwise
+    // turn a pair of fine cold filaments into a single spherical puff as the hand leaves.
+    float dye=Vel(p).w;
+    [branch] if(dye>.003)
+    {
+        float3 uv=(p+.5)/_Dim.xyz;
+        int3 prev=p+(int3)round(_Motion.xyz*_Dim.xyz);
+        if(all(prev>0)&&all(prev<(int3)_Dim.xyz-1))
+        {
+            float4 source=_Previous.Load(int4(prev,0));
+            float3 forth=uv+source.xyz*_Motion.w/(_Dim.xyz*_Dim.w);
+            float reverse=_State.SampleLevel(sampler_State,saturate(forth),0).w;
+            float correct=.39*(source.w*exp2(-4.76*_Motion.w)-reverse);
+            float coherence=saturate(min(source.w,dye)*24);
+            float peak=max(_Previous.Load(int4(prev+Dx,0)).w,_Previous.Load(int4(prev-Dx,0)).w);
+            peak=max(peak,max(_Previous.Load(int4(prev+Dy,0)).w,_Previous.Load(int4(prev-Dy,0)).w));
+            peak=max(peak,max(_Previous.Load(int4(prev+Dz,0)).w,_Previous.Load(int4(prev-Dz,0)).w));
+            float limit=max(max(peak,source.w),dye);
+            dye=clamp(dye+coherence*clamp(correct,-.325*dye,.43*dye),0,limit);
+        }
+    }
+    _Corrected[p]=float2(dye,length(omega));
+    _Divergence[p]=d;
+    _PressureNext[p]=-d/6.0;
+}
+[numthreads(8,4,8)]
+void Jacobi(uint3 u:SV_DispatchThreadID)
+{
+    int3 p=u;
+    _PressureNext[p]=(P(p+Dx)+P(p-Dx)+P(p+Dy)+P(p-Dy)+P(p+Dz)+P(p-Dz)-_Divergence[p])/6.0;
+}
+[numthreads(8,4,8)]
+void Project(uint3 u:SV_DispatchThreadID)
+{
+    int3 p=u;
+    float4 field=Vel(p);
+    field.xyz-=.5*float3(P(p+Dx)-P(p-Dx),P(p+Dy)-P(p-Dy),P(p+Dz)-P(p-Dz));
+    float2 dyeAndCurl=_Corrected[p];
+    field.w=dyeAndCurl.x;
+    // Restore the small rolling edge lost to trilinear advection, with a bounded
+    // confinement term. A still pool receives no artificial directional impulse.
+    [branch] if(dyeAndCurl.y>.003 && field.w>.003 && all(p>0) && all(p<(int3)_Dim.xyz-1))
+    {
+        float3 dx=Vel(p+Dx).xyz-Vel(p-Dx).xyz;
+        float3 dy=Vel(p+Dy).xyz-Vel(p-Dy).xyz;
+        float3 dz=Vel(p+Dz).xyz-Vel(p-Dz).xyz;
+        float3 omega=.5*float3(dy.z-dz.y,dz.x-dx.z,dx.y-dy.x);
+        float3 grad=float3(_Corrected[p+Dx].y-_Corrected[p-Dx].y,
+                           _Corrected[p+Dy].y-_Corrected[p-Dy].y,
+                           _Corrected[p+Dz].y-_Corrected[p-Dz].y);
+        float3 spin=cross(grad*rsqrt(dot(grad,grad)+.000014),omega);
+        field.xyz+=clamp(spin,-1.85,1.85)*(_Motion.w*9.41);
+    }
+    _Next[p]=field;
+}

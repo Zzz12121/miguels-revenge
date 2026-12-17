@@ -7,14 +7,17 @@ public static class CalligraphyAttackContext
     public readonly struct Attack
     {
         public readonly int cast, skill, hit;
-        public Attack(int cast, int skill, int hit) { this.cast=cast; this.skill=skill; this.hit=hit; }
+        // When an art supplies its own contact sound, suppress only synchronous stock impacts.
+        public readonly bool voiced;
+        public Attack(int cast, int skill, int hit, bool voiced=false)
+        { this.cast=cast; this.skill=skill; this.hit=hit; this.voiced=voiced; }
     }
     public static Attack Current { get; private set; }
     static int serial;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void Reset() { serial=0; Current=default; }
     public static int NewCast() => ++serial;
-    public static IDisposable Enter(int cast,int skill,int hit) => new Scope(new Attack(cast,skill,hit));
+    public static IDisposable Enter(int cast,int skill,int hit,bool voiced=false) => new Scope(new Attack(cast,skill,hit,voiced));
     sealed class Scope : IDisposable
     {
         readonly Attack previous;

@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>Visual-only two-hand constraint for the elder's Generic rig. No damage or AI.</summary>
 [DefaultExecutionOrder(180)]
-public sealed class CalligraphyBrushPresentation : MonoBehaviour
+public sealed partial class CalligraphyBrushPresentation : MonoBehaviour
 {
     public Animator animator;
     public Transform brushPivot, brushTip;
@@ -54,7 +54,7 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
         if(!animator || !animator.HasState(0,Animator.StringToHash(state))) return false;
         ClearCombatPose(); showcase=false; swingClock=-1;
         animator.speed=1; currentAnimation=state; animator.CrossFadeInFixedTime(state,.2f);
-        if(rightHand && brushPivot)
+        if(releaseTime<=0 && rightHand && brushPivot)
         {
             defeatBrushOffset=Quaternion.Inverse(rightHand.rotation)*(brushPivot.position-rightHand.position);
             defeatBrushRotation=Quaternion.Inverse(rightHand.rotation)*brushPivot.rotation;
@@ -66,6 +66,8 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
     public void EndDefeat()
     {
         if(!defeated) return;
+        releaseTime=0;
+        falling=default;
         defeated=false;
         int index=System.Array.IndexOf(animationStates,"standing_relax");
         if(index>=0) PlayAnimation(index);
@@ -92,6 +94,8 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
             if(t.name=="Right_UpperLeg") {rightThigh=t;rightThighRest=t.localRotation;}
             if(t.name=="Left_LowerLeg"){leftShin=t;leftShinRest=t.localRotation;}
             if(t.name=="Right_LowerLeg"){rightShin=t;rightShinRest=t.localRotation;}
+            if(t.name=="Left_Foot")leftAnkle=new Footing(t,transform);
+            if(t.name=="Right_Foot")rightAnkle=new Footing(t,transform);
             if(t.name=="Head"){head=t;headRest=t.localRotation;}
             if(t.name=="Neck"){neck=t;neckRest=t.localRotation;}
         }
@@ -149,6 +153,30 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
         if(swingClock>=0) { swingClock+=Time.deltaTime; if(swingClock>2.1f) swingClock=-1; }
         Swinging=swingClock>=0 || combatWeight>.1f;
     }
+    float struckAt=-1f, struckPower, struckTwist;
+    Vector3 give;
+    internal void YieldToCut(Vector3 direction,bool heavy,float hand)
+    {
+        struckAt=Time.time;
+        give=Vector3.ProjectOnPlane(direction,Vector3.up).normalized;
+        struckPower=heavy?1f:.534f;
+        struckTwist=hand*Vector3.Dot(-transform.forward,give);
+    }
+
+    void CutReaction()
+    {
+        float age=Time.time-struckAt;
+        if(age<0 || age>.347f || !chest || useAvatarBrushTarget || InkboundFinale.InSequence)return;
+        // During an active stroke the bristles and the stance must still agree.
+        float amplitude=struckPower*Mathf.Lerp(1,.32f,combatWeight);
+        float pop=InkGesture.Pulse(age,0,.049f,.057f,.237f)-.215f*InkGesture.Pulse(age,.172f,.244f,.254f,.347f);
+        float k=amplitude*pop;
+        if(combatWeight<=0)chest.localRotation=chestRest;
+        var axis=Vector3.Cross(Vector3.up,give);
+        chest.rotation=Quaternion.AngleAxis(14.3f*k,axis)*
+            Quaternion.AngleAxis(-18.1f*k*struckTwist,Vector3.up)*chest.rotation;
+    }
+
     void LateUpdate()
     {
         if(!brushPivot || !rightHand || !leftHand || !animator) return;
@@ -157,7 +185,10 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
         visual.localPosition=visualPosition; visual.localRotation=visualRotation;
         if(defeated)
         {
-            brushPivot.SetPositionAndRotation(rightHand.position+rightHand.rotation*defeatBrushOffset,rightHand.rotation*defeatBrushRotation);
+            ReleasePin();
+            if(!falling.loose)
+                brushPivot.SetPositionAndRotation(rightHand.position+rightHand.rotation*defeatBrushOffset,rightHand.rotation*defeatBrushRotation);
+            if(falling.active)GroundBrush(Time.deltaTime);
             return;
         }
         float t=swingClock;
@@ -198,6 +229,7 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
             visual.localPosition=visualPosition+Vector3.down*(Mathf.Sin(p*Mathf.PI)*.09f*combatWeight);
         }
         if(combatWeight>0 && combatStroke>=4)SpecialPose(neutral,ref center,ref rotation);
+        CutReaction();
         brushPivot.SetPositionAndRotation(transform.TransformPoint(center),transform.rotation*rotation);
         if(combatWeight>0 && (combatStroke==11 || combatStroke==15))
         {
@@ -222,6 +254,14 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
                 FitGrip(ref gripCenter,leftUpper,leftLower,leftHand,-axis*gripSpacing*.5f+wristOffset);
             }
             brushPivot.position=gripCenter;
+            if(combatStroke==FilmStroke&&film>39.7f&&brushTip)
+            {
+                SettleBristles();
+                axis=brushPivot.forward;
+                palmForward=brushPivot.up;
+                palmFrame=Quaternion.LookRotation(palmForward,brushPivot.right);
+                wristOffset=-palmForward*.075f-brushPivot.right*.025f;
+            }
         }
         if(combatWeight>0 && (combatStroke==10 || combatStroke==18) && combatPhase>=.74f && combatPhase<(combatStroke==18?.86f:.82f))
         {
@@ -288,6 +328,7 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
             Vector3 scale=brushPivot.localScale;scale.z*=Mathf.Lerp(1,targetLength/Mathf.Max(.01f,length),w);brushPivot.localScale=scale;
             palmFrame=Quaternion.LookRotation(palmForward,brushPivot.right);
         }
+        if(WrapShaft())return;
         Solve(rightUpper,rightLower,rightHand,brushPivot.position+axis*gripSpacing*0.5f+wristOffset,transform.TransformDirection(new Vector3(1,-0.7f,0)),palmFrame*rightPalmBasis*Quaternion.Euler(rightPalmEuler));
         Solve(leftUpper,leftLower,leftHand,brushPivot.position-axis*gripSpacing*0.5f+wristOffset,transform.TransformDirection(new Vector3(-1,-0.7f,0)),palmFrame*leftPalmBasis*Quaternion.Euler(leftPalmEuler));
         for(int i=0;i<fingers.Length;i++)
@@ -298,6 +339,8 @@ public sealed class CalligraphyBrushPresentation : MonoBehaviour
     }
     void SpecialPose(Vector3 neutral,ref Vector3 center,ref Quaternion rotation)
     {
+        if(combatStroke==ShortStroke&&shortForm!=null){ShortPosture(neutral,ref center,ref rotation);return;}
+        if(combatStroke==FilmStroke){FilmPosture(neutral,ref center,ref rotation);return;}
         if(combatStroke>=16)
         {if(neck)neck.localRotation=neckRest;if(head)head.localRotation=headRest;}
         float p=combatPhase,wind=Mathf.SmoothStep(0,1,p/.38f),cut=Mathf.SmoothStep(0,1,(p-.38f)/.28f),recover=Mathf.SmoothStep(0,1,(p-.72f)/.28f);

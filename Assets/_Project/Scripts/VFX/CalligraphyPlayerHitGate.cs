@@ -48,6 +48,19 @@ public sealed class CalligraphyPlayerHitGate : MonoBehaviour
             var control=player.GetComponent<CalligraphyPlayerControl>()??player.gameObject.AddComponent<CalligraphyPlayerControl>();
             if(control.Apply(reaction,controlSeconds,impulse,launch))gate.nextStun=Time.time+controlSeconds+.45f;
         }
+        var bath=InkboundSumi.At(player);
+        if(bath && !(player.TryGetComponent<PlayerCombat>(out var guard) && guard.LastHitGuarded))
+        {
+            // Preserve the actual hit receipt and stun. A small split of paper and dye
+            // replaces three bright magic flashes in this scene.
+            var point=contact??CalligraphyBossCombat.Abdomen(player);
+            var direction=impulse.sqrMagnitude>.001f?impulse.normalized:-player.transform.forward;
+            bath.Emit(point,direction*4+Vector3.up,.86f,.31f,true);
+            bath.Emit(point,-direction*2+Vector3.up*2,.77f,.41f);
+            bath.Emit(point,direction,.95f,.39f,false,true);
+            InkFoley.Wet(point,Mathf.Clamp(damage*.059f,.53f,1.54f));
+            return true;
+        }
         var library=CalligraphyVfxLibrary.Current;
         if(library)
         {

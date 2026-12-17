@@ -77,7 +77,7 @@ public sealed class InkboundStoryBeats : MonoBehaviour
 
     void Update()
     {
-        if (talking || toldThisVisit || encounter == null || encounter.elder == null) return;
+        if (talking || toldThisVisit || encounter == null || encounter.elder == null || InkboundFinale.InSequence) return;
         if (cycles == 0 && StoryProgress.Has(ElderFlag)) return;
         if (encounter.FightStarted) { StoryProgress.Set(StoryFlag); toldThisVisit = true; return; }   // 先動手打起來了：不打斷
         var player = PlayerHealth.Find();

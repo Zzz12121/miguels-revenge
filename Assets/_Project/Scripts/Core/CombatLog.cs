@@ -60,7 +60,7 @@ public class CombatLog : MonoBehaviour
 
     static string FilePath => PathFor(SaveSystem.ActiveSlot);
     /// <summary>那一個存檔欄位的戰鬥紀錄檔（slot &lt; 0 = 沒選欄位）</summary>
-    public static string PathFor(int slot) => Path.Combine(Application.persistentDataPath, slot >= 0 ? $"combat_history_{slot + 1}.json" : "combat_history.json");
+    public static string PathFor(int slot) => Path.Combine(SaveSystem.DirectoryPath, slot >= 0 ? $"combat_history_{slot + 1}.json" : "combat_history.json");
     static string loadedPath;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

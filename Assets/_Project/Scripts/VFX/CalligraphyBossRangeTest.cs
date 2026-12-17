@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>Range-only opt-in harness. No change to dock NPC or production health behaviour.</summary>
-public sealed class CalligraphyBossRangeTest : MonoBehaviour
+public sealed partial class CalligraphyBossRangeTest : MonoBehaviour
 {
     public GameObject bossPrefab;
     public GameObject existingDisplay;
@@ -24,10 +24,11 @@ public sealed class CalligraphyBossRangeTest : MonoBehaviour
         Boss=existingDisplay?existingDisplay.GetComponent<CalligraphyBossCombat>():null;
         if(!Boss)Boss=FindAnyObjectByType<CalligraphyBossCombat>();
         if(!Boss && bossPrefab){Boss=Instantiate(bossPrefab,spawnPosition,Quaternion.identity).GetComponent<CalligraphyBossCombat>();}
-        if(Boss){existingDisplay=Boss.gameObject;spawnPosition=Boss.transform.position;Boss.StopBattle();}
+        if(Boss){existingDisplay=Boss.gameObject;spawnPosition=Boss.transform.position;homeRotation=Boss.transform.rotation;Boss.StopBattle();}
     }
     public void StartTest()
     {
+        if(studio)StopTest();
         if(!player)player=PlayerHealth.Find();
         if(!player || (!Boss && !bossPrefab))return;
         CancelPlayerSkills();
@@ -48,14 +49,16 @@ public sealed class CalligraphyBossRangeTest : MonoBehaviour
     public void StopTest()
     {
         if(Running)CancelPlayerSkills();
+        CloseStudio();
         if(player){player.OnDamaged-=OnDamaged;player.SetPracticeProtection(this,false);}
-        if(Boss){Boss.ResetPracticeActor();Boss.StopBattle();Boss.transform.position=spawnPosition;}
+        if(Boss){Boss.ResetPracticeActor();Boss.StopBattle();Boss.transform.SetPositionAndRotation(spawnPosition,homeRotation);}
         Running=false;pendingNext=pendingReplay=false;CloseMenu();
     }
     void OnDamaged(float amount){if(amount>0)lastDamage=Time.time;}
     void CancelPlayerSkills()
     {
         SkillAimCancellation.Cancel();
+        if(player)player.GetComponent<PlayerInkArts>()?.Interrupt();
         if(player)player.GetComponent<EnergyTetherSkill>()?.CancelForExternalTransition();
         foreach(var skill in FindObjectsByType<VoidRendSkillDemo>())
             if(skill.isActiveAndEnabled && skill.IsPlaying)skill.CancelSkill();
@@ -63,6 +66,7 @@ public sealed class CalligraphyBossRangeTest : MonoBehaviour
     void Update()
     {
         if(RangeInputSettings.InputBlocked)return;
+        if(StudioKeys(Keyboard.current))return;
         if(Running && Boss && Boss.Vanished && Time.time-Boss.VanishedAt>=5)
         {
             StartTest();
@@ -104,15 +108,7 @@ public sealed class CalligraphyBossRangeTest : MonoBehaviour
     void OnDisable()=>StopTest();
     void OnGUI()
     {
-        if(RangeInputSettings.InputBlocked)return;
-        float x=Screen.width-280;
-        GUI.Box(new Rect(x,78,265,Running?116:82),"");
-        GUI.Label(new Rect(x+10,84,250,25),Running?"F8：顯示／收起測試游標":"F8：讓中央老者開始攻擊");
-        if(GUI.Button(new Rect(x+10,110,245,32),"遊墨行者 Boss 測試"))StartTest();
-        if(Running)
-        {
-            GUI.Label(new Rect(x+10,145,245,23),"↓ 下一招 · ↑ 重播 · 結束後待命");
-            if(GUI.Button(new Rect(x+10,170,245,22),"停止測試"))StopTest();
-        }
+        if(RangeInputSettings.InputBlocked || GameUI.OverlayOpen)return;
+        StudioPanel();
     }
 }

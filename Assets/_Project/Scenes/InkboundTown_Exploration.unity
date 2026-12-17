@@ -9738,7 +9738,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InkboundTownInkSettings
   inkPlaybackSpeed: 0.7
-  useProjectileHitEffect: 1
+  useProjectileHitEffect: 0
+  volumeInk: 1
+  inkDensity: 1
+  currentStrength: 1
+  bleedWidth: 1
   passThroughInkMaterial: {fileID: 2100000, guid: 9e98e44d5077cbe43906e1785285409a, type: 2}
   passThroughEffectScale: 1
   passThroughPointSpacing: 0.7
@@ -9984,7 +9988,7 @@ NavMeshAgent:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 360199887}
-  m_Enabled: 1
+  m_Enabled: 0
   m_AgentTypeID: 0
   m_Radius: 0.42
   m_Speed: 2.8

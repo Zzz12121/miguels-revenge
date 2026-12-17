@@ -15,6 +15,7 @@ public sealed class CalligraphyInkProjectile : MonoBehaviour
     public float DistanceTravelled {get;private set;}
     public bool HeadingLocked {get;private set;}
     public Vector3 Heading=>velocity.normalized;
+    bool painted;
     readonly RaycastHit[] hits=new RaycastHit[32];
     public void Launch(CalligraphyInkField field,Transform source,Vector3 from,Vector3 direction,float speed,float amount,PlayerHealth victim=null,CalligraphyBossCombat.ProjectileSettings tuning=null,Transform cleanupOwner=null)
     {
@@ -22,7 +23,10 @@ public sealed class CalligraphyInkProjectile : MonoBehaviour
         settings=tuning??new CalligraphyBossCombat.ProjectileSettings();target=victim;
         ink=field;owner=source;transform.position=from;velocity=direction.normalized*Mathf.Max(.1f,speed);damage=amount;life=settings.maximumDistance/Mathf.Max(.1f,speed)+1;
         var library=CalligraphyVfxLibrary.Current;
-        if(library)visual=CalligraphyVfxLibrary.Play(library.projectile,from,Quaternion.LookRotation(direction),settings.vfxScale,1,0,transform);
+        var bath=InkboundSumi.At(field);
+        painted=bath&&victim;
+        if(bath)bath.Follow(transform,Mathf.Clamp(settings.collisionRadius*1.162f,.186f,.71f));
+        else if(library)visual=CalligraphyVfxLibrary.Play(library.projectile,from,Quaternion.LookRotation(direction),settings.vfxScale,1,0,transform);
     }
     void OnDestroy()
     {
@@ -45,8 +49,23 @@ public sealed class CalligraphyInkProjectile : MonoBehaviour
                 velocity=Vector3.RotateTowards(velocity.normalized,desired.normalized,settings.turnRate*Mathf.Deg2Rad*Mathf.Clamp01(settings.homingStrength)*Mathf.Min(dt,steerDistance/velocity.magnitude),0)*velocity.magnitude;
         }
         Vector3 step=velocity.normalized*Mathf.Min(velocity.magnitude*dt,remaining);
+        if(PlayerInkArts.ScatterIncoming(transform.position,transform.position+step,settings.collisionRadius))
+        {
+            Destroy(gameObject);
+            return;
+        }
         if(visual)visual.transform.rotation=Quaternion.LookRotation(velocity);
-        int count=Physics.SphereCastNonAlloc(transform.position,settings.collisionRadius,velocity.normalized,hits,step.magnitude,~0,QueryTriggerInteraction.Ignore);
+        // Inside the scroll, the target's capsule is the only thing that can finish a shot.
+        // Test a swept volume even when the leading end is still inside a painted wall.
+        if(painted&&target&&step.sqrMagnitude>.00000001f&&
+           CalligraphyPlayerHitGate.Touches(target,transform.position,transform.position+step,settings.collisionRadius))
+        {
+            Vector3 p=InkboundDisturbanceSource.Closest(CalligraphyBossCombat.Abdomen(target),transform.position,transform.position+step);
+            CalligraphyVisualContact.Publish(transform,transform.position,p,settings.collisionRadius,velocity);
+            CalligraphyPlayerHitGate.Hit(target,damage,velocity.normalized*1.4f,"被遊墨行者的筆觸擊倒",p,feedbackParent:scopedLifetime?cleanupRoot:null);
+            ink.Burst(p,1.1f);Destroy(gameObject);return;
+        }
+        int count=painted?0:Physics.SphereCastNonAlloc(transform.position,settings.collisionRadius,velocity.normalized,hits,step.magnitude,~0,QueryTriggerInteraction.Ignore);
         int nearest=-1;float distance=float.MaxValue;
         for(int i=0;i<count;i++)
         {

@@ -80,6 +80,21 @@ public sealed partial class CalligraphyBossCombat
             length*=ratio/Mathf.Max(.0001f,beamRangeRatio);beamRangeRatio=ratio;
             var scale=skillEffect.transform.localScale;scale.z=beamBaseScaleZ*ratio;skillEffect.transform.localScale=scale;
             length=Mathf.Min(length,inkBeam.maximumRange);
+            var art=PlayerInkArts.Ward;
+            if(art&&length>0)
+            {
+                for(int i=0;i<art.GuardPoints;i++)
+                {
+                    var point=art.GuardPoint(i);
+                    var near=InkboundDisturbanceSource.Closest(point,from,from+actualDirection*length);
+                    if(Vector3.Distance(near,point)>inkBeam.hitRadius+art.GuardSize)continue;
+                    art.Scatter(near);
+                    skillEffect.FadeOut(.13f);skillEffect=null;
+                    if(beamMesh)Destroy(beamMesh);
+                    FinishCast();
+                    return;
+                }
+            }
             if(length>0)CalligraphyVisualContact.Publish(transform,from,from+actualDirection*length,inkBeam.hitRadius,actualDirection*10);
             if(length>0 && Time.time>=beamHitAt && CalligraphyPlayerHitGate.Touches(player,from,from+actualDirection*length,inkBeam.hitRadius))
             {CalligraphyPlayerHitGate.Hit(player,beamDamage,actualDirection,"被墨光擊倒",Abdomen(player));beamHitAt=Time.time+inkBeam.hitInterval;}
@@ -106,6 +121,7 @@ public sealed partial class CalligraphyBossCombat
     // Brush presentation (order 180) solves hands and ground contact first.
     void LateUpdate()
     {
+        if(TownArts&&TownArts.Playing)return;
         if(!Active || !casting || SelectedSkill!=6 || impactDone || elapsed/Mathf.Max(.1f,leapSlam.castSeconds)<.74f)return;
         {
             impactDone=true;leaping=false;transform.position=leapGround;

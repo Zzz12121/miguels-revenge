@@ -11,7 +11,12 @@ public sealed class PlayerSkillAvailability : MonoBehaviour
     public bool NoticeVisible=>CalligraphyPaintingWorld.BlocksTether && Time.unscaledTime<noticeUntil;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]static void ResetStatics()=>instance=null;
     void Awake(){instance=this;}
-    void Start(){if(RangeInputSettings.IsRange(this) && !GetComponent<RangeInputSettings>())gameObject.AddComponent<RangeInputSettings>();}
+    void Start()
+    {
+        if(RangeInputSettings.IsRange(this)&&!GetComponent<RangeInputSettings>())gameObject.AddComponent<RangeInputSettings>();
+        if(GetComponent<PlayerHealth>()&&TryGetComponent<ThirdPersonController>(out var motor)&&!motor.aiControlled&&!GetComponent<PlayerInkArts>())
+            gameObject.AddComponent<PlayerInkArts>();
+    }
     public static bool TryUse()
     {
         if(RangeInputSettings.InputBlocked)return false;
@@ -26,6 +31,7 @@ public sealed class PlayerSkillAvailability : MonoBehaviour
     public static void CancelActive(PlayerHealth player)
     {
         SkillAimCancellation.Cancel();
+        player.GetComponent<PlayerInkArts>()?.Interrupt();
         foreach(var skill in FindObjectsByType<VoidRendSkillDemo>())
         {
             if(skill.caster!=player.transform)continue;

@@ -74,6 +74,14 @@ public sealed class PlayerWeaponPresenter : MonoBehaviour
         slashPoseFrame = Time.frameCount;
     }
 
+    internal void PoseDrawnBlade(Vector3 aim, Vector3 up, float weight)
+    {
+        if (!skillDrawActive || !weaponPivot || weaponPivot.parent != handSocket || aim.sqrMagnitude < .01f) return;
+        weaponPivot.localPosition = handLocalPosition;
+        var blade = Quaternion.LookRotation(aim,up) * Quaternion.FromToRotation(LocalWeaponTip().normalized,Vector3.forward);
+        weaponPivot.rotation = Quaternion.Slerp(handSocket.rotation * Quaternion.Euler(handLocalEuler),blade,weight);
+    }
+
     public bool IsDrawn => drawn;
     public Transform BladeTip => weaponTip;
     public Transform BladePivot => weaponPivot;

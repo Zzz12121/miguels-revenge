@@ -32,7 +32,8 @@ public sealed partial class CalligraphyBossCombat : MonoBehaviour,IDamageable
     float ownHealth;
     public float Health {get=>encounterHealth?encounterHealth.Health:ownHealth;private set=>ownHealth=value;}
     public int SelectedSkill {get;private set;}
-    public string SkillName=>SkillNames[Mathf.Clamp(SelectedSkill,0,SkillNames.Length-1)];
+    public string SkillName=>TownArts&&TownArts.Playing?TownArts.Title:
+        TownArts&&SelectedSkill>=0&&SelectedSkill<InkboundBrushArts.Library.Length?InkboundBrushArts.Library[SelectedSkill].title:SkillNames[Mathf.Clamp(SelectedSkill,0,SkillNames.Length-1)];
     public static readonly string[] SkillNames={"飛墨一筆","連筆四式","近戰・墨影合擊","畫中世界","天降墨龍","交叉運筆・墨光","躍筆重砸","連環墨浪","點墨落印","墨相鎮海・浮墨天階"};
     public bool IsCasting=>casting || proximityWaveClock>=0;
     public bool WaitingForPreview {get;private set;}
@@ -115,6 +116,11 @@ public sealed partial class CalligraphyBossCombat : MonoBehaviour,IDamageable
     {
         if(dying){UpdateDeath();return;}
         if(!Active || !player || player.IsDead || Time.deltaTime<=0)return;
+        if(SwordReeling)
+        {
+            ApplyRecoil();
+            if(!casting)return;
+        }
         if(evadeClock>=0)
         {
             evadeClock+=Time.deltaTime;
@@ -123,9 +129,14 @@ public sealed partial class CalligraphyBossCombat : MonoBehaviour,IDamageable
             return;
         }
         if(WaitingForPreview)return;
+        if(casting&&TownArts&&TownArts.Playing)
+        {
+            TownArts.Prepare(Time.deltaTime);
+            return;
+        }
         if(UpdateProximityWave())return;
         Vector3 direction=player.transform.position-transform.position;direction.y=0;
-        if(direction.sqrMagnitude>.001f && (!casting || SelectedSkill<=1 || (SelectedSkill!=6 && elapsed<.4f)))
+        if(!TownArts && direction.sqrMagnitude>.001f && (!casting || SelectedSkill<=1 || (SelectedSkill!=6 && elapsed<.4f)))
             transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),240*Time.deltaTime);
         if(!casting)
         {
@@ -292,6 +303,8 @@ public sealed partial class CalligraphyBossCombat : MonoBehaviour,IDamageable
     }
     public void CancelCast()
     {
+        recoilTime=0;
+        if(TownArts)TownArts.Abort();
         CancelProximityWave();nextProximityWave=Time.time+2;
         if(avatarUltimate){avatarUltimate.Cleanup();Destroy(avatarUltimate.gameObject);avatarUltimate=null;}
         WaitingForPreview=practiceImmortal && Active;

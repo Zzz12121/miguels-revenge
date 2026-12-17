@@ -4,9 +4,9 @@ using UnityEngine;
 /// <summary>
 /// 技能條（遊戲平衡）：技能要靠普攻累積，不能一直放。
 ///   - 普攻打中一下 +1/HitsToFill（預設 10 下集滿；一刀砍中好幾隻每隻都算）。技能自己造成的傷害不算。
-///   - 集滿才能放技能（虛空連斬、技能 2~4），放出去就整條用掉；
+///   - 虛空連斬與斷嶽集滿施放。踏風三格（含回斬），劍環六格。
 ///     × □ × 的滑剷繞背斬、R2 + △ □ 的跳躍劈擊是一般招式：不需要技能條，打中也跟普攻一樣累積；
-///     沒集滿時按技能：技能條外框閃紅、輕震一下，技能不會出來。蓄力 / 瞄準到一半取消不會扣。
+///     格數不足時按技能：技能條外框閃紅、輕震一下，技能不會出來。蓄力 / 瞄準到一半取消不會扣。
 ///   - 牽引（拉索）不受限制：它也是過關卡用的移動手段。靶場（VFX_VoidRend_Bocchi）也不受限制，方便測特效。
 /// 畫在白色精力條正下方（跟 VitalsHud 同一套日式斜角外框）：深藍底、藍白色的能量往右流，
 /// 十格刻度；集滿時整條發亮、一閃一閃，右端冒出小火花。
@@ -59,6 +59,16 @@ public sealed class SkillGauge : MonoBehaviour
     {
         if (Exempt(caster)) return;
         Value = 0f;
+    }
+
+    // Separate transaction. Charge and release retain the full-bar TryBegin/Consume path.
+    internal static bool SpendPips(Component caster,int pips)
+    {
+        if(Exempt(caster))return true;
+        float remaining=Value-pips/(float)HitsToFill;
+        if(remaining<-.001f){Deny();return false;}
+        Value=Mathf.Max(0,remaining);
+        return true;
     }
 
     /// <summary>直接補滿（新手教學用）</summary>
@@ -247,6 +257,8 @@ public static class SkillDamageCap
     {
         if (caster != null) dealt[caster] = new Dictionary<BossHealth, float>();
     }
+
+    public static void EndCast(Object caster) => dealt.Remove(caster);
 
     /// <summary>
     /// 技能造成傷害：對有上限的強敵，這次施放累計不能超過最大血量的 30%（超過的部分不算，打滿了就完全不扣）。

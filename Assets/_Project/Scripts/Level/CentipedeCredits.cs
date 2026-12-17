@@ -4,15 +4,16 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 百足倒下後開啟前往河鎮的符陣；工作人員名單移至河鎮老者真正死亡後（自動掛上）：
-///   河鎮 InkboundTownEncounter 的 BossHealth.OnDied → 等死亡演出 → 畫面暗下來 →
-///   舊宣紙上由下往上捲過「Miguel's Revenge／製作團隊（GitHub repo 的帳號）／感謝遊玩」→ 回到漁村（GameManager.LoadLevel，帶著玩家的狀態），
-///   百足擊敗紀錄由 ForestInkboundPortal 在開啟傳送流程時寫入。
+/// 百足入地後保留原符陣。河鎮的死亡事件等待畫散，再於漁村播放原勝利畫面及名單。
+/// 跨場景只攜帶一個存檔旗標，重新載入也不需要再次擊殺。
 /// 名單捲了 2 秒以後按 Space / Enter / 手把 A 可以直接跳到最後。百足是隊友的 Boss，這裡只訂閱它的事件，不改它。
 /// </summary>
 public class CentipedeCredits : MonoBehaviour
 {
     public const string Scene = "ForestIsland";
+    public const string ReturnFlag="ink.farewell.pending";
+    public static bool Returning {get;private set;}
+    public static bool CreditsVisible {get;private set;}
     public static bool HandlesEndingFor(BossHealth health)
     {
         if(!health)return false;
@@ -38,7 +39,7 @@ public class CentipedeCredits : MonoBehaviour
     public static System.Func<IEnumerator> BeforeTownCredits;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { hooked = false; BeforeTownCredits = null; }
+    static void ResetStatics() { hooked = Returning = CreditsVisible = false; BeforeTownCredits = null; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
@@ -46,22 +47,45 @@ public class CentipedeCredits : MonoBehaviour
         if (!hooked)
         {
             hooked = true;
-            SceneManager.sceneLoaded += (s, m) => Attach(s);
+            SceneManager.sceneLoaded -= OnLoad;
+            SceneManager.sceneLoaded += OnLoad;
         }
         Attach(SceneManager.GetActiveScene());
     }
 
+    static void OnLoad(Scene s, LoadSceneMode mode)
+    {
+        if (mode==LoadSceneMode.Single) Attach(s);
+    }
+
     static void Attach(Scene s)
     {
-        if ((s.name != Scene && s.name != InkboundTownJourney.Scene) || FindAnyObjectByType<CentipedeCredits>() != null) return;
+        bool village=s.name==VillageReturn.VillageScene && StoryProgress.Has(ReturnFlag);
+        if ((!village && s.name != Scene && s.name != InkboundTownJourney.Scene) || FindAnyObjectByType<CentipedeCredits>() != null) return;
+        if (s.name==InkboundTownJourney.Scene) BeforeTownCredits=null;
         var go = new GameObject("CentipedeCredits");
         SceneManager.MoveGameObjectToScene(go, s);
-        go.AddComponent<CentipedeCredits>();
+        var driver=go.AddComponent<CentipedeCredits>();
+        if (village)
+        {
+            Returning=true;
+            if (!BossRematch.WakeAtResidence)
+            {
+                BossRematch.WakeAtResidence=true;
+                BossRematch.WakeCycleCounted=BossRematch.Step==0 && BossRematch.Cycles>0;
+            }
+            driver.StartReturn();
+        }
     }
 
     SkeletonCentipedeBossAI boss;
     BossHealth townHealth;
-    bool lockedInput;
+    bool lockedInput, ownsReturn;
+    PlayerHealth protectedPlayer;
+    ThirdPersonCamera orbit;
+    bool orbitActive;
+    AudioClip previousMusic;
+    float paperCover;
     bool started, rolling, leaving;
     bool skipReady;
     float black, scroll, textAlpha, rollStart;
@@ -101,8 +125,15 @@ public class CentipedeCredits : MonoBehaviour
     {
         if (boss != null) boss.OnDefeated -= OnDefeated;
         if(townHealth)townHealth.OnDied-=OnTownDefeated;
-        if(lockedCtrl){lockedCtrl.UnlockActions();lockedCtrl.inputEnabled=lockedInput;}
-        if (rolling) { VitalsHud.Hidden = false; InteractPrompt.Unblock(this); }
+        if (ownsReturn)
+        {
+            if(lockedCtrl){lockedCtrl.UnlockActions();lockedCtrl.inputEnabled=lockedInput;lockedCtrl.SuppressJump(.3f);}
+            if(protectedPlayer)protectedPlayer.SetSkillInvulnerability(this,false);
+            if(orbit)orbit.enabled=orbitActive;
+            VitalsHud.Hidden=false;
+            InteractPrompt.Unblock(this);
+            Returning=CreditsVisible=false;
+        }
     }
 
     void OnDefeated()
@@ -123,20 +154,47 @@ public class CentipedeCredits : MonoBehaviour
     {
         if(started)return;
         started=true;
+        StartCoroutine(Depart());
+    }
+
+    IEnumerator Depart()
+    {
+        // The rematch listener on the same death signal may have one last story to tell.
+        yield return null;
+        var ending=InkboundFinale.Current;
+        if(ending && ending.Playing)
+        {
+            while (ending && !ending.ReadyForVillage) yield return null;
+        }
+        else yield return new WaitForSeconds(AfterDefeat);
+        var before = BeforeTownCredits;
+        BeforeTownCredits = null;
+        if (before != null) { var e=before(); if(e!=null) yield return e; }
+        while(GameUI.OverlayOpen || (GameManager.Instance && GameManager.Instance.IsLoading)) yield return null;
+        if (!StoryProgress.Has(ReturnFlag)) StoryProgress.Set(ReturnFlag);
+        GameManager.NextArrivalEvent = "擊敗畫中河鎮的老者，回到漁村";
+        VillageOpening.Pending=false;
+        var gm=GameManager.Instance;
+        if (gm)
+        {
+            gm.HoldSceneActivation=()=>true;
+            gm.LoadLevel(VillageReturn.VillageScene);
+        }
+        else SceneManager.LoadSceneAsync(VillageReturn.VillageScene);
+    }
+
+    void StartReturn()
+    {
+        started=ownsReturn=true;
+        paperCover=1;
+        VitalsHud.Hidden=true;
+        InteractPrompt.Block(this);
         StartCoroutine(Roll());
     }
 
     IEnumerator Roll()
     {
-        for (float t = 0f; t < AfterDefeat; t += Time.deltaTime) yield return null;
-        var before = BeforeTownCredits;
-        BeforeTownCredits = null;
-        if (before != null) { var e = before(); if (e != null) yield return e; }
-
-        // Restore the original blue-flame victory presentation for the final elder.
-        // The centipede portal still bypasses it; only this ending waits for confirmation.
-        VictoryCongratulations.Show(townHealth?townHealth.bossName:"遊墨行者");
-        while(VictoryCongratulations.Showing)yield return null;
+        yield return null;
 
         // 玩家停下來、HUD 收起來，畫面暗下來
         var hp = PlayerHealth.Find();
@@ -148,9 +206,24 @@ public class CentipedeCredits : MonoBehaviour
             lockedCtrl.inputEnabled = false;
             lockedCtrl.StopHorizontalMotion();
         }
-        rolling = true;
-        VitalsHud.Hidden = true;
-        InteractPrompt.Block(this);
+        protectedPlayer=hp;
+        if(hp)hp.SetSkillInvulnerability(this,true);
+        while (GameManager.Instance && GameManager.Instance.IsLoading) yield return null;
+        if (Camera.main && Camera.main.TryGetComponent(out orbit))
+        {
+            orbitActive=orbit.enabled;
+            orbit.enabled=false;
+        }
+        previousMusic=GameAudio.CurrentMusic;
+        for(float t=0;t<5.25f;t+=Time.deltaTime)
+        {
+            paperCover=1-Mathf.SmoothStep(0,1,t/1.45f);
+            yield return null;
+        }
+        paperCover=0;
+        VictoryCongratulations.Show("遊墨行者",3.5f);
+        while(VictoryCongratulations.Showing)yield return null;
+        rolling = CreditsVisible = true;
         var music = GameAudio.Clip("Music/bgm_menu");
         if (music != null) GameAudio.PlayMusic(music, 0.4f, 2.5f);
         for (float t = 0f; t < 1.6f; t += Time.deltaTime) { black = t / 1.6f; yield return null; }
@@ -166,19 +239,25 @@ public class CentipedeCredits : MonoBehaviour
         for (float t = 0f; t < 1.2f; t += Time.deltaTime) { textAlpha = 1f - t / 1.2f; yield return null; }
         textAlpha = 0f;
 
-        // 回到漁村
-        GameManager.NextArrivalEvent = "擊敗畫中河鎮的老者，回到漁村";
-        leaving = true;
-        if (lockedCtrl != null) { lockedCtrl.UnlockActions(); lockedCtrl.inputEnabled = lockedInput; lockedCtrl = null; }
-        var gm = GameManager.Instance;
-        if (gm != null) gm.LoadLevel(VillageReturn.VillageScene);
-        else SceneManager.LoadScene(VillageReturn.VillageScene);
+        leaving=true;
+        StoryProgress.Current.flags?.Remove(ReturnFlag);
+        StoryProgress.Set("ink.farewell.seen");
+        if (previousMusic) GameAudio.PlayMusic(previousMusic,.45f,1.6f);
+        else GameAudio.StopMusic(1.6f);
+        if (GameManager.Instance) GameManager.Instance.SaveGame("擊敗畫中河鎮的老者，回到漁村");
+        // Restore the residence sequence under cover of the existing paper.
+        Returning=CreditsVisible=false;
+        yield return null;
+        for (float t=0;t<.7f;t+=Time.deltaTime) {black=1-Mathf.SmoothStep(0,1,t/.7f);yield return null;}
+        black=0;
+        Destroy(gameObject);
     }
 
     // ---------------------------------------------------------------- 畫面
 
     void OnGUI()
     {
+        if (paperCover>0 && !GameUI.OverlayOpen) InkboundFinale.DrawPaper(paperCover);
         if (black <= 0f || GameUI.OverlayOpen) return;
         GUI.depth = -999; // GameManager 換場景的淡出（-1000）蓋在上面
         if (pixel == null) { pixel = new Texture2D(1, 1); pixel.SetPixel(0, 0, Color.white); pixel.Apply(); }

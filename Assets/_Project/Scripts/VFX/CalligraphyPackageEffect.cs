@@ -7,7 +7,9 @@ public sealed class CalligraphyPackageEffect : MonoBehaviour
     public float Duration {get;private set;}
     public ParticleSystem[] Systems {get;private set;}
     float speed=1,fadeAt=float.PositiveInfinity,fadeSeconds;
-    readonly ParticleSystem.Particle[] particles=new ParticleSystem.Particle[8192];
+    // A single main-thread scratch buffer. GetParticles/SetParticles are paired
+    // below without yielding. Most one-shots never require a forced fade.
+    static ParticleSystem.Particle[] particles;
     float previousFade=1;
     static float Maximum(ParticleSystem.MinMaxCurve curve)
     {
@@ -143,6 +145,7 @@ public sealed class CalligraphyPackageEffect : MonoBehaviour
         {
             float a=1-Mathf.Clamp01((Age-fadeAt)/fadeSeconds);
             // Fade the actual particles, independently of each vendor shader's color property.
+            particles??=new ParticleSystem.Particle[8192];
             float ratio=previousFade>.0001f?a/previousFade:0;previousFade=a;
             foreach(var ps in Systems)if(ps)
             {

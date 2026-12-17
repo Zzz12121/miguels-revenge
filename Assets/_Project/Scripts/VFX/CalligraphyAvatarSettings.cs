@@ -153,6 +153,13 @@ public sealed partial class CalligraphyBossCombat
     {
         if(!avatarUltimate)
             avatarUltimate=CalligraphyInkAvatarUltimate.Create(this,inkAvatarUltimate,effectsRoot);
-        if(avatarUltimate.Completed)FinishCast();
+        if(avatarUltimate.Completed)
+        {
+            if(InkboundSumi.At(this))
+            {
+                Destroy(avatarUltimate.gameObject);avatarUltimate=null;
+            }
+            FinishCast();
+        }
     }
 }

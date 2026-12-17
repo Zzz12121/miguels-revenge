@@ -6,7 +6,7 @@ using Random=System.Random;
 
 /// <summary>One disposable owner for the entire ultimate: no permanent arena or movement rewrites.</summary>
 [DefaultExecutionOrder(250)]
-public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
+public sealed partial class CalligraphyInkAvatarUltimate : MonoBehaviour
 {
     public enum Phase { Roar,FirstSweep,BetweenSweeps,SecondSweep,BrushSlam,AirCombat,Dissolve,Complete }
     public Phase CurrentPhase {get;private set;}
@@ -64,14 +64,14 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
     void Initialize(CalligraphyBossCombat owner,CalligraphyBossCombat.InkAvatarUltimateSettings tuning)
     {
         boss=owner;s=tuning;player=owner.player;
-        var town=FindAnyObjectByType<InkboundTownEncounter>();
-        if(town&&town.elder==owner)townDissolve=town.GetComponent<InkboundTownSweepDissolve>();
+        if(owner.TownArts)townDissolve=owner.TownArts.Sweep;
         motor=player?player.GetComponent<ThirdPersonController>():null;capsule=player?player.GetComponent<CharacterController>():null;
         entryBoss=boss.transform.position;entryBossRotation=boss.transform.rotation;
         entryPlayer=player?player.transform.position:entryBoss;
         forward=Vector3.ProjectOnPlane(boss.transform.forward,Vector3.up).normalized;right=Vector3.Cross(Vector3.up,forward);
         groundY=CalligraphyGeometry.Ground(entryBoss,boss.transform).y;
         block=new MaterialPropertyBlock();random=new Random(s.randomSeed);
+        if(townDissolve)ConfigureTown(tuning);
         if(Camera.main)shake=Camera.main.gameObject.AddComponent<CalligraphyUltimateCameraShake>();
         MakeAvatar();SetPhase(Phase.Roar);
     }
@@ -111,14 +111,14 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
                         Vector3.Lerp(high,contact,Mathf.SmoothStep(0,1,(p-.4f)/.34f));
                 }
                 // Impact is dispatched in LateUpdate after the actual brush/hand constraint.
-                if(impacted && p>=1)SetPhase(Phase.AirCombat);
+                if(impacted && p>=1)SetPhase(townDissolve?Phase.Dissolve:Phase.AirCombat);
                 break;
             case Phase.AirCombat:
                 UpdateAir(dt);
                 if(airClock>=s.sea.duration)SetPhase(Phase.Dissolve);
                 break;
             case Phase.Dissolve:
-                UpdateAir(dt,false);
+                if(!townDissolve)UpdateAir(dt,false);
                 if(phaseClock>=Mathf.Max(s.avatar.dissolveSeconds,s.sea.fadeSeconds)){Cleanup();return;}
                 break;
         }
@@ -131,12 +131,18 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
         if(activeTrail)activeTrail.emitting=false;activeTrail=null;
         switch(phase)
         {
-            case Phase.Roar:Shake(s.roarShake);CalligraphyAudio.AvatarRoar(boss.transform.position);break;
-            case Phase.FirstSweep:BeginTrail();Shake(s.firstSweepShake);CalligraphyAudio.AvatarSweep(boss.transform.position);break;
-            case Phase.SecondSweep:BeginTrail();Shake(s.secondSweepShake);CalligraphyAudio.AvatarSweep(boss.transform.position);break;
+            case Phase.Roar:Shake(s.roarShake);if(townDissolve)InkFoley.Play(InkFoley.Sound.Storm,boss.transform.position,.78f);else CalligraphyAudio.AvatarRoar(boss.transform.position);break;
+            case Phase.FirstSweep:
+            case Phase.SecondSweep:
+                BeginTrail();
+                bool initial=phase==Phase.FirstSweep;
+                Shake(initial?s.firstSweepShake:s.secondSweepShake);
+                if(townDissolve)InkFoley.Play(InkFoley.Sound.Gale,boss.transform.position,.72f,initial?1.073f:.875f);
+                else CalligraphyAudio.AvatarSweep(boss.transform.position);
+                break;
             case Phase.BrushSlam:boss.brush.SetCombatPose(18,0);break;
             case Phase.AirCombat:Shake(s.risingShake);CalligraphyAudio.AvatarRise(ImpactPoint);break;
-            case Phase.Dissolve:if(avatar)avatar.SetCombatPose(18,.86f);CalligraphyAudio.AvatarDissolve(boss.transform.position);break;
+            case Phase.Dissolve:if(avatar)avatar.SetCombatPose(18,.86f);if(townDissolve)InkFoley.Play(InkFoley.Sound.Pool,boss.transform.position,.491f,.738f);else CalligraphyAudio.AvatarDissolve(boss.transform.position);break;
         }
     }
     void Shake(CalligraphyBossCombat.AvatarShakeSettings setting){if(shake)shake.Pulse(setting);}
@@ -281,6 +287,7 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
     }
     void BeginTrail()
     {
+        if(townDissolve)return;
         var go=new GameObject("Viscous fan brush wake");go.transform.SetParent(transform,false);
         activeTrail=go.AddComponent<TrailRenderer>();activeTrail.sharedMaterial=boss.ink.ribbonMaterial;
         activeTrail.time=Mathf.Max(.1f,s.sweep.trailLifetime);activeTrail.widthMultiplier=s.sweep.trajectoryWidth*s.sweep.trailSize;
@@ -303,7 +310,8 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
             Vector3 point=entryBoss+Quaternion.AngleAxis(to,Vector3.up)*forward*s.sweep.radius*s.sweep.brushLengthMultiplier;
             point.y=groundY+1.2f;avatar.avatarBrushTarget=Vector3.Lerp(poseStartTip,point,Mathf.SmoothStep(0,1,p/.2f));
         }
-        if(!sweepHit && p>=.2f && p<=.84f && InSweep(player.transform.position,from,to))
+        if(!sweepHit && p>=.2f && previousSweep<1 && (townDissolve||p<=.84f) &&
+            InSweep(player.transform.position,from,to))
         {
             sweepHit=true;
             bool knockback=reverse?s.sweep.secondKnockback:s.sweep.firstKnockback;
@@ -335,6 +343,7 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
     void LateUpdate()
     {
         if(cleaned || !boss || !avatar)return;
+        if(townDissolve)PaintTownFan();
         if(activeTrail)
         {
             float p=phaseClock/Mathf.Max(.1f,s.sweep.seconds);
@@ -344,7 +353,8 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
         if(Age>=inkAt && CurrentPhase<=Phase.BrushSlam)
         {
             inkAt=Age+.14f;Vector3 point=head?head.position:avatar.transform.position;
-            boss.ink.Emit(point+right*Range(-4,4),Vector3.down*Range(1,3),Range(1,2.2f),1.4f);
+            float plume=townDissolve?.42f:1;
+            boss.ink.Emit(point+right*(Range(-4,4)*plume),Vector3.down*Range(1,3),Range(1,2.2f)*plume,1.4f);
         }
     }
     void Impact()
@@ -352,7 +362,15 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
         impacted=true;airClock=0;
         Vector3 point=avatar && avatar.brushTip?avatar.brushTip.position:entryBoss+forward*s.slam.forwardDistance;
         point.y=groundY+.06f;ImpactPoint=point;
-        Shake(s.slamShake);CalligraphyAudio.AvatarSlam(point);boss.ink.Burst(point,6,28);
+        Shake(s.slamShake);
+        if(townDissolve)
+        {
+            TownImpact(point);
+            InkFoley.Play(InkFoley.Sound.Seal,ImpactPoint,.716f);
+            return;
+        }
+        CalligraphyAudio.AvatarSlam(point);
+        boss.ink.Burst(point,6,28);
         var lib=CalligraphyVfxLibrary.Current;
         if(lib)CalligraphyVfxLibrary.Play(lib.frontal,point,entryBossRotation,.9f,1.3f,0,transform);
         MakeSea();MakePlatforms();
@@ -526,6 +544,8 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
     public void Cleanup()
     {
         if(cleaned)return;cleaned=true;CurrentPhase=Phase.Complete;
+        if(StreetGiant==this)StreetGiant=null;
+        townWash?.Dispose();townWash=null;
         if(climber){climber.Cancel();climber.enabled=false;Destroy(climber);}
         if(motor && seaSlowLease!=0)motor.RemoveSpeedMultiplierLease(seaSlowLease);
         seaSlowLease=0;PlayerInSea=false;
@@ -534,9 +554,9 @@ public sealed class CalligraphyInkAvatarUltimate : MonoBehaviour
         foreach(var r in GetComponentsInChildren<Renderer>(true))r.enabled=false;
         foreach(var ps in GetComponentsInChildren<ParticleSystem>(true))ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
         if(shake){shake.enabled=false;Destroy(shake);shake=null;}
-        if(boss){boss.transform.SetPositionAndRotation(entryBoss,entryBossRotation);if(boss.brush)boss.brush.ClearCombatPose();if(boss.ink)boss.ink.Clear();}
+        if(boss){boss.transform.SetPositionAndRotation(entryBoss,entryBossRotation);if(boss.brush)boss.brush.ClearCombatPose();if(boss.ink&&!townDissolve)boss.ink.Clear();}
         if(!impacted && sweepLaunchUntil>Time.time && motor && motor.IsBallistic)motor.ResetMotion();
-        if(impacted && player && !player.IsDead)
+        if(impacted && !townDissolve && player && !player.IsDead)
         {
             Vector3 delta=entryPlayer-player.transform.position;bool wasEnabled=capsule && capsule.enabled;
             if(capsule)capsule.enabled=false;player.transform.position=entryPlayer;

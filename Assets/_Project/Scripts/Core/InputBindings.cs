@@ -10,7 +10,7 @@ public enum GameAction
     Skill1, Skill2, Skill3, Skill4, HealPotion, StaminaPotion, Map,
     SwitchWeapon, BatPowder,
     BowAim, AimConfirm,   // 新的加在最後面：PlayerPrefs 用名字存，但預設表用順序對應
-    VillageMap, LockOn, SwitchTarget // 漁村地圖（巡邏的村丁給的，VillageMapScreen）
+    VillageMap, LockOn, SwitchTarget, UseScroll // 漁村地圖（巡邏的村丁給的，VillageMapScreen）
 }
 
 /// <summary>手把配置：PS4（△ 跳、× 翻滾、R2 衝刺…）或 Xbox（原本的 A 跳、B 翻滾、LB 衝刺…）。兩套各自記住改過的按鍵</summary>
@@ -28,11 +28,8 @@ public static class InputBindings
 {
     public static readonly GameAction[] All = (GameAction[])Enum.GetValues(typeof(GameAction));
 
-    /// <summary>
-    /// 暫時拿掉的動作：技能 2~4（貓躍雙斬、月弧突進、空中十字斬）。按鍵不會發動，設定選單、操作說明、新手教學都不列出來。
-    /// 列舉值留著（PlayerPrefs 照順序對應，刪掉會讓存好的按鍵錯位）；技能本身的程式碼也還在 VoidRendTargetingSkills，要恢復把這裡清空就好
-    /// </summary>
-    public static bool Retired(GameAction a) => a == GameAction.Skill2 || a == GameAction.Skill3 || a == GameAction.Skill4;
+    // 保留既有列舉、PlayerPrefs 索引與玩家設定。三招均使用原欄位。
+    public static bool Retired(GameAction a) => false;
     /// <summary>設定選單要列出來的動作（All 扣掉 Retired）</summary>
     public static readonly GameAction[] Visible = Array.FindAll(All, a => !Retired(a));
 
@@ -43,7 +40,7 @@ public static class InputBindings
         "<Keyboard>/1", "<Keyboard>/2", "<Keyboard>/3", "<Keyboard>/4", "<Keyboard>/q", "<Keyboard>/g", "<Keyboard>/m",
         "<Keyboard>/tab", "<Keyboard>/f",
         "<Mouse>/rightButton", "",   // 拉弓瞄準：跟格擋一樣是右鍵（拿弓時才有作用）；瞄準確認：鍵盤固定用滑鼠左鍵
-        "<Keyboard>/n", "<Keyboard>/l", "<Keyboard>/j",
+        "<Keyboard>/n", "<Keyboard>/l", "<Keyboard>/j", "<Keyboard>/r",
     };
     // 手把預設（括號內是 PS4 的按鍵）：
     //   跳躍 Y（△）、衝刺 RT（R2 按住）、翻滾 A（×）、攻擊 X（□）、格擋 / 盾反 LB（L1）、互動 B（○）、牽引 RB（R1）
@@ -62,6 +59,7 @@ public static class InputBindings
         "<Gamepad>/rightTrigger", "",
         "<Gamepad>/leftTrigger", "<Gamepad>/buttonWest",
         "", "", "",   // 漁村地圖、鎖定、切換目標：保留現有手把配置
+        "<Gamepad>/buttonNorth", // 背包卷軸，場景互動優先
     };
 
     static readonly string[] DefaultPadPS4 =
@@ -73,18 +71,19 @@ public static class InputBindings
         "<Gamepad>/dpad/down", "<Gamepad>/buttonEast",   // 撒石粉 = ○（跟互動同一顆：旁邊有能互動的東西時先互動）
         "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger",
         "", "", "",   // 漁村地圖、鎖定、切換目標：保留現有手把配置
+        "<Gamepad>/dpad/right",
     };
 
     public static string Label(GameAction a) => a switch
     {
         GameAction.Jump => "跳躍", GameAction.Sprint => "衝刺（按住）", GameAction.Roll => "翻滾",
         GameAction.Attack => "攻擊", GameAction.Block => "格擋 / 盾反", GameAction.Interact => "互動",
-        GameAction.Tether => "牽引技能", GameAction.Skill1 => "技能 1 虛空連斬", GameAction.Skill2 => "技能 2 貓躍雙斬",
-        GameAction.Skill3 => "技能 3 月弧突進", GameAction.Skill4 => "技能 4 空中十字斬",
+        GameAction.Tether => "牽引技能", GameAction.Skill1 => "技能 1 虛空連斬", GameAction.Skill2 => "技能 2 流影・踏風回斬",
+        GameAction.Skill3 => "技能 3 墨蓮・回天劍環", GameAction.Skill4 => "技能 4 天瀑・斷嶽",
         GameAction.HealPotion => "治癒藥水", GameAction.StaminaPotion => "精力藥水", GameAction.Map => "小地圖",
         GameAction.SwitchWeapon => "切換武器（刀 / 弓）", GameAction.BatPowder => "撒石粉（擾亂蝙蝠）",
         GameAction.BowAim => "拉弓瞄準（按住）", GameAction.AimConfirm => "瞄準確認 / 射箭",
-        GameAction.VillageMap => "漁村地圖",
+        GameAction.VillageMap => "漁村地圖", GameAction.UseScroll => "使用卷軸",
         GameAction.LockOn => "鎖定 / 解除目標", GameAction.SwitchTarget => "切換鎖定目標",
         _ => a.ToString()
     };
@@ -311,6 +310,8 @@ public static class InputBindings
                 "dpad/up" => "十字 ↑", "dpad/down" => "十字 ↓", "dpad/left" => "十字 ←", "dpad/right" => "十字 →",
                 _ => c
             };
+        // Use the printed key for single letters and digits, including on Zhuyin keyboards.
+        if (device == "<Keyboard>" && c.Length == 1) return c.ToUpperInvariant();
         var key = Resolve(path) as KeyControl;
         if (key != null && !string.IsNullOrEmpty(key.displayName)) return key.displayName;
         return c.Length == 1 ? c.ToUpperInvariant() : char.ToUpperInvariant(c[0]) + c.Substring(1);

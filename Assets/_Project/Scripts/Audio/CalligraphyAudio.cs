@@ -27,6 +27,19 @@ public static class CalligraphyAudio
 
     // ---------------- 共用入口 ----------------
 
+    const string BurstClip="SFX/Magic/void_burst", BoomClip="SFX/Magic/void_explosion", SplashClip=Ink+"ink_splash_l";
+    public static void PreloadDeath()
+    {
+        Load(BurstClip);
+        Load(BoomClip);
+        Load(SplashClip);
+        static void Load(string path)
+        {
+            var clip=GameAudio.Clip(path);
+            if(clip&&clip.loadState==AudioDataLoadState.Unloaded)clip.LoadAudioData();
+        }
+    }
+
     public static void OnVfx(CalligraphyVfxLibrary lib, GameObject prefab, Vector3 at, float scale)
     {
         if (lib == null || prefab == null) return;
@@ -80,9 +93,9 @@ public static class CalligraphyAudio
         else if (prefab == lib.verticalExplosion)
         {
             // 遊墨行者倒下：整個人化成墨爆開
-            Play("deathBurst", "SFX/Magic/void_burst", at, .9f, .8f, 1f);
-            Play("deathBoom", "SFX/Magic/void_explosion", at, .8f, .7f, 1f);
-            Play("deathInk", Ink + "ink_splash_l", at, .8f, .7f, 1f);
+            Play("deathBurst", BurstClip, at, .9f, .8f, 1f);
+            Play("deathBoom", BoomClip, at, .8f, .7f, 1f);
+            Play("deathInk", SplashClip, at, .8f, .7f, 1f);
         }
         else if (prefab == lib.pulse)
         {

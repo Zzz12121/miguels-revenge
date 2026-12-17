@@ -137,6 +137,7 @@ public sealed class TutorialDirector : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        if (items) items.PractisingScroll = false;
         PlayerCombat.OnHitLanded -= OnHit;
         VoidRendSkillDemo.BowVolleyFired -= OnBowVolley;
         if (motor != null) { motor.OnRollStarted -= OnRolled; motor.OnAirDashStarted -= OnAirDashed; }
@@ -233,37 +234,37 @@ public sealed class TutorialDirector : MonoBehaviour
         Add("鎖定目標", () => K(GameAction.LockOn), "面向骷髏騎士鎖定它；再按一次解除", () => cam != null && cam.LockedTarget != null, needs: GameAction.LockOn);
         Add("切換鎖定目標", () => K(GameAction.SwitchTarget), "鎖定中有多個敵人時用來換目標（這裡按一下就好）",
             () => InputBindings.Pressed(GameAction.SwitchTarget), needs: GameAction.SwitchTarget);
-        Add("攻擊", () => K(GameAction.Attack), "連按可以接成連擊，打中敵人 4 下", () => hits >= 4, needs: GameAction.Attack);
-        Add("格擋 / 盾反", () => $"按住 {K(GameAction.Block)}", "面向敵人，擋下它的攻擊", () => blocked,
+        Add("攻擊", () => K(GameAction.Attack), "連按接成連擊，打中骷髏騎士 4 下。\n普攻每命中一個敵人累積 1 格，技能條最多 10 格。", () => hits >= 4, needs: GameAction.Attack);
+        Add("格擋 / 盾反", () => $"按住 {K(GameAction.Block)}", "面向敵人，按住格擋可減傷。攻擊快碰到你時才按，能彈反。\n試著擋下骷髏騎士的一擊。", () => blocked,
             begin: EnemyAggressive, end: EnemyPassive, needs: GameAction.Block);
-        Add("滑剷繞背斬", () => $"{K(GameAction.Roll)} → {K(GameAction.Attack)} → {K(GameAction.Roll)}", "靠近敵人，快速依序按下",
+        Add("滑剷繞背斬", () => $"{K(GameAction.Roll)} → {K(GameAction.Attack)} → {K(GameAction.Roll)}", "靠近敵人後快速連按三鍵，滑到背後連斬四刀。全程無敵。\n不用技能條，命中最多累積 2 格，收招後冷卻 5 秒。",
             () => Playing<ShieldSlideStrike>(s => s.Playing), needs: new[] { GameAction.Roll, GameAction.Attack });
-        Add("跳躍劈擊", () => $"按住 {K(GameAction.Sprint)}，{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，跳起來往下劈",
+        Add("跳躍劈擊", () => $"按住 {K(GameAction.Sprint)}，{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，衝刺起跳後按攻擊，自動蓄勢再往下劈。\n不用技能條，命中能累積格數，收招後冷卻 5 秒。",
             () => Playing<LeapCleaveStrike>(s => s.Playing), needs: new[] { GameAction.Sprint, GameAction.Jump, GameAction.Attack });
-        Add("幻影突進", () => $"{K(GameAction.Jump)} → {K(GameAction.Roll)} → {K(GameAction.Attack)}", "空中閃避途中攻擊",
+        Add("幻影突進", () => $"{K(GameAction.Jump)} → {K(GameAction.Roll)} → {K(GameAction.Attack)}", "跳起後在空中閃避，趁還沒落地按攻擊。\n分身會向前突斬。趁分身還在時再按攻擊，可接剪刀斬。",
             () => combat.IsDashSlash, needs: new[] { GameAction.Jump, GameAction.Roll, GameAction.Attack });
-        Add("長槍：破陣突刺", () => $"按住 {K(GameAction.Sprint)} ＋ {K(GameAction.Attack)}", "已換成長槍，面向敵人突刺",
+        Add("長槍：破陣突刺", () => $"按住 {K(GameAction.Sprint)} ＋ {K(GameAction.Attack)}", "拿長槍對準前方敵人，衝刺中按攻擊，一路貫穿沿途敵人。\n整段無敵，不用技能條，收招後冷卻 1.5 秒。",
             () => Playing<SpearArts>(s => s.Playing), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
             needs: new[] { GameAction.Sprint, GameAction.Attack });
-        Add("長槍：飛身貫地", () => $"{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，跳起來往下刺",
+        Add("長槍：飛身貫地", () => $"{K(GameAction.Jump)} → {K(GameAction.Attack)}", "拿長槍靠近敵人，起跳後攻擊。落地時震傷周圍敵人。\n整段無敵，不用技能條，收招後冷卻 1.8 秒。",
             () => Playing<SpearArts>(s => s.Playing && !motor.IsGrounded), begin: () => PlayerLoadout.Equip(WeaponLoadout.Spear),
             end: UseGreatsword, needs: new[] { GameAction.Jump, GameAction.Attack });
 
         // ── 弓 ──
         Add("切換武器", () => K(GameAction.SwitchWeapon), "在刀和弓之間切換，換成弓", () => PlayerLoadout.Current == WeaponLoadout.BowKnife,
             begin: () => PlayerLoadout.RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, true, -1), needs: GameAction.SwitchWeapon);
-        Add("拉弓射箭", () => $"按住 {K(GameAction.BowAim)} 瞄準，{(Pad ? K(GameAction.AimConfirm) : K(GameAction.Attack))} 射出", "蓄得越久越有力",
+        Add("拉弓射箭", () => $"按住 {K(GameAction.BowAim)} 瞄準，{(Pad ? K(GameAction.AimConfirm) : K(GameAction.Attack))} 射出", "瞄準時持續拉弓，拉得越滿傷害越高。每箭消耗 1 支箭。\n普通箭命中能累積技能條。走近射出的箭可以撿回。",
             () => shot, begin: UseBow, needs: GameAction.BowAim);
-        Add("弓：前衝翻身三連射", () => $"按住 {K(GameAction.Sprint)}，{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，翻過它頭頂時在空中連射三箭",
+        Add("弓：前衝翻身三連射", () => $"按住 {K(GameAction.Sprint)}，{K(GameAction.Jump)} → {K(GameAction.Attack)}", "持弓靠近敵人，翻過頭頂連射三支爆裂箭，落在敵人身後。\n每發扣 1 支箭，整招最多累積 2 格。全程無敵，冷卻 5 秒。",
             () => Playing<BowStunts>(s => s.Current == BowStunts.Stunt.Vault), begin: UseBow,
             needs: new[] { GameAction.Sprint, GameAction.Jump, GameAction.Attack });
-        Add("弓：後翻三連射", () => $"{K(GameAction.Roll)} → {K(GameAction.Attack)} → {K(GameAction.Roll)}", "快速依序按下：往後翻滾、轉身連射三箭、再往後跳開",
+        Add("弓：後翻三連射", () => $"{K(GameAction.Roll)} → {K(GameAction.Attack)} → {K(GameAction.Roll)}", "持弓靠近敵人，快速依序按下三鍵。後翻連射三箭，再跳開。\n每發扣 1 支箭，整招最多累積 2 格。全程無敵，冷卻 5 秒。",
             () => Playing<BowStunts>(s => s.Current == BowStunts.Stunt.Retreat), begin: UseBow,
             needs: new[] { GameAction.Roll, GameAction.Attack });
         Add("弓大招：五連爆裂箭", () => Pad
-                ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取 → 按住 {InputBindings.PadName("leftShoulder")} 拉弓瞄準 → {InputBindings.PadName("rightShoulder")} 射出"
+                ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取後放開 → 按住 {InputBindings.PadName("leftShoulder")} 瞄準 → {InputBindings.PadName("rightShoulder")} 射出"
                 : "按住 1 拉弓瞄準 → 左鍵射出",
-            "對準敵人射出：五支箭依序炸開，敵人會中毒",
+            "普攻命中累積 10 格後才能用，教學會補滿。瞄準敵人射出。\n先落五支流星箭，再直射五箭。爆炸附毒 10 秒。\n每發扣 1 支箭，箭少時優先直射。大招命中不回格。",
             () => BowVolleyDone(), begin: UseBow,
             tick: () => { if (!SkillGauge.Ready && BowVolleyCinematic.Active == null) { SkillGauge.Fill(); gaugeTouched = true; } },
             end: UseGreatsword);
@@ -271,15 +272,20 @@ public sealed class TutorialDirector : MonoBehaviour
         // ── 牽引與技能 ──
         Add("牽引", () => Pad ? $"{K(GameAction.Tether)} 瞄準 → {K(GameAction.Tether)} 拉自己 / {K(GameAction.BowAim)} 拉目標"
                               : $"{K(GameAction.Tether)} 瞄準 → 左鍵鎖定 → 滾輪上拉自己、下拉目標",
-            "對著木樁或敵人試試", () => tether != null && tether.IsExecuting, tick: () => { if (stamina != null && tether != null && !tether.IsExecuting) stamina.Refill(); },
+            "對準木樁把自己拉過去，或選中可拉動的敵人把它拉近。\n牽引不花技能條，練習時會補滿精力。", () => tether != null && tether.IsExecuting, tick: () => { if (stamina != null && tether != null && !tether.IsExecuting) stamina.Refill(); },
             needs: GameAction.Tether);
         AddSkill("技能 1　虛空連斬", GameAction.Skill1, () => Pad
-                ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取 → 按住 {InputBindings.PadName("leftShoulder")} 蓄力 → {InputBindings.PadName("rightShoulder")} 發射"
-                : "按住 1 蓄力 → 左鍵出招");
-        // 技能 2~4 暫時拿掉（InputBindings.Retired）：不教
-        if (!InputBindings.Retired(GameAction.Skill2)) AddSkill("技能 2　貓躍雙斬", GameAction.Skill2, () => SkillKeys(GameAction.Skill2));
-        if (!InputBindings.Retired(GameAction.Skill3)) AddSkill("技能 3　月弧突進", GameAction.Skill3, () => SkillKeys(GameAction.Skill3));
-        if (!InputBindings.Retired(GameAction.Skill4)) AddSkill("技能 4　空中十字斬", GameAction.Skill4, () => SkillKeys(GameAction.Skill4));
+                ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取後放開 → 按住 {InputBindings.PadName("leftShoulder")} 蓄滿 → {InputBindings.PadName("rightShoulder")} 出招"
+                : "按住 1 蓄滿 → 瞄準敵人 → 按滑鼠左鍵");
+        AddSkill("技能 2　流影・踏風回斬", GameAction.Skill2, DashKeys);
+        AddSkill("技能 3　墨蓮・回天劍環", GameAction.Skill3, () => $"面向敵人按 {K(GameAction.Skill3)}，花瓣會自動合擊");
+        AddSkill("技能 4　天瀑・斷嶽", GameAction.Skill4, () => $"對準前方按 {K(GameAction.Skill4)}，自動蓄勢重劈");
+
+        Add("卷軸感應", () => $"看到右下卷軸發光時，按 {K(GameAction.UseScroll)} 展卷",
+            "卷軸有感應才會發亮、輕顫。沒有反應時使用也不會消耗。\n正式冒險中展卷後會自動演出。此處只練習按鍵，不消耗物品。",
+            () => !GameUI.OverlayOpen && InputBindings.Pressed(GameAction.UseScroll),
+            begin: () => items.PractisingScroll = true, end: () => items.PractisingScroll = false,
+            needs: GameAction.UseScroll);
 
         // ── 道具 ──
         Add("治癒藥水", () => K(GameAction.HealPotion), "受傷時喝，恢復生命", () => items.IsDrinking,
@@ -291,7 +297,7 @@ public sealed class TutorialDirector : MonoBehaviour
             begin: () => { if (items.Count(PlayerItems.StaminaPotion) <= 0) items.Add(PlayerItems.StaminaPotion, 1); },
             tick: () => { if (stamina != null && stamina.Stamina01 > .6f) stamina.TrySpendRatio(.3f); },
             needs: GameAction.StaminaPotion);
-        Add("撒石粉", () => K(GameAction.BatPowder), "讓蝙蝠暫時找不到你", () => BatPowder.Active,
+        Add("撒石粉", () => K(GameAction.BatPowder), "撿取發亮的石頭補充石粉，使用一次消耗一份。\n撒出後蝙蝠暫時找不到你。墨蓮也能打散來襲的蝙蝠。", () => BatPowder.Active,
             begin: () => { if (BatPowder.Stock <= 0) BatPowder.AddStone(player); }, needs: GameAction.BatPowder);
 
         // ── 介面 ──
@@ -315,19 +321,42 @@ public sealed class TutorialDirector : MonoBehaviour
             });
     }
 
+    string DashKeys()
+    {
+        string key = K(GameAction.Skill2);
+        var arts = player.GetComponent<PlayerInkArts>();
+        if (arts && arts.Returning) return $"現在再按 {key} 回斬！";
+        if (arts && arts.Playing && arts.Motion == PlayerInkArts.Form.Return) return "回斬成功";
+        if (arts && !arts.Playing && arts.Remaining(PlayerInkArts.Form.Dash) > 0)
+            return $"等踏風亮起再試一次，斬出後再按 {key}";
+        return $"按 {key} 突進，看到「回斬」時再按 {key}";
+    }
+
     void AddSkill(string title, GameAction action, Func<string> keys) =>
-        Add(title, keys, "技能條滿了才能放（打中敵人會累積；這裡自動補滿）", () => SkillDone(action),
+        Add(title, keys, action switch
+        {
+            GameAction.Skill2 => "消耗 3 格，回斬免費。普攻每次命中加 1 格，教學自動補滿。\n朝移動方向突進，打散沿途飛來的攻擊。前方斬擊能擊退老者。\n兩段都無敵、免控，命中能打斷起手。試著連出兩斬。",
+            GameAction.Skill3 => "消耗 6 格。普攻每次命中加 1 格，教學自動補滿。\n五瓣護身，碰到的飛行攻擊和追擊蝙蝠會被打散。\n施放時無敵、免控。命中可斷起手，最後合擊把目標稍微拉近。",
+            GameAction.Skill4 => "消耗 10 格。普攻每次命中加 1 格，教學自動補滿。\n先重劈，再放出一道向前推進的劍氣。趁敵人收招時出手。\n全程免控，仍會受傷。留足血量，收招前可翻滾離開。",
+            _ => "消耗 10 格。普攻每次命中加 1 格，教學自動補滿。\n蓄滿後讓準心對準敵人再出招，瞬身連斬選中的目標。\n提前放開蓄力鍵會取消，不扣格。技能命中不會回格。"
+        }, () => SkillDone(action),
             tick: () =>
             {
-                if (!SkillGauge.Ready && skill != null && !skill.IsPlaying) { SkillGauge.Fill(); gaugeTouched = true; }
+                if (!SkillGauge.Ready && !motor.SwordFootwork && (!skill || !skill.IsPlaying)) { SkillGauge.Fill(); gaugeTouched = true; }
             },
             needs: action == GameAction.Skill1 ? Array.Empty<GameAction>() : new[] { action });
-
-    static string SkillKeys(GameAction a) => Pad ? $"{K(a)} → 右搖桿瞄準 → {K(GameAction.AimConfirm)}" : $"{K(a)} → 滑鼠選敵人 → 左鍵";
 
     /// <summary>這一項的技能放出來、而且整段演完了（演完才換下一項，提示不會蓋在演出上）</summary>
     bool SkillDone(GameAction action)
     {
+        if (action != GameAction.Skill1)
+        {
+            var arts = player.GetComponent<PlayerInkArts>();
+            if (!arts) return false;
+            if (arts.Playing && arts.Action == action &&
+                (action != GameAction.Skill2 || arts.Motion == PlayerInkArts.Form.Return)) castThis = true;
+            return castThis && !arts.Playing;
+        }
         if (skill == null) return true;
         if (skill.IsPlaying && !wasPlaying && lastSkill == action) castThis = true;
         wasPlaying = skill.IsPlaying;
@@ -438,6 +467,7 @@ public sealed class TutorialDirector : MonoBehaviour
     {
         if (!completed && !finished && index >= 0 && index < steps.Count && !unreachable) steps[index].end?.Invoke();
         SkillAimCancellation.Cancel();
+        player.GetComponent<PlayerInkArts>()?.Interrupt();
         if (tether != null) tether.CancelForExternalTransition();
         int target = Mathf.Clamp(i, 0, steps.Count);
         if (target < steps.Count)
@@ -481,7 +511,7 @@ public sealed class TutorialDirector : MonoBehaviour
     void Update()
     {
         if (player == null || enemy == null || finished) return;
-        if (!GameUI.OverlayOpen && !Cinematic && Keyboard.current != null)
+        if (!GameUI.OverlayOpen && !Cinematic && !motor.SwordFootwork && Keyboard.current != null)
         {
             var keyboard = Keyboard.current;
             if (keyboard.enterKey.wasPressedThisFrame) { FinishTutorial(); return; }
@@ -515,7 +545,7 @@ public sealed class TutorialDirector : MonoBehaviour
 
     bool SkipPressed()
     {
-        if (Cinematic) return false;
+        if (Cinematic || motor.SwordFootwork) return false;
         var touchpad = Touchpad;
         return touchpad != null && touchpad.wasPressedThisFrame;
     }
@@ -526,11 +556,15 @@ public sealed class TutorialDirector : MonoBehaviour
     {
         if (index < 0 || GameUI.OverlayOpen || Cinematic) return;
         GUI.depth = -900;
-        const float hud = 262f;   // 左上角血條、招式圖示佔的寬度
-        float w = Mathf.Min(620f, Screen.width - hud - 20f), x = Mathf.Max(hud, (Screen.width - w) * .5f);
+        float hud = Screen.width >= 960 ? 358f : 12f;
+        float w = Mathf.Min(664f, Screen.width - hud - 16f), x = Mathf.Max(hud, (Screen.width - w) * .5f);
         float y = SkillAimCancellation.IsAiming ? 102f : 14f;   // 瞄準時讓開技能的提示（y 24~96）
-        var panel = new Rect(x, y, w, 118f);
-        if (MenuSkin.Available) { DrawCloth(new Rect(x, y, w, 140f)); return; }   // 布的毛邊佔掉上下各十幾 px，布做高一點
+        if (Screen.width < 960) y = Mathf.Max(142f, y);
+        float extra = 0;
+        if (!finished && !unreachable)
+            foreach (char ch in steps[index].hint) if (ch == '\n') extra += 23f;
+        var panel = new Rect(x, y, w, 118f + extra);
+        if (MenuSkin.Available) { DrawCloth(new Rect(x, y, w, 140f + extra)); return; }   // 布的毛邊佔掉上下各十幾 px，布做高一點
         if (finished)
         {
             GameUI.Panel(panel, GameUI.Good);
@@ -542,9 +576,9 @@ public sealed class TutorialDirector : MonoBehaviour
         GameUI.Panel(panel, completed ? GameUI.Good : GameUI.Accent);
         GUI.Label(new Rect(x + 16f, y + 8f, w - 32f, 22f), $"{index + 1} / {steps.Count}", Left(Text(14, GameUI.MutedColor, false)));
         GUI.Label(new Rect(x, y + 8f, w, 22f), s.title, Text(18, completed ? GameUI.Good : GameUI.Accent, true));
-        GUI.Label(new Rect(x + 10f, y + 32f, w - 20f, 36f), completed && !unreachable ? "完成！" : s.keys(), Text(22, completed ? GameUI.Good : Color.white, true));
-        GUI.Label(new Rect(x + 10f, y + 68f, w - 20f, 22f), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Text(15, GameUI.TextColor, false));
-        GUI.Label(new Rect(x + 10f, y + 92f, w - 20f, 20f), SkipHint, Text(12, GameUI.MutedColor, false));
+        Fit(new Rect(x + 10f, y + 32f, w - 20f, 36f), completed && !unreachable ? "完成！" : s.keys(), Text(22, completed ? GameUI.Good : Color.white, true));
+        Fit(new Rect(x + 10f, y + 68f, w - 20f, 22f + extra), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Text(15, GameUI.TextColor, false));
+        Fit(new Rect(x + 10f, panel.yMax - 26f, w - 20f, 20f), SkipHint, Text(12, GameUI.MutedColor, false));
     }
 
     string FinishedHint => $"按 {(Pad ? InputBindings.PadName("start") : "Esc")} 打開選單，可以回主選單";
@@ -584,9 +618,19 @@ public sealed class TutorialDirector : MonoBehaviour
         GUI.Label(new Rect(x + 40f, y + 22f, w - 80f, 22f), $"{index + 1} / {steps.Count}", InkLeft(15, faint));
         Stroke(new Rect(x + w * .5f - 70f, y + 30f, 140f, 12f));
         GUI.Label(new Rect(x, y + 20f, w, 24f), s.title, Ink(20, done ? ink : MenuSkin.Cinnabar, true));
-        GUI.Label(new Rect(x + 10f, y + 45f, w - 20f, 36f), completed && !unreachable ? "完成！" : s.keys(), Ink(24, ink, true));
-        GUI.Label(new Rect(x + 10f, y + 79f, w - 20f, 22f), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Ink(16, ink, false));
-        GUI.Label(new Rect(x + 40f, y + 99f, w - 80f, 20f), SkipHint, Ink(13, faint, false));
+        Fit(new Rect(x + 30f, y + 45f, w - 60f, 36f), completed && !unreachable ? "完成！" : s.keys(), Ink(24, ink, true));
+        Fit(new Rect(x + 30f, y + 79f, w - 60f, panel.height - 118f), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Ink(17, ink, false));
+        Fit(new Rect(x + 40f, panel.yMax - 41f, w - 80f, 20f), SkipHint, Ink(13, faint, false));
+    }
+
+    static void Fit(Rect box, string text, GUIStyle face)
+    {
+        var content = new GUIContent(text);
+        int normal = face.fontSize;
+        float width = face.CalcSize(content).x;
+        if (width > box.width) face.fontSize = Mathf.Max(10, Mathf.FloorToInt(normal * box.width / width));
+        GUI.Label(box, content, face);
+        face.fontSize = normal;
     }
 
     /// <summary>標題底下那一筆朱紅（主畫面選到選項時後面那一筆）</summary>

@@ -183,19 +183,8 @@ public sealed partial class VoidRendSkillDemo : MonoBehaviour
         DrawBowVolleyUI();
     }
 
-    void OnEnable()
-    {
-        skillInputBuffer.Clear();
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ClearSceneSkillInput;
-    }
-
-    void ClearSceneSkillInput(UnityEngine.SceneManagement.Scene previous, UnityEngine.SceneManagement.Scene current)
-        => skillInputBuffer.Clear();
-
     void OnDisable()
     {
-        skillInputBuffer.Clear();
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ClearSceneSkillInput;
         StopAllCoroutines();
         if (IsTargeting) CancelTargeting();
         if (charging) CancelCharge();

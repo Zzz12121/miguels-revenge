@@ -40,6 +40,9 @@ public class PlayerItems : MonoBehaviour
     ThirdPersonController controller;
     PlayerCombat combat;
     float nextUseTime;
+    const string DormantScroll = "卷軸毫無反應。";
+    float scrollBufferUntil = float.NegativeInfinity;
+    Texture2D scrollIcon;
     float messageTime = float.NegativeInfinity;
     string message;
 
@@ -120,6 +123,7 @@ public class PlayerItems : MonoBehaviour
 
     void Update()
     {
+        ScrollInput();
         var kb = Keyboard.current;
         if (kb == null || Time.time < nextUseTime || !CanUse()) return;
         if (InputBindings.Pressed(GameAction.HealPotion)) DrinkPotion();                 // 預設 Q / 手把 R3
@@ -216,6 +220,36 @@ public class PlayerItems : MonoBehaviour
         EndDrink();
     }
 
+    // The tutorial previews the same responsive slot without granting or consuming an item.
+    internal bool PractisingScroll { get; set; }
+
+    // Never carry an input across a pause, pickup, death or the awakening edge.
+    void ScrollInput()
+    {
+        if (PractisingScroll || Count(UnknownScrollPickup.Item) == 0 || !health || health.IsDead ||
+            SkillAimCancellation.IsAiming || BowVolleyCinematic.Active ||
+            !controller || !controller.inputEnabled || Time.timeScale <= 0 || GameUI.OverlayOpen ||
+            StoryDialogue.Active || (GameManager.Instance && GameManager.Instance.IsLoading))
+        {
+            scrollBufferUntil = float.NegativeInfinity;
+            return;
+        }
+        var finale = InkboundFinale.Current;
+        bool shared = InputBindings.PadPressed(GameAction.UseScroll) &&
+                      InputBindings.PadPath(GameAction.Interact) == InputBindings.PadPath(GameAction.UseScroll);
+        if (InputBindings.Pressed(GameAction.UseScroll) && (!shared || !InteractPrompt.HasFocus))
+        {
+            if (!finale || !finale.Awakened)
+            {
+                if (CanUse()) Say(DormantScroll);
+                return;
+            }
+            scrollBufferUntil = Time.unscaledTime + .15f;
+        }
+        if (Time.unscaledTime > scrollBufferUntil || !CanUse() || !finale) return;
+        if (finale.TryActivate(health)) scrollBufferUntil = float.NegativeInfinity;
+    }
+
     void Say(string text)
     {
         message = text;
@@ -225,7 +259,7 @@ public class PlayerItems : MonoBehaviour
     // ---------- 右下角：身上的消耗品；喝藥水時畫面下方顯示進度 ----------
     void OnGUI()
     {
-        if (GameUI.OverlayOpen) return;
+        if (GameUI.OverlayOpen || VitalsHud.Hidden) return;
 
         const float w = 220f, h = 40f, gap = 8f, margin = 24f;
         float x = Screen.width - w - margin;
@@ -254,8 +288,52 @@ public class PlayerItems : MonoBehaviour
             y -= h + gap;
         }
 
+        bool responding = PractisingScroll || InkboundFinale.Current && InkboundFinale.Current.Awakened;
+        if (PractisingScroll || Count(UnknownScrollPickup.Item) > 0)
+        {
+            // Two quiet beats lift the scroll. The bound key and message stay readable between beats.
+            float phase = Mathf.Repeat(Time.time, 1.82f);
+            float beat = Mathf.Max(0, 1 - Mathf.Abs(phase - .24f) / .24f);
+            float echo = Mathf.Max(0, 1 - Mathf.Abs(phase - .61f) / .18f);
+            float pulse = responding ? Mathf.SmoothStep(0, 1, Mathf.Max(beat, .72f * echo)) : 0;
+            var ink = responding ? Color.Lerp(new Color(1f,.74f,.31f),new Color(1f,.97f,.82f),pulse) : StaminaColor;
+            string key = InputBindings.DisplayName(GameAction.UseScroll);
+            if ((key == "—" || string.IsNullOrEmpty(key)) && InputBindings.KeyboardEnabled)
+                key = InputBindings.DisplayName(GameAction.UseScroll, false);
+            float keyWidth = Mathf.Max(26f,GameUI.KeyCap.CalcSize(new GUIContent(key)).x + 10f);
+            float boxWidth = Mathf.Max(w, keyWidth + 160f);
+            var r = new Rect(x+w-boxWidth,y,boxWidth,h);
+            if (responding)
+            {
+                GUI.color = new Color(1f,.72f,.24f,.09f + .24f * pulse);
+                GUI.DrawTexture(new Rect(r.x-3f,y-3f,r.width+6f,h+6f),Texture2D.whiteTexture);
+                GUI.color = Color.white;
+            }
+            GameUI.Panel(r,ink);
+            GameUI.Key(new Rect(r.x + 8 - pulse,y + 8 - pulse,keyWidth + 2*pulse,24f + 2*pulse),key);
+            if (!scrollIcon) scrollIcon = Resources.Load<Texture2D>("FinalChapter/ScrollIcon");
+            GUI.color = ink;
+            float jolt = pulse * Mathf.Sin(phase * 56f) * 2.2f;
+            if (scrollIcon) GUI.DrawTexture(new Rect(r.x + keyWidth + 14f + jolt - 2*pulse,y + 2f - 4*pulse,
+                36 + 4*pulse,36 + 4*pulse),scrollIcon,ScaleMode.ScaleToFit);
+            GUI.Label(new Rect(r.x + keyWidth + 54f,y,r.width - keyWidth - 54f,h),responding ? "展開卷軸" : UnknownScrollPickup.Title,GameUI.Small);
+            GUI.color = Color.white;
+            y -= h + gap;
+            if (responding)
+            {
+                string call = key == "—" ? "請到設定綁定「使用卷軸」" :
+                    PractisingScroll ? $"卷軸有了感應，按【{key}】試著展卷" : $"卷軸感應到一縷劍意，按【{key}】展卷";
+                float span = Mathf.Max(boxWidth,GameUI.SmallRight.CalcSize(new GUIContent(call)).x + 22f);
+                var messageBox = new Rect(x+w-span,y+3,span,h-6);
+                GameUI.Panel(messageBox,ink);
+                messageBox.width -= 11f;
+                GameUI.Shadowed(messageBox,call,GameUI.SmallRight,ink);
+                y -= h + gap;
+            }
+        }
+
         float since = Time.time - messageTime;
-        if (since < 1.5f)
+        if (since < 1.5f && !(responding && message == DormantScroll))
             GameUI.Shadowed(new Rect(Screen.width - 420f - margin, y, 420f, h), message, GameUI.SmallRight,
                             new Color(1f, 1f, 1f, 1f - since / 1.5f));
 

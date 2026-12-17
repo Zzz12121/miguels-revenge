@@ -54,6 +54,11 @@ public sealed class MoveCooldownHud : MonoBehaviour
     readonly bool[] wasCooling = new bool[2];
     GUIStyle center, label;
     Texture2D[] icons;
+    readonly (bool present, float remaining, float total, string glyph, string chord)[] moves = new (bool,float,float,string,string)[2];
+    float nextBindingRead;
+    bool wasSpear, wasPad, wasBow;
+    float interval = Spacing;
+    bool InChapter => health.gameObject.scene.name is "JapaneseVillage" or "DojoArena_ArchitecturePreview" or "ForestIsland" or "InkboundTown_Exploration";
 
     void Awake()
     {
@@ -124,30 +129,51 @@ public sealed class MoveCooldownHud : MonoBehaviour
         if (slide == null && leap == null && !BowMode) return;
         if (RangeInputSettings.IsRange(health)) return;   // 靶場不顯示（跟技能條一樣）
 
-        string N(GameAction a) => InputBindings.DisplayName(a);
-        bool bowMode = BowMode;
-        bool spear = !bowMode && SpearMode;
+        if (Event.current.type != EventType.Repaint) return;
+        bool bowMode = BowMode, spear = !bowMode && SpearMode, chapter = InChapter;
         int[] iconIdx = bowMode ? BowIcons : spear ? SpearIcons : NormalIcons;
-        var moves = bowMode
-            ? new[]
+        bool pad = PadInput.UsingPadRecently;
+        if (Time.unscaledTime >= nextBindingRead || wasSpear != spear || wasBow != bowMode || pad != wasPad || moves[0].chord == null)
+        {
+            string N(GameAction a)
             {
-                (true, bow.CooldownRemainingFor(BowStunts.Stunt.Vault), bow.cooldown, "翻", $"{N(GameAction.Sprint)} + {N(GameAction.Jump)} {N(GameAction.Attack)}"),
-                (true, bow.CooldownRemainingFor(BowStunts.Stunt.Retreat), bow.cooldown, "退", $"{N(GameAction.Roll)} {N(GameAction.Attack)} {N(GameAction.Roll)}"),
+                string name = InputBindings.DisplayName(a);
+                return chapter ? InkKeyGuide.Short(name) : name;
             }
+            string hit = N(GameAction.Attack), roll = N(GameAction.Roll);
+            string run = N(GameAction.Sprint), jump = N(GameAction.Jump);
+            moves[0].chord = bowMode ? $"{run} + {jump} {hit}" : spear ? $"{run} + {hit}" : $"{roll} {hit} {roll}";
+            moves[1].chord = bowMode ? $"{roll} {hit} {roll}" : spear ? $"{jump} {hit}" : $"{run} + {jump} {hit}";
+            wasPad = pad;
+            wasSpear = spear;
+            wasBow = bowMode;
+            nextBindingRead = Time.unscaledTime + .42f;
+        }
+        moves[0] = bowMode
+            ? (true, bow.CooldownRemainingFor(BowStunts.Stunt.Vault), bow.cooldown, "翻", moves[0].chord)
             : spear
-            ? new[]
-            {
-                (true, arts.ChargeRemaining, arts.chargeCooldown, "刺", $"{N(GameAction.Sprint)} + {N(GameAction.Attack)}"),
-                (true, arts.PlungeRemaining, arts.plungeCooldown, "貫", $"{N(GameAction.Jump)} {N(GameAction.Attack)}"),
-            }
-            : new[]
-            {
-                (slide != null, slide != null ? slide.CooldownRemaining : 0f, slide != null ? slide.cooldown : 1f, "盾", $"{N(GameAction.Roll)} {N(GameAction.Attack)} {N(GameAction.Roll)}"),
-                (leap != null, leap != null ? leap.CooldownRemaining : 0f, leap != null ? leap.cooldown : 1f, "劈", $"{N(GameAction.Sprint)} + {N(GameAction.Jump)} {N(GameAction.Attack)}"),
-            };
+            ? (true, arts.ChargeRemaining, arts.chargeCooldown, "刺", moves[0].chord)
+            : (slide, slide ? slide.CooldownRemaining : 0f, slide ? slide.cooldown : 1f, "盾", moves[0].chord);
+        moves[1] = bowMode
+            ? (true, bow.CooldownRemainingFor(BowStunts.Stunt.Retreat), bow.cooldown, "退", moves[1].chord)
+            : spear
+            ? (true, arts.PlungeRemaining, arts.plungeCooldown, "貫", moves[1].chord)
+            : (leap, leap ? leap.CooldownRemaining : 0f, leap ? leap.cooldown : 1f, "劈", moves[1].chord);
 
         float t = Time.unscaledTime;
-        if (Event.current.type == EventType.Repaint)
+        interval = chapter ? 165f : Spacing;
+        if (chapter && InkKeyGuide.Sheet)
+        {
+            Color original = GUI.color;
+            GUI.color = new Color(1, 1, 1, .86f);
+            for (int i = 0; i < 2; ++i)
+            {
+                if (!moves[i].present) continue;
+                Vector2 c = Center(i);
+                GUI.DrawTextureWithTexCoords(new Rect(c.x, c.y - 16, interval - 21f, 32),InkKeyGuide.Sheet,new Rect(0,.5f,1,.5f));
+            }
+            GUI.color = original;
+        }
         {
             // 1. 外圈（+ 沒有圖示時的純色底）
             BeginGL();
@@ -199,6 +225,9 @@ public sealed class MoveCooldownHud : MonoBehaviour
 
         center ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 14, fontStyle = FontStyle.Bold };
         label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontSize = 12 };
+        label.wordWrap = !chapter;
+        label.clipping = TextClipping.Clip;
+        label.alignment = chapter ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft;
         for (int i = 0; i < moves.Length; i++)
         {
             var (has, remaining, _, glyph, keys) = moves[i];
@@ -209,7 +238,15 @@ public sealed class MoveCooldownHud : MonoBehaviour
             string mid = cooling ? (remaining >= 1f ? Mathf.CeilToInt(remaining).ToString() : remaining.ToString("0.0")) : Icon(iconIdx[i]) == null ? glyph : null;   // 有圖示：好了就不寫字
             if (mid != null) Shadowed(new Rect(c.x - R, c.y - R, R * 2f, R * 2f), mid, center);
             label.normal.textColor = cooling ? new Color(1f, 1f, 1f, 0.45f) : new Color(0.85f, 0.93f, 1f, 0.9f);
-            Shadowed(new Rect(c.x + R + 6f, c.y - 10f, Spacing - R * 2f - 10f, 20f), keys, label);
+            var rect = new Rect(c.x + R + 3f, c.y - 10f, interval - R * 2f - 10f, 20f);
+            label.fontSize = chapter ? 13 : 12;
+            if (chapter)
+            {
+                content.text = keys;
+                float w = label.CalcSize(content).x;
+                if (w > rect.width) label.fontSize = Mathf.Max(9, Mathf.FloorToInt(rect.width * 13f / w));
+            }
+            Shadowed(rect, keys, label);
         }
     }
 
@@ -229,7 +266,8 @@ public sealed class MoveCooldownHud : MonoBehaviour
         GL.PopMatrix();
     }
 
-    static Vector2 Center(int i) => new Vector2(Left + R + i * Spacing, Top + R);
+    readonly GUIContent content = new();
+    Vector2 Center(int i) => new Vector2(Left + R + i * interval, Top + R);
 
     static void Shadowed(Rect r, string text, GUIStyle style)
     {

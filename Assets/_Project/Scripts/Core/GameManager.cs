@@ -148,6 +148,8 @@ public class GameManager : MonoBehaviour
             return;
         }
         Instance = this;
+        // Register before the menu validates a saved town checkpoint.
+        if (Application.CanStreamedLevelBeLoaded(InkboundTownJourney.Scene)) InkboundTownJourney.Register();
         transform.SetParent(null);
         DontDestroyOnLoad(gameObject);
         Lives = maxLives;
@@ -197,17 +199,19 @@ public class GameManager : MonoBehaviour
     public bool SaveGame(string reason = null)
     {
         var level = FindLevel(SceneManager.GetActiveScene().name);
-        if (level == null) return false;
+        if (level == null || InkboundFinale.TransactionOpen) return false;
+        // Once the defeat is committed, a saved game must never spawn a second elder.
+        bool returning = level.sceneName == InkboundTownJourney.Scene && StoryProgress.Has(CentipedeCredits.ReturnFlag);
         var state = PlayerState.Capture(PlayerState.FindPlayer()) ?? levelEntryState;
         return SaveSystem.Save(new SaveData
         {
-            sceneName = level.sceneName,
+            sceneName = returning ? VillageReturn.VillageScene : level.sceneName,
             lives = Mathf.Max(1, Lives),
             playTime = PlayTime,
             player = state,
             story = StoryProgress.Capture(),
             lastEvent = string.IsNullOrEmpty(reason) ? "存檔" : reason,
-            hasPosition = SaveSpot.Has,
+            hasPosition = !returning && SaveSpot.Has,
             position = SaveSpot.Position,
             yaw = SaveSpot.Yaw,
         });
@@ -448,6 +452,7 @@ public class GameManager : MonoBehaviour
             var player = PlayerState.FindPlayer();
             if (levelEntryState != null) levelEntryState.Apply(player);
             else levelEntryState = PlayerState.Capture(player);
+            UnknownScrollPickup.RestoreCheckpoint(player);
             if (sceneName == StoryStartScene) storyStartState = PlayerState.Capture(player);
             // 讀檔：回到存檔時站的地方（只有這一次；之後重新挑戰、換場景照原本的出生點）
             if (savedSpotScene == sceneName) PlaceAtSavedSpot();

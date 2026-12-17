@@ -267,7 +267,7 @@ public static partial class InkboundTownBuilder
         if(old){EditorUtility.CopySerialized(surface.navMeshData,old);surface.RemoveData();surface.navMeshData=old;surface.AddData();EditorUtility.SetDirty(old);AssetDatabase.SaveAssetIfDirty(old);}
         else AssetDatabase.CreateAsset(surface.navMeshData,navPath);
         var encounter=town.gameObject.AddComponent<InkboundTownEncounter>();encounter.elder=combat;encounter.player=motor.GetComponent<PlayerHealth>();
-        var agent=elder.AddComponent<UnityEngine.AI.NavMeshAgent>();agent.radius=.42f;agent.height=2;agent.speed=combat.moveSpeed;agent.stoppingDistance=2.8f;agent.angularSpeed=240;
+        var agent=elder.AddComponent<UnityEngine.AI.NavMeshAgent>();agent.enabled=false;agent.radius=.42f;agent.height=2;agent.speed=combat.moveSpeed;agent.stoppingDistance=2.8f;agent.angularSpeed=240;
         encounter.agent=agent;
         var body=elder.AddComponent<InkboundDisturbanceSource>();body.radius=.42f;
         if(combat.brush.brushTip){var tip=combat.brush.brushTip.gameObject.AddComponent<InkboundDisturbanceSource>();tip.shape=InkboundDisturbanceSource.Shape.SweptTip;tip.radius=.5f;tip.onlyWhileMoving=true;tip.minimumSpeed=.7f;}

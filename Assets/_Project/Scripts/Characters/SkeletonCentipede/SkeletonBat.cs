@@ -158,7 +158,15 @@ public class SkeletonBat : MonoBehaviour
                 Vector3 aim = diveTarget.position + diveAim;
                 Vector3 to = aim - transform.position;
                 Steer(to, 0f);
-                transform.position += transform.forward * diveSpeed * dt + wob * dt * 3f;
+                var next = transform.position + transform.forward * diveSpeed * dt + wob * dt * 3f;
+                if (PlayerInkArts.ScatterIncoming(transform.position, next, .31f))
+                {
+                    onHit = null;
+                    CurrentMode = Mode.Disperse;
+                    Destroy(gameObject);
+                    return;
+                }
+                transform.position = next;
                 if (to.magnitude <= hitDistance)
                 {
                     var cb = onHit;

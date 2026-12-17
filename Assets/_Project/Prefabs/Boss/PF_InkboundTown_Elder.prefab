@@ -760,7 +760,7 @@ MonoBehaviour:
   ink: {fileID: 1631732955412500549}
   cloneTemplate: {fileID: 2835637790468908604, guid: cb2ab42acb159b94f8d7d1dfa80246ef, type: 3}
   player: {fileID: 0}
-  maxHealth: 15000
+  maxHealth: 22500
   moveSpeed: 2.8
   meleeDistance: 3.6
   projectileSpeed: 15

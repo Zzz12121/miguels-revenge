@@ -1,335 +1,454 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>Local pigment displacement with stable animated-mesh targets. No collider or damage receiver.</summary>
+/// A visual receiver. Only the wet area around a passing body or brush is transported.
+/// There is no Update on the thousands of dry receivers. InkPigmentWorld queries spatial cells.
 [DefaultExecutionOrder(12000)]
 public sealed class InkboundEcho : MonoBehaviour
 {
     [Header("局部散墨與回流")]
-    [Range(.2f,2f)] public float touchRadius = .88f;
-    [Tooltip("原速下的回流時間參數；數值越大，回復越慢。另乘場景播放速度。")]
-    [Range(.3f,8f)] public float returnSeconds = 1.3f;
-    [Tooltip("個別物件的速度倍率，再乘場景 Ink Playback Speed。1 = 沿用場景設定。")]
+    [Range(.2f,2f)] public float touchRadius=.88f;
+    [Range(.3f,8f)] public float returnSeconds=1.3f;
     [Range(.05f,2f)] public float playbackSpeed=1;
-    [Range(32,320)] public int sampleCount = 176;
-    [Range(.1f,3f)] public float flowStrength = .9f;
-    [Range(.3f,3f)] public float maximumDisplacement = 1.35f;
+    [Range(32,320)] public int sampleCount=176;
+    [Range(.1f,3f)] public float flowStrength=.9f;
+    [Range(.3f,3f)] public float maximumDisplacement=1.35f;
     public Material plumeMaterial;
-    public float Disturbance { get; private set; }
-    public int Contacts { get; private set; }
-    public float MaximumOffset { get; private set; }
-    static readonly List<InkboundEcho> active = new();
-    public static int HighQualityBudget=5,LightweightSamples=32;
-    public bool HighQuality=>detailed&&!lightweight;
-    Transform visitor;
-    PlayerHealth visitorHealth;
+    public float Disturbance {get;private set;}
+    public int Contacts {get;private set;}
+    public float MaximumOffset {get;private set;}
+    public float Offset {get;private set;}
+    public int LiveSamples {get;private set;}
+#if UNITY_EDITOR || FINAL_CHAPTER_CHECKS
+    internal int MovedIn(Bounds region)
+    {
+        if(wet?.sheets==null||!Active)return 0;
+        int moved=0;
+        foreach(var sheet in wet.sheets)
+        {
+            if(sheet?.parcels==null)continue;
+            foreach(var p in sheet.parcels)
+                if(region.Contains(p.anchor)&&(p.position-p.anchor).sqrMagnitude>.000225f&&p.dye>.002f)moved++;
+        }
+        return moved;
+    }
+    internal float WetSpeed()
+    {
+        if(wet?.sheets==null||!Active)return 0;
+        int count=0;
+        float speed=0;
+        foreach(var s in wet.sheets)
+        {
+            if(s?.parcels==null)continue;
+            foreach(var p in s.parcels)
+            {
+                if(p.dye<.032f)continue;
+                speed+=p.velocity.magnitude;
+                count++;
+            }
+        }
+        return count>0?speed/count:0;
+    }
+#endif
+    public bool HighQuality {get;private set;}
+    public int SurfaceCount=>surfaces?.Length??0;
+    public int SkinBakes {get;private set;}
+    public int Fallbacks {get;private set;}
+    public int Returned {get;private set;}
+    public static int HighQualityBudget=6,LightweightSamples=32;
+    internal bool Registered,Moving,Active;
+    internal int Query;
+    internal Bounds Bounds;
     Renderer[] surfaces;
-    MaterialPropertyBlock block;
-    MaterialPropertyBlock plumeBlock;
-    InkboundTownInkSettings settings;
-    SkinnedMeshRenderer skin;
-    MeshFilter staticSurface;
-    Mesh baked, plume;
-    Transform meshSpace;
-    readonly List<Vector3> source = new();
-    readonly List<int> nearbySamples=new();
-    int[] samples;
-    Vector3[] positions, velocities, targets, vertices;
-    Vector2[] uvs, brushData;
-    const int QuadsPerSample=12, VerticesPerSample=QuadsPerSample*4;
-    readonly Vector4[] regionFrom=new Vector4[4],regionTo=new Vector4[4];
-    readonly Vector3[] regionFromLocal=new Vector3[4],regionToLocal=new Vector3[4],regionVelocity=new Vector3[4];
-    readonly float[] regionStrength=new float[4],regionRadius=new float[4];
-    readonly InkboundDisturbanceSource[] regionSources=new InkboundDisturbanceSource[4];
-    Color[] colors;
-    float[] weights;
-    int[] triangles;
-    float nextBake,nextStaticProbe,inkClock;
-    bool wasTouching, detailed,lightweight;
-    MeshRenderer plumeRenderer;
-    static readonly int EchoStrength = Shader.PropertyToID("_EchoStrength");
-    bool crossing;
-    Vector3 crossingStart,lastCrossingDirection;
-    InkboundPassThroughImpact impactPlayer;
-    Transform impactOwner;
-    bool impactEligible;
+    bool skinned;
+    WetArea wet;
+    const int Slots=4;
+    static readonly int FromId=Shader.PropertyToID("_InkFrom"),ToId=Shader.PropertyToID("_InkTo"),
+        StrengthId=Shader.PropertyToID("_EchoStrength"),DirectionId=Shader.PropertyToID("_TouchDirection");
 
-    void Start()
+    struct Contact
     {
-        // Editor domain reload can restore a null private array as an empty array.
-        // Runtime sampling is created only after an actual contact.
-        positions=null;targets=null;velocities=null;samples=null;source.Clear();
-        visitorHealth = PlayerHealth.Find();
-        visitor = visitorHealth ? visitorHealth.transform : null;
-        surfaces = GetComponentsInChildren<Renderer>(true);
-        skin = GetComponentInChildren<SkinnedMeshRenderer>();
-        if (!skin) staticSurface = GetComponentInChildren<MeshFilter>();
-        block = new MaterialPropertyBlock();
-        plumeBlock=new MaterialPropertyBlock();settings=GetComponentInParent<InkboundTownInkSettings>();
-        impactOwner=InkboundPassThroughImpact.Owner(this);
-        impactEligible=skin||staticSurface&&InkboundPassThroughImpact.Eligible(staticSurface.GetComponent<Renderer>(),impactOwner);
+        public Vector3 low,high,first,velocity;
+        public InkboundDisturbanceSource source;
+        public int frame;
+        public float radius,strength,drive,retained,drying;
+    }
+    struct Parcel
+    {
+        public Vector3 native,anchor,position,velocity;
+        public float dye,age,key;
+        public int vertex;
+    }
+    sealed class Samples
+    {
+        public Parcel[] parcels;
+        public Transform space;
+        public SkinnedMeshRenderer skin;
+        public Mesh bake;
+        public List<Vector3> vertices;
+        public float lastBake;
+    }
+    sealed class WetArea
+    {
+        public Contact[] contacts=new Contact[Slots];
+        public Vector4[] from=new Vector4[Slots],to=new Vector4[Slots];
+        public Samples[] sheets;
+        public float clock;
+        public bool wrote,wasTouching;
+        public Vector3 velocity;
+    }
+    void OnEnable()=>InkPigmentWorld.Register(this);
+    void OnDisable()
+    {
+        InkPigmentWorld.Unregister(this);
+        Restore();
+    }
+    void OnDestroy()
+    {
+        if(wet?.sheets==null)return;
+        foreach(var sheet in wet.sheets)if(sheet?.bake)Destroy(sheet.bake);
     }
 
-    void ReadStaticSamples()
+    internal void Prepare()
     {
-        meshSpace=staticSurface.transform;var mesh=staticSurface.sharedMesh;mesh.GetVertices(source);
-        // A table top or cloth panel can have vertices only at its edges. Include interior
-        // samples on broad triangles, so walking through the middle still releases pigment.
-        var triangle=mesh.triangles;
-        for(int i=0;i+2<triangle.Length;i+=3)
+        if(surfaces!=null)return;
+        var owned=new List<Renderer>(2);
+        foreach(var surface in GetComponentsInChildren<Renderer>(true))
         {
-            Vector3 a=source[triangle[i]],b=source[triangle[i+1]],c=source[triangle[i+2]];
-            float edge=Mathf.Max((a-b).magnitude,Mathf.Max((b-c).magnitude,(c-a).magnitude));
-            if(edge<.4f)continue;
-            int divisions=Mathf.Clamp(Mathf.CeilToInt(edge/.35f),2,8);
-            for(int u=1;u<divisions;u++)for(int v=1;v<divisions-u;v++)
-                source.Add(a+(b-a)*(u/(float)divisions)+(c-a)*(v/(float)divisions));
-            source.Add((a+b+c)/3);source.Add((a+b)*.5f);source.Add((a+c)*.5f);source.Add((b+c)*.5f);
+            if(!(surface is MeshRenderer || surface is SkinnedMeshRenderer))continue;
+            if(surface.GetComponentInParent<InkboundEcho>(true)!=this)continue;
+            owned.Add(surface);
+            skinned|=surface is SkinnedMeshRenderer;
+        }
+        surfaces=owned.ToArray();
+        Moving=skinned || GetComponentInParent<NpcRoutine>() || GetComponentInParent<InkboundBoat>() ||
+            GetComponentInParent<InkboundHangingMotion>();
+        Measure();
+    }
+    internal void Measure()
+    {
+        Bounds=surfaces.Length>0&&surfaces[0]?surfaces[0].bounds:new Bounds(transform.position,Vector3.zero);
+        for(int i=1;i<surfaces.Length;i++)if(surfaces[i])Bounds.Encapsulate(surfaces[i].bounds);
+        if(skinned)
+        {
+            // Import bounds sometimes include the entire traveller's route or an outstretched T-pose.
+            var size=Bounds.size;
+            if(size.sqrMagnitude>17 || size.y<.35f)Bounds=new Bounds(transform.position+Vector3.up*.87f,new Vector3(1.38f,1.93f,1.38f));
         }
     }
-    bool FindNearbyStaticSamples()
+    internal void ContactWith(InkboundDisturbanceSource owner, int frame, float radius, float drive, Vector3 wind,Vector3 a,Vector3 b)
     {
-        nearbySamples.Clear();var matrix=meshSpace.localToWorldMatrix;
-        for(int i=0;i<source.Count;i++)
+        EnsureWet();
+        var slots=wet.contacts;
+        int choice=-1;
+        float least=10;
+        for(int k=0;k<Slots;k++)
         {
-            Vector3 p=matrix.MultiplyPoint3x4(source[i]);
-            for(int slot=0;slot<4;slot++)
+            ref var c=ref slots[k];
+            if(c.source==owner && (transform.TransformPoint(c.first)-b).sqrMagnitude<radius*radius*.31f)
+            {choice=k;break;}
+            // Keep old contacts in object space while the wet crest travels away.
+            float rank=c.strength+(c.frame==frame?2:0);
+            if(rank<least){least=rank;choice=k;}
+        }
+        if(choice<0 || (slots[choice].frame==frame && slots[choice].source!=owner))return;
+        ref var selected=ref slots[choice];
+        bool continuing=selected.source==owner&&selected.frame>=frame-1&&
+            (transform.TransformPoint(selected.first)-b).sqrMagnitude<radius*radius*.31f;
+        if(!continuing)
+        {
+            selected.first=transform.InverseTransformPoint(b);
+            selected.strength=Mathf.Min(.59f,drive*.83f);
+        }
+        selected.source=owner;
+        selected.frame=frame;
+        selected.low=transform.InverseTransformPoint(a);
+        selected.high=transform.InverseTransformPoint(b);
+        selected.radius=radius;
+        selected.velocity=continuing?Vector3.Lerp(selected.velocity,wind,.43f):wind;
+        selected.drive=drive;
+    }
+    void EnsureWet()=>wet??=new WetArea();
+
+    static float Random01(ref uint x)
+    {
+        x^=x<<13;x^=x>>17;x^=x<<5;
+        return (x&0xffffff)/16777216f;
+    }
+    void Seed(InkPigmentWorld world)
+    {
+        wet.sheets=new Samples[surfaces.Length];
+        for(int j=0;j<surfaces.Length;j++)
+        {
+            var r=surfaces[j];
+            if(!r)continue;
+            var skin=r as SkinnedMeshRenderer;
+            var filter=r.GetComponent<MeshFilter>();
+            var mesh=skin?skin.sharedMesh:filter?filter.sharedMesh:null;
+            if(!mesh || mesh.vertexCount==0)continue;
+            var set=new Samples{skin=skin,space=r.transform,lastBake=Time.time};
+            wet.sheets[j]=set;
+            var s=r.bounds.size;
+            float area=Mathf.Max(.055f,s.x*s.y+s.y*s.z+s.x*s.z);
+            int count=Mathf.Clamp(Mathf.CeilToInt(area*42),11,sampleCount);
+            if(skin)count=sampleCount;
+            uint rng=0x347E2F43u+(uint)mesh.vertexCount*17u+
+                (uint)(j*829+Mathf.RoundToInt((r.bounds.center.x+r.bounds.center.z*4.7f)*7289));
+            var matrix=set.space.localToWorldMatrix;
+            if(skin)
             {
-                if(regionStrength[slot]<=.01f)continue;
-                float radius=regionRadius[slot]+.22f;
-                if((p-InkboundDisturbanceSource.Closest(p,(Vector3)regionFrom[slot],(Vector3)regionTo[slot])).sqrMagnitude>radius*radius)continue;
-                nearbySamples.Add(i);break;
-            }
-        }
-        return nearbySamples.Count>0;
-    }
-
-    bool BuildSamples()
-    {
-        int requested=lightweight?LightweightSamples:sampleCount;
-        if(positions!=null&&positions.Length>0&&positions.Length!=Mathf.Min(requested,source.Count))
-        {
-            if(plumeRenderer)Destroy(plumeRenderer.gameObject);
-            if(plume)Destroy(plume);if(baked)Destroy(baked);
-            // Destroy is deferred until the frame ends. Never reuse the still-truthy
-            // reference while rebuilding at a different sample quality in this frame.
-            plumeRenderer=null;plume=null;baked=null;
-            positions=null;source.Clear();
-        }
-        if (positions != null && positions.Length>0) return true;
-        if (!plumeMaterial) return false;
-        if (skin) { if(!baked)baked=new Mesh{name="Animated ink echo sample"};skin.BakeMesh(baked); meshSpace=skin.transform; baked.GetVertices(source); }
-        else if (staticSurface && staticSurface.sharedMesh && staticSurface.sharedMesh.isReadable)
-        {if(source.Count==0)ReadStaticSamples();if(!FindNearbyStaticSamples())return false;}
-        if (source.Count==0) return false;
-        int count = Mathf.Min(lightweight?LightweightSamples:sampleCount,source.Count);
-        samples=new int[count]; positions=new Vector3[count]; velocities=new Vector3[count]; targets=new Vector3[count]; weights=new float[count];
-        // Each sample owns a soft pigment card and a short curved filament in one shared mesh.
-        vertices=new Vector3[count*VerticesPerSample]; uvs=new Vector2[count*VerticesPerSample]; brushData=new Vector2[count*VerticesPerSample]; colors=new Color[count*VerticesPerSample]; triangles=new int[count*QuadsPerSample*6];
-        for(int i=0;i<count;i++)
-        {
-            samples[i]=skin?(i*7919+37)%source.Count:nearbySamples[(i*7919+37)%nearbySamples.Count]; targets[i]=positions[i]=meshSpace.TransformPoint(source[samples[i]]);
-            for(int quad=0;quad<QuadsPerSample;quad++)
-            {
-                int q=i*VerticesPerSample+quad*4,t=(i*QuadsPerSample+quad)*6;
-                for(int j=0;j<4;j++)brushData[q+j]=new Vector2(quad<3?quad==2?2:0:1,i*.713f);
-                uvs[q]=new Vector2(0,0);uvs[q+1]=new Vector2(1,0);uvs[q+2]=new Vector2(1,1);uvs[q+3]=new Vector2(0,1);
-                if(quad>=3 && quad<9)
+                set.bake=new Mesh{name="Current pose • ink anchors"};
+                set.bake.MarkDynamic();
+                set.vertices=new List<Vector3>(mesh.vertexCount);
+                skin.BakeMesh(set.bake);SkinBakes++;
+                set.bake.GetVertices(set.vertices);
+                if(set.vertices.Count==0)continue;
+                set.parcels=new Parcel[count];
+                // Uniformly stratified indices cover separate hair, sleeves, hems and footwear.
+                for(int k=0;k<count;k++)
                 {
-                    float start=(quad-3)/6f,end=(quad-2)/6f;
-                    uvs[q]=new Vector2(0,start);uvs[q+1]=new Vector2(1,start);uvs[q+2]=new Vector2(1,end);uvs[q+3]=new Vector2(0,end);
+                    int idx=Mathf.Min(set.vertices.Count-1,(int)((k+Random01(ref rng))*set.vertices.Count/count));
+                    Vector3 p=matrix.MultiplyPoint3x4(set.vertices[idx]);
+                    set.parcels[k]=new Parcel{position=p,anchor=p,vertex=idx,key=Random01(ref rng)};
                 }
-                triangles[t]=q;triangles[t+1]=q+1;triangles[t+2]=q+2;triangles[t+3]=q;triangles[t+4]=q+2;triangles[t+5]=q+3;
+                continue;
+            }
+            set.parcels=new Parcel[count];
+            var points=world.Points;
+            var indices=world.Indices;
+            var areas=world.Areas;
+            points.Clear();indices.Clear();areas.Clear();
+            if(mesh.isReadable)
+            {
+                mesh.GetVertices(points);
+                for(int sub=0;sub<mesh.subMeshCount;sub++)
+                {
+                    if(mesh.GetTopology(sub)!=MeshTopology.Triangles)continue;
+                    mesh.GetTriangles(world.Triangles,sub);
+                    indices.AddRange(world.Triangles);
+                }
+            }
+            float total=0;
+            for(int k=0;k+2<indices.Count;k+=3)
+            {
+                Vector3 a=points[indices[k]];
+                total+=Vector3.Cross(matrix.MultiplyVector(points[indices[k+1]]-a),
+                                     matrix.MultiplyVector(points[indices[k+2]]-a)).magnitude;
+                areas.Add(total);
+            }
+            if(total<=.000001f)Fallbacks++;
+            int triangle=0;
+            for(int k=0;k<count;k++)
+            {
+                Vector3 local;
+                if(total>.000001f)
+                {
+                    float target=(k+Random01(ref rng))*total/count;
+                    while(triangle<areas.Count-1&&areas[triangle]<target)triangle++;
+                    int a=triangle*3;
+                    float v=Mathf.Sqrt(Random01(ref rng));
+                    var b=Vector3.Lerp(points[indices[a+1]],points[indices[a+2]],Random01(ref rng));
+                    local=Vector3.Lerp(points[indices[a]],b,v);
+                }
+                else
+                {
+                    // A non-readable mesh still has a local shell. Preserve proximity, never hide the group.
+                    var x=new Vector3(Random01(ref rng),Random01(ref rng),Random01(ref rng))*2-Vector3.one;
+                    x[k%3]=k%2==0?1:-1;
+                    local=mesh.bounds.center+Vector3.Scale(mesh.bounds.extents,x);
+                }
+                var p=matrix.MultiplyPoint3x4(local);
+                set.parcels[k]=new Parcel{native=local,position=p,anchor=p,key=Random01(ref rng)};
             }
         }
-        var child = new GameObject("Returning ink filaments"); child.transform.SetParent(transform,false);
-        plume=new Mesh{name="Ink echo cards and curved filaments"};plume.MarkDynamic();
-        child.AddComponent<MeshFilter>().sharedMesh=plume;
-        plumeRenderer=child.AddComponent<MeshRenderer>();plumeRenderer.sharedMaterial=plumeMaterial;
-        plumeRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-        plume.vertices=vertices;plume.uv=uvs;plume.uv2=brushData;plume.colors=colors;plume.triangles=triangles;
+    }
+
+    internal bool Simulate(InkPigmentWorld world,int frame,float step,bool high,bool visible)
+    {
+        if(wet==null)return false;
+        float dt=Mathf.Min(.061f,step*Mathf.Clamp(playbackSpeed,.05f,2));
+        wet.clock+=dt;
+        bool touching=false;
+        float strength=0;
+        Vector3 velocity=Vector3.zero;
+        var matrix=transform.localToWorldMatrix;
+        float span=Mathf.Clamp(returnSeconds,.3f,8);
+        for(int k=0;k<Slots;k++)
+        {
+            ref var c=ref wet.contacts[k];
+            if(c.frame==frame&&c.source)
+            {
+                touching=true;
+                c.strength=Mathf.MoveTowards(c.strength,c.drive,dt*14.7f);
+                c.drying=0;
+                c.retained=c.strength;
+            }
+            else
+            {
+                c.source=null;
+                c.drying+=dt/span;
+                c.strength=c.retained*(1-InkGesture.Gate(c.drying,.026f,.592f));
+                if(c.strength<.012f)c.strength=0;
+            }
+            if(c.strength>strength){strength=c.strength;velocity=c.velocity;}
+            Vector3 a=matrix.MultiplyPoint3x4(c.low),b=matrix.MultiplyPoint3x4(c.high);
+            wet.from[k]=new Vector4(a.x,a.y,a.z,c.radius);
+            wet.to[k]=new Vector4(b.x,b.y,b.z,c.strength);
+        }
+        if(touching&&!wet.wasTouching)Contacts++;
+        wet.wasTouching=touching;
+        wet.velocity=Vector3.Lerp(wet.velocity,velocity,dt*21);
+        HighQuality=high;
+        float advective=flowStrength*world.Settings.currentStrength;
+        if(strength<=0&&Offset<.009f)
+        {
+            Restore();Returned++;return false;
+        }
+
+        if(visible&&wet.sheets==null)Seed(world);
+        Offset=0;LiveSamples=0;
+        if(wet.sheets!=null)
+        {
+            foreach(var set in wet.sheets)
+            {
+                if(set?.parcels==null||!set.space)continue;
+                var map=set.space.localToWorldMatrix;
+                int count=set.parcels.Length;
+                int pieces=high?count:Mathf.Min(count,Mathf.Max(8,InkboundEcho.LightweightSamples));
+                if(set.skin&&visible&&Time.time>=set.lastBake+(high?.025f:.079f))
+                {
+                    set.skin.BakeMesh(set.bake);SkinBakes++;
+                    set.bake.GetVertices(set.vertices);
+                    set.lastBake=Time.time;
+                }
+                int salt=0;
+                for(int j=0;j<count;j++)
+                {
+                    ref var p=ref set.parcels[j];
+                    salt+=pieces;
+                    bool selected=salt>=count;
+                    if(selected)salt-=count;
+                    if(!selected&&p.dye<.001f)continue;
+                    if(set.skin&&p.vertex>=set.vertices.Count)continue;
+                    var goal=map.MultiplyPoint3x4(set.skin?set.vertices[p.vertex]:p.native);
+                    Vector3 radial=Vector3.zero,transfer=Vector3.zero;
+                    float influence=0;
+                    if(touching&&selected)
+                    {
+                        for(int k=0;k<Slots;k++)
+                        {
+                            ref var c=ref wet.contacts[k];
+                            if(!c.source)continue;
+                            Vector3 offset=goal-InkboundDisturbanceSource.Closest(goal,wet.from[k],wet.to[k]);
+                            float falloff=1-offset.sqrMagnitude/(c.radius*c.radius);
+                            if(falloff<=0)continue;
+                            float amount=c.strength*falloff*falloff*(3-2*falloff);
+                            if(amount>influence){influence=amount;radial=offset;transfer=c.velocity;}
+                        }
+                    }
+                    if(p.dye<.001f)
+                    {
+                        p.position=goal;p.anchor=goal;
+                        if(influence<=.012f)continue;
+                        p.age=0;
+                        // Shear loose flecks past each other on first contact, then let
+                        // the solver and the changing animated anchor take over.
+                        Vector3 impulse=new(Mathf.Sin(31.42f*p.key),.53f+Mathf.Cos(77*p.key),Mathf.Sin(61*p.key));
+                        p.velocity=(impulse*.77f+radial.normalized*.93f+Vector3.ClampMagnitude(transfer*.301f,2.43f))
+                            *Mathf.Pow(influence,.69f)*advective;
+                    }
+                    var follow=goal-p.anchor;
+                    if(follow.sqrMagnitude>4){p.position=goal;p.velocity=Vector3.zero;}
+                    else p.position+=follow*(1-.88f*Mathf.Clamp01(p.dye*2));
+                    p.anchor=goal;
+
+                    p.age+=dt;
+                    var axis=Vector3.Cross(Vector3.up,transfer);
+                    var direction=axis.sqrMagnitude<.007f?radial.normalized:axis.normalized*Mathf.Sign(Vector3.Dot(radial,axis));
+                    Vector3 flow=p.position;
+                    float phase=wet.clock*3.56f;
+                    // The components are independent of their own axis. The curl is divergence free.
+                    var curl=new Vector3(Mathf.Sin(flow.y*5.3f+phase+flow.z*2.53f),
+                        Mathf.Cos(flow.z*4.14f+flow.x*4.77f-phase*.78f),
+                        Mathf.Sin(flow.x*5.19f-flow.y*3.4f+phase*.62f));
+                    float spin=p.age*(4+2*p.key)+p.key*29.3f;
+                    curl+=new Vector3(Mathf.Sin(flow.z*11.7f+spin),Mathf.Cos(flow.x*13+spin),
+                        Mathf.Cos(flow.y*9-spin))*.627f;
+                    Vector3 carriage=Vector3.ClampMagnitude(transfer*.284f,3.1f);
+                    var jet=(carriage+radial.normalized*.85f+direction*1.11f+curl*1.25f+Vector3.up*.84f);
+                    jet*=advective*influence*(6.36f+5.39f*p.key);
+                    float spring=Mathf.Lerp(99f,32f,Mathf.Clamp01(influence*2.7f))/(span*span);
+                    float drag=1.68f*Mathf.Sqrt(spring);
+                    int steps=dt>.025f?3:dt>.013f?2:1;
+                    float ds=dt/steps;
+                    for(int i=0;i<steps;i++)
+                    {
+                        Vector3 error=goal-p.position;
+                        p.velocity+=(jet+curl*(5.48f*p.dye)+spring*error-drag*p.velocity)*ds;
+                        p.position+=p.velocity*ds;
+                    }
+                    Vector3 separation=p.position-goal;
+                    float distance=separation.magnitude;
+                    if(distance>maximumDisplacement)
+                    {
+                        p.position=goal+separation*(maximumDisplacement/distance);
+                        distance=maximumDisplacement;
+                    }
+                    p.dye=Mathf.MoveTowards(p.dye,influence,dt*(influence>p.dye?13:1.91f/span));
+                    if(distance>.018f)p.dye=Mathf.Max(.002f,p.dye);
+                    if(p.dye<.001f){p.position=goal;p.velocity=Vector3.zero;continue;}
+                    Offset=Mathf.Max(Offset,distance);
+                    LiveSamples++;
+                    if(!visible||distance<.006f)continue;
+                    float alpha=Mathf.Clamp01(p.dye*1.53f+distance*1.09f)*Mathf.SmoothStep(0,1,distance/.079f);
+                    float random=p.key;
+                    float width=(.046f+.093f*Mathf.Min(.76f,distance)+.064f*Mathf.Repeat(random*8.41f,1))*world.Settings.bleedWidth;
+                    world.Stream.DrawWake(p.position,p.velocity,curl,width,alpha,random,p.age,high);
+                }
+            }
+        }
+        MaximumOffset=Mathf.Max(MaximumOffset,Offset);
+        Disturbance=strength;
+        if(strength>0 || wet.wrote)
+        {
+            var block=world.Block;
+            foreach(var r in surfaces)if(r)
+            {
+                r.GetPropertyBlock(block);
+                block.SetVectorArray(FromId,wet.from);block.SetVectorArray(ToId,wet.to);
+                block.SetFloat(StrengthId,strength);
+                block.SetVector(DirectionId,wet.velocity);
+                r.SetPropertyBlock(block);
+            }
+            wet.wrote=true;
+        }
         return true;
     }
 
-    void LateUpdate()
+    void Restore()
     {
-        if (!visitor || Time.deltaTime<=0f) return;
-        if(settings&&settings.useProjectileHitEffect){UpdatePassThrough();return;}
-        float speed=playbackSpeed*(settings?settings.inkPlaybackSpeed:1);
-        float dt=Mathf.Min(Time.deltaTime,.04f)*Mathf.Clamp(speed,.0025f,4);
-        inkClock+=dt;
-        if(!skin&&!detailed&&staticSurface&&!staticSurface.GetComponent<Renderer>().isVisible)return;
-        var bounds=skin?skin.bounds:staticSurface?staticSurface.GetComponent<Renderer>().bounds:new Bounds(transform.position+Vector3.up*.8f,Vector3.one);
-        Vector3 center=bounds.center;float coarseRadius=skin?1.2f:bounds.extents.magnitude;
-        bool touching=false;
-        // Retain each contact's moving local region until it has finished returning.
-        for(int slot=0;slot<4;slot++)
+        Disturbance=Offset=0;LiveSamples=0;Active=false;
+        if(wet==null)return;
+        if(wet.wrote&&surfaces!=null)
         {
-            var owner=regionSources[slot];
-            if(owner && (!owner.isActiveAndEnabled || owner.Intensity<=0 || Vector3.Distance(center,InkboundDisturbanceSource.Closest(center,owner.From,owner.To))>owner.radius+coarseRadius))regionSources[slot]=null;
-        }
-        foreach(var sourceOwner in InkboundDisturbanceSource.Active)
-        {
-            if(!sourceOwner || sourceOwner.Intensity<=0 || Vector3.Distance(center,InkboundDisturbanceSource.Closest(center,sourceOwner.From,sourceOwner.To))>sourceOwner.radius+coarseRadius)continue;
-            int slot=System.Array.IndexOf(regionSources,sourceOwner);
-            if(slot<0)for(int k=0;k<4;k++)if(!regionSources[k] && regionStrength[k]<.08f){slot=k;break;}
-            if(slot>=0)regionSources[slot]=sourceOwner;
-        }
-        for(int slot=0;slot<4;slot++)
-        {
-            var owner=regionSources[slot];
-            if(owner)
+            foreach(var r in surfaces)if(r&&r.HasPropertyBlock())
             {
-                touching=true;regionFromLocal[slot]=transform.InverseTransformPoint(owner.From);regionToLocal[slot]=transform.InverseTransformPoint(owner.To);
-                regionVelocity[slot]=Vector3.Lerp(regionVelocity[slot],owner.Velocity,dt*12);
-                regionRadius[slot]=(owner.radius+.15f)*(touchRadius/.88f);
-                float speedWeight=Mathf.Lerp(.48f,1,Mathf.Clamp01(owner.Velocity.magnitude/6));
-                regionStrength[slot]=Mathf.MoveTowards(regionStrength[slot],Mathf.Clamp01(owner.Intensity*speedWeight),dt*8);
+                // Only echo values are ours; leave animator, LOD and scripted tint overrides intact.
+                var block=InkPigmentWorld.ClearingBlock;
+                r.GetPropertyBlock(block);
+                block.SetFloat(StrengthId,0);
+                block.SetVector(DirectionId,Vector4.zero);
+                r.SetPropertyBlock(block);
             }
-            else {regionStrength[slot]*=Mathf.Exp(-3.4f*dt/Mathf.Max(.1f,returnSeconds));if(regionStrength[slot]<.012f)regionStrength[slot]=0;}
-            Vector3 from=transform.TransformPoint(regionFromLocal[slot]),to=transform.TransformPoint(regionToLocal[slot]);
-            regionFrom[slot]=new Vector4(from.x,from.y,from.z,regionRadius[slot]);regionTo[slot]=new Vector4(to.x,to.y,to.z,regionStrength[slot]);
         }
-        if(touching && !wasTouching)Contacts++;
-        Disturbance=0;for(int slot=0;slot<4;slot++)Disturbance=Mathf.Max(Disturbance,regionStrength[slot]);
-        if(touching&&!detailed&&(skin||Time.time>=nextStaticProbe))
+        wet.wrote=wet.wasTouching=false;
+        wet.velocity=Vector3.zero;
+        System.Array.Clear(wet.contacts,0,Slots);
+        if(wet.sheets==null)return;
+        foreach(var sheet in wet.sheets)
         {
-            nextStaticProbe=Time.time+.15f;
-            lightweight=active.Count>=HighQualityBudget&&!active.Contains(this);
-            if(BuildSamples()){detailed=true;if(!lightweight)active.Add(this);}
-        }
-        wasTouching=touching;
-        foreach(var surface in surfaces)
-        {
-            if(!surface)continue;
-            surface.GetPropertyBlock(block);block.SetVectorArray("_InkFrom",regionFrom);block.SetVectorArray("_InkTo",regionTo);
-            block.SetFloat(EchoStrength,Disturbance);surface.SetPropertyBlock(block);
-        }
-        if(!detailed || positions==null || !plumeRenderer || !plume)return;
-        if(!skin&&touching&&Time.time>=nextStaticProbe)
-        {
-            nextStaticProbe=Time.time+.18f;
-            if(FindNearbyStaticSamples())for(int i=0;i<samples.Length;i++)
-                if(weights[i]<.015f){samples[i]=nearbySamples[(i*7919+37)%nearbySamples.Count];positions[i]=targets[i]=meshSpace.TransformPoint(source[samples[i]]);velocities[i]=Vector3.zero;}
-        }
-        if(Time.time>=nextBake)
-        {
-            nextBake=Time.time+(lightweight?.12f:.05f);
-            if(skin){if(!baked)baked=new Mesh{name="Animated ink echo sample"};skin.BakeMesh(baked);baked.GetVertices(source);}
-            for(int i=0;i<samples.Length;i++)targets[i]=meshSpace.TransformPoint(source[samples[i]]);
-        }
-        Camera camera=Camera.main;Vector3 right=camera?camera.transform.right:Vector3.right,up=camera?camera.transform.up:Vector3.up;
-        var inverse=plumeRenderer.transform.worldToLocalMatrix;
-        for(int i=0;i<positions.Length;i++)
-        {
-            Vector3 delta=Vector3.zero,transfer=Vector3.zero;float influence=0;
-            for(int slot=0;slot<4;slot++)
-            {
-                if(!regionSources[slot])continue;
-                Vector3 nearest=InkboundDisturbanceSource.Closest(targets[i],(Vector3)regionFrom[slot],(Vector3)regionTo[slot]);
-                float local=regionStrength[slot]*(1-Mathf.SmoothStep(.12f,1,Vector3.Distance(targets[i],nearest)/Mathf.Max(.01f,regionRadius[slot])));
-                if(local>influence){influence=local;delta=targets[i]-nearest;transfer=regionVelocity[slot];}
-            }
-            weights[i]=Mathf.MoveTowards(weights[i],influence,dt*(touching?7:1.4f/returnSeconds));
-            float t=inkClock*1.15f;
-            Vector3 pFlow=positions[i];
-            Vector3 curl=new Vector3(Mathf.Sin(t+pFlow.y*3.1f+pFlow.z*1.7f),Mathf.Cos(t*.81f+pFlow.x*2)*.55f,Mathf.Sin(t*.67f-pFlow.y*2));
-            // Advection bends around the capsule, preserving a wake rather than radial explosions.
-            Vector3 lateral=Vector3.Cross(Vector3.up,transfer).normalized*Mathf.Sign(Vector3.Dot(delta,Vector3.Cross(Vector3.up,transfer)));
-            if(influence>.01f)velocities[i]+=(transfer*.48f+delta.normalized*.9f+lateral*.65f+curl*flowStrength)*influence*dt*9;
-            Vector3 offset=positions[i]-targets[i];
-            float spring=touching?8f:21f;
-            velocities[i]+=(curl*weights[i]*flowStrength-spring*offset-velocities[i]*7.8f)*dt;
-            positions[i]+=velocities[i]*dt;
-            Vector3 currentOffset=positions[i]-targets[i];
-            if(currentOffset.magnitude>maximumDisplacement)positions[i]=targets[i]+currentOffset.normalized*maximumDisplacement;
-            // Untouched parts follow the live pose directly; animation motion alone must not
-            // create pigment cards across the entire resident while one shoulder is touched.
-            if(weights[i]<.005f && influence<.005f){positions[i]=targets[i];velocities[i]=Vector3.zero;}
-            MaximumOffset=Mathf.Max(MaximumOffset,Vector3.Distance(positions[i],targets[i]));
-            float opacity=Mathf.Clamp01(weights[i]*2.2f+offset.magnitude*.9f);
-            float size=.065f+weights[i]*.18f;
-            int first=i*VerticesPerSample;
-            Vector3 advect=velocities[i].sqrMagnitude>.01f?velocities[i].normalized:right;
-            Vector3 across=Vector3.Cross(advect,camera?camera.transform.forward:Vector3.forward).normalized;
-            if(across.sqrMagnitude<.1f)across=up;
-            // Three overlapping scales: dense folded core, wet envelope, diluted halo.
-            Card(first,positions[i],right,up,size*.82f,opacity*.9f,inverse);
-            Card(first+4,positions[i]-advect*size*.35f,right,up,size*1.3f,opacity*.31f,inverse);
-            Card(first+8,positions[i]+curl*size*.3f,right,up,size*1.85f,opacity*.04f,inverse);
-            Vector3 origin=positions[i],target=targets[i];
-            Vector3 control=Vector3.Lerp(origin,target,.45f)+curl*weights[i]*.26f;
-            for(int segment=0;segment<6;segment++)
-            {
-                float a=segment/6f,b=(segment+1)/6f;
-                Vector3 p=Quadratic(origin,control,target,a),q=Quadratic(origin,control,target,b);
-                Vector3 width=Vector3.Cross(q-p,camera?camera.transform.forward:Vector3.forward).normalized;
-                float wa=size*.52f*Mathf.Pow(1-a,.8f)+.003f,wb=size*.52f*Mathf.Pow(1-b,.8f)+.002f;
-                PutQuad(first+12+segment*4,p-width*wa,p+width*wa,q+width*wb,q-width*wb,opacity*(.8f-a*.4f),inverse);
-            }
-            Vector3 joint=Quadratic(origin,control,target,.35f),tip=joint+curl*weights[i]*.32f;
-            PutQuad(first+36,joint-across*size*.08f,joint+across*size*.08f,tip+across*.003f,tip-across*.003f,opacity*.34f,inverse);
-            Vector3 branch=Vector3.Lerp(origin,joint,.4f)+across*weights[i]*.18f;
-            PutQuad(first+40,origin-across*.015f,origin+across*.015f,branch+across*.003f,branch-across*.003f,opacity*.22f,inverse);
-            Card(first+44,origin+advect*size*1.5f+curl*.1f,right,up,size*.17f,i%11==0?opacity*.5f:0,inverse);
-
-        }
-        plume.vertices=vertices;plume.colors=colors;plume.RecalculateBounds();
-        plumeBlock.SetFloat("_UseLocalClock",1);plumeBlock.SetFloat("_InkClock",inkClock);plumeRenderer.SetPropertyBlock(plumeBlock);
-        plumeRenderer.enabled=Disturbance>.001f;
-        if(!touching && Disturbance<=0f)
-        {
-            detailed=false;active.Remove(this);plumeRenderer.enabled=false;
-            for(int i=0;i<positions.Length;i++){positions[i]=targets[i];velocities[i]=Vector3.zero;weights[i]=0;}
+            if(sheet?.parcels==null)continue;
+            for(int j=0;j<sheet.parcels.Length;j++)sheet.parcels[j].dye=0;
         }
     }
-    void UpdatePassThrough()
-    {
-        if(!impactEligible)return;
-        if(!impactPlayer)impactPlayer=settings.ImpactPlayer;
-        if(plumeRenderer)plumeRenderer.enabled=false;
-        // Only the player's body crossing an object triggers this replacement. Sword tips,
-        // boss attacks and this effect's own particles cannot trigger it recursively.
-        InkboundDisturbanceSource body=null;
-        foreach(var s in InkboundDisturbanceSource.Active)
-            if(s&&s.transform==visitor&&s.shape==InkboundDisturbanceSource.Shape.BodyCapsule){body=s;break;}
-        if(!body)return;
-        bool inside=false;
-        var bounds=skin?skin.bounds:staticSurface?staticSurface.GetComponent<Renderer>().bounds:new Bounds(transform.position,Vector3.one);
-        Vector3 closest=InkboundDisturbanceSource.Closest(bounds.center,body.From,body.To);
-        float radius=body.radius+.06f;
-        if(bounds.SqrDistance(closest)<radius*radius)
-        {
-            if(skin)inside=true;
-            else if(staticSurface&&staticSurface.sharedMesh&&staticSurface.sharedMesh.isReadable)
-            {
-                if(source.Count==0)ReadStaticSamples();
-                var matrix=staticSurface.transform.localToWorldMatrix;
-                foreach(var vertex in source)
-                {
-                    Vector3 p=matrix.MultiplyPoint3x4(vertex);
-                    if((p-InkboundDisturbanceSource.Closest(p,body.From,body.To)).sqrMagnitude<radius*radius){inside=true;break;}
-                }
-            }
-        }
-        if(inside&&!crossing){crossingStart=visitor.position;Contacts++;}
-        if(inside&&body.Velocity.sqrMagnitude>.01f)lastCrossingDirection=body.Velocity;
-        bool crossed=!inside&&crossing&&(visitor.position-crossingStart).sqrMagnitude>.0144f&&
-            (visitor.position-crossingStart).sqrMagnitude<25;
-        if(inside||crossing)impactPlayer.Contact(this,inside,crossed,lastCrossingDirection);
-        crossing=inside;Disturbance=impactPlayer.IsPlaying(impactOwner)?1:0;
-    }
-    static Vector3 Quadratic(Vector3 a,Vector3 b,Vector3 c,float t)=>Vector3.Lerp(Vector3.Lerp(a,b,t),Vector3.Lerp(b,c,t),t);
-    void Card(int q,Vector3 p,Vector3 right,Vector3 up,float size,float alpha,Matrix4x4 matrix)
-    {PutQuad(q,p-right*size-up*size,p+right*size-up*size,p+right*size+up*size,p-right*size+up*size,alpha,matrix);}
-    void PutQuad(int q,Vector3 a,Vector3 b,Vector3 c,Vector3 d,float alpha,Matrix4x4 matrix)
-    {
-        // A zero-alpha transparent quad still shades every covered pixel. Collapse dormant
-        // samples instead, keeping the local fluid wake without invisible overdraw.
-        if(alpha<.006f)b=c=d=a;
-        vertices[q]=matrix.MultiplyPoint3x4(a);vertices[q+1]=matrix.MultiplyPoint3x4(b);vertices[q+2]=matrix.MultiplyPoint3x4(c);vertices[q+3]=matrix.MultiplyPoint3x4(d);
-        Color color=new Color(.025f,.029f,.032f,alpha);for(int k=0;k<4;k++)colors[q+k]=color;
-    }
-    void OnDisable(){active.Remove(this);detailed=false;if(plumeRenderer)plumeRenderer.enabled=false;if(impactPlayer&&crossing)impactPlayer.Contact(this,false,false,Vector3.zero);crossing=false;}
-    void OnDestroy(){if(baked)Destroy(baked);if(plume)Destroy(plume);}
 }

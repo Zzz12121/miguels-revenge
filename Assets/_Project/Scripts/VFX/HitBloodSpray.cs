@@ -43,6 +43,9 @@ public static class HitBloodSpray
         if (!Enabled || Hold || dealt <= 0f || !(target is Component c) || c == null) return;
         if (target is IImpactSurface s && s.Surface != ImpactSurface.Flesh) return;
         if (System.Array.IndexOf(BleedingTypes, c.GetType().Name) < 0) return;
+        // The three brush arts already paint their own contact, with the direction of the cut.
+        if (PlayerCombat.ReportingSkillHit && CalligraphyAttackContext.Current.skill is 2 or 3 or 4 &&
+            InkboundSumi.At(c) && c.GetComponentInParent<CalligraphyBossCombat>()) return;
         if (Time.unscaledTime < nextAt) return;
         nextAt = Time.unscaledTime + MinInterval;
 

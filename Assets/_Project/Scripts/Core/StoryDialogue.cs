@@ -39,11 +39,12 @@ public class StoryDialogue : MonoBehaviour
     int index;
     float lineStart;
     float prevTimeScale = 1f;
+    bool autoplay, priorInput;
     ThirdPersonController controller;
     Transform leftWho, rightWho;
 
     /// <summary>播放一段劇情對話（已經有對話在播的話排在它後面）</summary>
-    public static void Play(IList<Line> lines, System.Action onDone = null)
+    public static void Play(IList<Line> lines, System.Action onDone = null, bool autoplay = false)
     {
         if (lines == null || lines.Count == 0) { onDone?.Invoke(); return; }
         if (current != null)
@@ -51,11 +52,12 @@ public class StoryDialogue : MonoBehaviour
             // 前一段播完再接著播
             var prev = current.onDone;
             var copy = new List<Line>(lines);
-            current.onDone = () => { prev?.Invoke(); Play(copy, onDone); };
+            current.onDone = () => { prev?.Invoke(); Play(copy, onDone, autoplay); };
             return;
         }
         var go = new GameObject("StoryDialogue");
         current = go.AddComponent<StoryDialogue>();
+        current.autoplay = autoplay;
         current.Begin(new List<Line>(lines), onDone);
     }
 
@@ -79,6 +81,7 @@ public class StoryDialogue : MonoBehaviour
         }
         if (controller != null)
         {
+            priorInput=controller.inputEnabled;
             controller.LockActions();
             controller.inputEnabled = false;
         }
@@ -115,11 +118,12 @@ public class StoryDialogue : MonoBehaviour
         var mouse = Mouse.current;
         bool next = (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
                  || (mouse != null && mouse.leftButton.wasPressedThisFrame) || PadInput.ConfirmPressed;
+        if (autoplay && Time.unscaledTime-lineStart >= Mathf.Clamp(1.3f + lines[index].text.Length*.096f,2.2f,9f)) next=true;
         if (!next) return;
 
         if (VisibleChars() < lines[index].text.Length)
         {
-            lineStart = -9999f; // 文字還在跑：先整句顯示
+            lineStart = autoplay ? Time.unscaledTime - lines[index].text.Length / charsPerSecond : -9999f; // 文字還在跑：先整句顯示
             return;
         }
         index++;
@@ -140,7 +144,7 @@ public class StoryDialogue : MonoBehaviour
             controller.UnlockActions();
             controller.SuppressJump(0.3f);
             var hp = controller.GetComponent<PlayerHealth>();
-            if (hp == null || !hp.IsDead) controller.inputEnabled = true;
+            if (hp == null || !hp.IsDead) controller.inputEnabled = !autoplay || priorInput;
         }
         Destroy(gameObject);
         onDone?.Invoke();
@@ -173,6 +177,7 @@ public class StoryDialogue : MonoBehaviour
         GUI.color = GameUI.Ink;
         GUI.Label(new Rect(box.x + 24f, box.y + 46f, box.width - 48f, 80f), line.text.Substring(0, n), GameUI.Body);
 
+        if (autoplay) { GUI.color=Color.white; return; }
         bool done = n >= line.text.Length;
         float a = done ? 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 6f) : 0.4f;
         var right = GameUI.SmallRight;
@@ -283,6 +288,9 @@ public class DialoguePortraits : MonoBehaviour
         // 倒著拿：被別人 RequireComponent 的腳本通常排在前面
         var scripts = copy.GetComponentsInChildren<MonoBehaviour>(true);
         for (int i = scripts.Length - 1; i >= 0; i--) DestroyImmediate(scripts[i]);
+        // 頭像不在可走區。若先把替身掛到活動物件，尋路元件會把它吸回城裡。
+        foreach (var c in copy.GetComponentsInChildren<UnityEngine.AI.NavMeshAgent>(true)) DestroyImmediate(c);
+        foreach (var c in copy.GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>(true)) DestroyImmediate(c);
         foreach (var c in copy.GetComponentsInChildren<Animator>(true)) DestroyImmediate(c);
         foreach (var c in copy.GetComponentsInChildren<CharacterController>(true)) DestroyImmediate(c);
         foreach (var c in copy.GetComponentsInChildren<Collider>(true)) DestroyImmediate(c);
@@ -294,6 +302,7 @@ public class DialoguePortraits : MonoBehaviour
         foreach (var t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = PortraitLayer;
 
         // 每個替身隔開 200 公尺，放在地圖下方
+        copy.SetActive(false);
         copy.transform.SetParent(stage, false);
         copy.transform.position = new Vector3(stageCount++ * 200f, -5000f, 0f);
         copy.transform.rotation = Quaternion.Euler(0f, target.eulerAngles.y, 0f);
@@ -389,6 +398,14 @@ public class DialoguePortraits : MonoBehaviour
         }
 
         Transform subject = Subject(s.target);
+        bool onStage = subject != s.target;
+        if (onStage) subject.gameObject.SetActive(true);
+        try { RenderPortrait(s, cam, subject); }
+        finally { if (onStage && subject) subject.gameObject.SetActive(false); }
+    }
+
+    void RenderPortrait(Slot s, Camera cam, Transform subject)
+    {
         renderers.Clear();
         foreach (var r in subject.GetComponentsInChildren<Renderer>())
         {
