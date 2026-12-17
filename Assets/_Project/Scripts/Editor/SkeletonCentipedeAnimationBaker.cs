@@ -1028,7 +1028,7 @@ public static class SkeletonCentipedeAnimationBaker
         var health = instance.GetComponent<BossHealth>();
         if (health == null) health = instance.AddComponent<BossHealth>();
         health.bossName = "百足駭骨";
-        health.maxHealth = 6000f;
+        health.maxHealth = 9000f;   // 原本 6000，×1.5
     }
 
     // ───────────────────────── 工具 ─────────────────────────

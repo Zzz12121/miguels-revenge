@@ -12,6 +12,11 @@ public sealed class ArrowRecover : MonoBehaviour
 {
     [Tooltip("射中敵人之後斷掉、撿不回來的機率")]
     public float breakChance = 0.2f;
+    /// <summary>
+    /// 這支箭不留撿得回來的箭（例如弓大招一次射好幾支、只扣一支箭：只有其中一支留下來）。
+    /// 不要用 Destroy(ArrowRecover) 取代：Destroy 會馬上觸發 OnDestroy，在射出的位置（玩家腳邊）掉一支箭
+    /// </summary>
+    [HideInInspector] public bool noPickup;
 
     PlayerArrow arrow;
     Transform startParent;
@@ -48,6 +53,7 @@ public sealed class ArrowRecover : MonoBehaviour
     void StyleTrail()
     {
         var trail = GetComponent<TrailRenderer>();
+        if (arrow != null && arrow.volley) { trailStyled = true; return; }   // 技能的箭有自己的彩色軌跡，不換成木頭色
         if (trail == null) { trailStyled = Time.time - spawnTime > 0.5f; return; } // 尾巴還沒加上去：下一幀再試
         trailStyled = true;
         trail.time = 0.06f;
@@ -66,6 +72,7 @@ public sealed class ArrowRecover : MonoBehaviour
         if (transform.parent != startParent) // PlayerArrow.Stick：插在打到的東西上
         {
             done = true;
+            if (noPickup) return;
             ArrowPickup.SpawnStuck(transform.position, transform.rotation, transform.parent);
             foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false; // 原本的箭過幾秒才刪，先藏起來
             return;
@@ -74,9 +81,16 @@ public sealed class ArrowRecover : MonoBehaviour
         lastRot = transform.rotation;
     }
 
+    /// <summary>箭在這裡打中 / 炸開（PlayerArrow.Explode）：撿得回來的箭照這個位置掉在敵人身邊，不用上一幀的位置</summary>
+    public void HitAt(Vector3 point)
+    {
+        lastPos = point - transform.forward * 0.4f;
+        lastRot = transform.rotation;
+    }
+
     void OnDestroy()
     {
-        if (done || quitting || !gameObject.scene.isLoaded || arrow == null) return;
+        if (done || noPickup || quitting || !gameObject.scene.isLoaded || arrow == null) return;
         if (Time.time - spawnTime >= arrow.lifeTime - 0.05f) return;           // 飛太遠，沒打到東西
         if (lastPos.y < arrow.waterLevel + 0.3f) return;                         // 掉進水裡
         // 射中了目標（PlayerArrow 打中就刪掉自己）

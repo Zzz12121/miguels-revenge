@@ -612,16 +612,20 @@ public partial class PlayerCombat : MeleeCombat
 
     /// <summary>技能自己造成傷害之後呼叫：跟普攻打中一樣算進打擊回饋（頓幀、震動、音效、戰鬥紀錄、能力加成）</summary>
     /// <param name="countsAsSkill">true = 技能打的（不累積技能條）；false = 一般招式（例如 × □ × 滑剷繞背斬），跟普攻一樣累積</param>
-    public void ReportSkillHit(float dealt, IDamageable target, Vector3 point, bool heavy, bool countsAsSkill = true)
+    /// <param name="gainsGauge">false = 一般招式這一下不累積技能條（例如繞背斬、弓的連擊技一次最多累積兩格）</param>
+    public void ReportSkillHit(float dealt, IDamageable target, Vector3 point, bool heavy, bool countsAsSkill = true, bool gainsGauge = true)
     {
         ReportingSkillHit = countsAsSkill;   // 技能條（SkillGauge）只算普攻 / 一般招式：技能打的不累積
+        ReportingNoGauge = !gainsGauge;
         try
         {
             AfterHit(dealt, target);
             OnHitLanded?.Invoke(target, point, dealt, heavy);
         }
-        finally { ReportingSkillHit = false; }
+        finally { ReportingSkillHit = false; ReportingNoGauge = false; }
     }
+    /// <summary>正在回報的這一下不累積技能條（SkillGauge 用）</summary>
+    public static bool ReportingNoGauge { get; private set; }
     /// <summary>正在回報技能造成的傷害（OnDealtHit 的接收者用來分辨普攻 / 技能）</summary>
     public static bool ReportingSkillHit { get; private set; }
 
@@ -763,7 +767,7 @@ public partial class PlayerCombat : MeleeCombat
     void UpdateBow()
     {
         bool locked = Cursor.lockState == CursorLockMode.Locked;
-        bool aim = locked && InputBindings.Held(GameAction.BowAim);   // 預設 滑鼠右鍵 / 手把 L2
+        bool aim = locked && (InputBindings.Held(GameAction.BowAim) || volleyAiming);   // 預設 滑鼠右鍵 / 手把 L2；大招五連箭瞄準中也算
         if (aim != IsAimingBow)
         {
             IsAimingBow = aim;
@@ -772,6 +776,7 @@ public partial class PlayerCombat : MeleeCombat
             OnBowAim?.Invoke(aim);
         }
         if (IsAimingBow) FaceCamera();
+        if (volleyAiming) return;   // 大招五連箭瞄準中：發射由 VoidRendSkillDemo（VoidRendBowVolley）處理，不射普通箭
 
         // 射箭：攻擊鍵（滑鼠左鍵 / □），或拉弓瞄準中按「瞄準確認」（手把 R2；沒瞄準時 R2 是衝刺，不射）
         bool fire = InputBindings.Pressed(GameAction.Attack) || (IsAimingBow && InputBindings.PadPressed(GameAction.AimConfirm));
@@ -788,7 +793,65 @@ public partial class PlayerCombat : MeleeCombat
         if (f.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(f);
     }
 
-    void ShootArrow()
+    /// <summary>拿弓時的大招（五連爆裂箭）瞄準中：當成按住拉弓，但普通射箭鍵不射（VoidRendBowVolley 設定）</summary>
+    [System.NonSerialized] public bool volleyAiming;
+    /// <summary>上一支箭瞄準的那一點（準心打到的地方）：五連箭往這裡收攏</summary>
+    public Vector3 LastAimPoint { get; private set; }
+
+    /// <summary>現在準心對到的那一點（還沒射箭也算）：鏡頭正中間往前打一條線，第一個不是自己的東西；什麼都沒打到 = 前方 150 公尺</summary>
+    public Vector3 LastAimPointOrAhead()
+    {
+        var cam = Camera.main;
+        Ray ray = cam != null ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) : new Ray(transform.position + Vector3.up, transform.forward);
+        Vector3 best = ray.GetPoint(150f); float bestD = float.MaxValue;
+        foreach (var h in Physics.RaycastAll(ray, 150f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (h.collider.transform.IsChildOf(transform) || ArrowPassThrough.On(h.collider)) continue;
+            if (h.distance < bestD) { bestD = h.distance; best = h.point; }
+        }
+        return best;
+    }
+
+    void ShootArrow() => FireArrow(0f, false);
+
+    /// <summary>
+    /// 大招五連箭的其中一支：往準心射、水平偏 yawDegrees 度，不散佈、不扣箭（OnBowShot 由呼叫的人決定要不要觸發）。
+    /// 回傳射出去的箭，讓呼叫的人設定爆炸 / 軌跡
+    /// </summary>
+    public PlayerArrow FireVolleyArrow(float yawDegrees) => FireArrow(yawDegrees, true);
+
+    /// <summary>
+    /// 弓的連擊技（BowStunts）：不管準心，直接往 aimPoint（敵人身上）射一支箭。換外觀（OnArrowSpawned）之後再對準 aimPoint。
+    /// 不扣箭、不播拉弓動畫（呼叫的人用 NotifyVolleyShot）
+    /// </summary>
+    public PlayerArrow FireArrowAt(Vector3 aimPoint)
+    {
+        Vector3 origin = transform.position + Vector3.up * 0.5f + transform.forward * 0.6f;
+        Vector3 dir = (aimPoint - origin).sqrMagnitude > 0.01f ? (aimPoint - origin).normalized : transform.forward;
+        LastAimPoint = aimPoint;
+        var arrowObj = EnemyBoat.CreateArrow(origin, dir);
+        Destroy(arrowObj.GetComponent<Collider>());
+        var arrow = arrowObj.AddComponent<PlayerArrow>();
+        arrow.velocity = dir * arrowSpeed;
+        arrow.owner = transform;
+        arrow.ownerBoat = transform.parent;
+        arrow.shooter = this;
+        if (FindFirstObjectByType<VikingBoat>() == null) arrow.waterLevel = float.NegativeInfinity;
+        OnArrowSpawned?.Invoke(arrowObj);
+        Vector3 to = aimPoint - arrowObj.transform.position;
+        if (to.sqrMagnitude > 0.01f)
+        {
+            arrow.velocity = to.normalized * arrowSpeed;
+            arrowObj.transform.rotation = Quaternion.LookRotation(to);
+        }
+        GameAudio.Play("SFX/RPG/drawKnife3", origin, 0.6f, 1.7f, 0.08f, 0.5f, 30f);
+        return arrow;
+    }
+
+    /// <summary>大招五連箭射完：通知動畫 / 箭數（整輪只算射一支）</summary>
+    public void NotifyVolleyShot() { nextArrowTime = Time.time + arrowCooldown; OnBowShot?.Invoke(); }
+
+    PlayerArrow FireArrow(float yawDegrees, bool volley)
     {
         nextArrowTime = Time.time + arrowCooldown;
         faceAimUntil = Time.time + 0.5f;
@@ -799,7 +862,7 @@ public partial class PlayerCombat : MeleeCombat
         Vector3 target;
         // 往畫面正中央（準心）射：從鏡頭打一條線，找第一個不是自己 / 自己船的東西
         Ray ray = cam != null ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)) : new Ray(origin, transform.forward);
-        float spread = IsAimingBow ? aimedSpread : hipFireSpread;
+        float spread = volley ? 0f : IsAimingBow ? aimedSpread : hipFireSpread;
         if (spread > 0f)
         {
             // 沒瞄準（或沒蓄滿力）：準心附近隨機偏一點
@@ -818,6 +881,7 @@ public partial class PlayerCombat : MeleeCombat
         }
 
         Vector3 dir = (target - origin).normalized;
+        LastAimPoint = target;
         var arrowObj = EnemyBoat.CreateArrow(origin, dir);
         Destroy(arrowObj.GetComponent<Collider>()); // 玩家的箭用射線判定，不需要觸發碰撞體
         var arrow = arrowObj.AddComponent<PlayerArrow>();
@@ -825,23 +889,31 @@ public partial class PlayerCombat : MeleeCombat
         arrow.owner = transform;
         arrow.ownerBoat = boat;
         arrow.shooter = this;
-        arrow.damage = arrowDamage * damageMultiplier;
+        arrow.damage = arrowDamage * damageMultiplier * (volley ? 1f : BowCombatRules.NormalArrowScale);   // 拿弓的普通箭：一倍攻擊 = 揮砍 ×0.8（PlayerLoadout 依拉弓力道設定 arrowDamage）
         // 海面判定（箭低於 waterLevel 就當成掉進海裡）只有船戰用得到：在陸地上地面大約在 y = 0，
         // 瞄準敵人胸口的箭一往下掉就會被當成落海、還沒碰到敵人就消失
         if (FindFirstObjectByType<VikingBoat>() == null) arrow.waterLevel = float.NegativeInfinity;
         OnArrowSpawned?.Invoke(arrowObj);
+        // 五連箭：先照正中間射（PlayerLoadout 換外觀時會對齊拉弓那條線 / 輔助瞄準），之後再轉到扇形的角度
+        if (yawDegrees != 0f)
+        {
+            arrow.velocity = Quaternion.AngleAxis(yawDegrees, Vector3.up) * arrow.velocity;
+            if (arrow.velocity.sqrMagnitude > 0.01f) arrowObj.transform.rotation = Quaternion.LookRotation(arrow.velocity);
+        }
 
-        GameAudio.Play("SFX/RPG/drawKnife3", origin, 0.85f, 1.6f, 0.08f, 0.5f, 30f);
+        GameAudio.Play("SFX/RPG/drawKnife3", origin, volley ? 0.4f : 0.85f, 1.6f, 0.08f, 0.5f, 30f);
         CombatVFX.Puff(origin, dir, new Color(0.9f, 0.95f, 1f, 0.5f));
-        OnBowShot?.Invoke();
+        if (!volley) OnBowShot?.Invoke();
+        return arrow;
     }
 
     /// <summary>PlayerArrow 射中東西時呼叫：valid = 射中船員（準心閃紅色 ✕），false = 射到船身</summary>
-    public void NotifyArrowHit(bool valid)
+    /// <param name="dealtHit">false = 只顯示命中的準心提示，不算一次普攻命中（弓大招的爆炸不累積技能條；連擊技已經用 ReportSkillHit 算過一次）</param>
+    public void NotifyArrowHit(bool valid, bool dealtHit = true)
     {
         hitMarkerTime = Time.time;
         hitMarkerValid = valid;
-        if (valid) OnDealtHit?.Invoke(arrowDamage, null);
+        if (valid && dealtHit) OnDealtHit?.Invoke(arrowDamage, null);
     }
 
     /// <summary>不顯示畫面下方船戰用的射箭說明（日式村莊的弓由 PlayerLoadout 打開這個）</summary>

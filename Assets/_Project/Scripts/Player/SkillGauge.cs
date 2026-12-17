@@ -125,6 +125,7 @@ public sealed class SkillGauge : MonoBehaviour
     void OnDealtHit(float damage, IDamageable target)
     {
         if (PlayerCombat.ReportingSkillHit) return;   // 技能打中的不算
+        if (PlayerCombat.ReportingNoGauge) return;    // 一般招式超過這次可以累積的格數（繞背斬、弓的連擊技最多兩格）
         if (target != null && (target.IsDead && damage <= 0f)) return;
         Gain(1f / HitsToFill);
     }
@@ -288,4 +289,13 @@ public static class SkillDamageCap
         // 三階段的分身不設上限（技能可以整條打掉），只有本體有 30% 上限
         return boss.TryGetComponent(out SkeletonCentipedeBossAI ai) && !ai.IsClone ? boss : null;
     }
+}
+
+/// <summary>一次招式最多累積幾格技能條（同一招射出去的好幾支箭共用一個）</summary>
+public sealed class GaugeBudget
+{
+    public int Left;
+    public GaugeBudget(int hits) { Left = hits; }
+    /// <summary>這一下還可以累積嗎（可以的話用掉一格）</summary>
+    public bool Take() { if (Left <= 0) return false; Left--; return true; }
 }

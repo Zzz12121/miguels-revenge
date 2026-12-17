@@ -94,6 +94,13 @@ public sealed partial class VoidRendSkillDemo
         if (Keyboard.current == null && !PadInput.Connected) return;
         if (Time.timeScale <= 0f) return;
 
+        // 拿弓時的大招：五連爆裂箭瞄準中（VoidRendBowVolley）
+        if (bowVolleyAiming)
+        {
+            UpdateBowVolley();
+            return;
+        }
+
         // 技能 1：按住 1 蓄力（蓄力中會鎖住跳躍 / 翻滾，所以要在下面的 ActionsLocked 檢查之前處理）
         if (charging)
         {
@@ -130,7 +137,7 @@ public sealed partial class VoidRendSkillDemo
             // 技能 1：鍵盤固定「按住 1 蓄力、左鍵出招」
             // 技能 2~4：預設 2~4 / 手把十字鍵 ← → ↓，可以在暫停選單「設定」裡改
             // 手把：L1 + R1 一起按（或十字鍵 ↑）選技能 1 → 放開 → 按住 L1 蓄力瞄準 → R1 發射（見 VoidRendCharge）
-            if (Keyboard.current != null && InputBindings.KeyboardEnabled && Keyboard.current.digit1Key.wasPressedThisFrame) { SetPadVoidRendArmed(false); if (PlayerSkillAvailability.TryUse()) BeginCharge(); }
+            if (Keyboard.current != null && InputBindings.KeyboardEnabled && Keyboard.current.digit1Key.wasPressedThisFrame) { SetPadVoidRendArmed(false); if (PlayerSkillAvailability.TryUse()) { if (BowEquipped) BeginBowVolley(false); else BeginCharge(); } }
             else if (UpdatePadVoidRendSelection()) { }
             else if (PressedTargetSkill() is var skill && skill != PreviewSkill.None) BeginTargeting(skill);
             else UpdatePracticeMovement();

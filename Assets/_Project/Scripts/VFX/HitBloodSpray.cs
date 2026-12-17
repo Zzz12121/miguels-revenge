@@ -24,10 +24,12 @@ public static class HitBloodSpray
     static readonly System.Collections.Generic.Dictionary<Component, float> sizeScale = new System.Collections.Generic.Dictionary<Component, float>();
 
     static float nextAt;
+    /// <summary>暫時不噴（多段招式想把血留到最後一起爆時用，例如水平四方斬）</summary>
+    public static bool Hold;
     static Transform player;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { nextAt = 0f; player = null; sizeScale.Clear(); }
+    static void ResetStatics() { nextAt = 0f; player = null; Hold = false; sizeScale.Clear(); }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Install()
@@ -38,7 +40,7 @@ public static class HitBloodSpray
 
     static void Handle(IDamageable target, Vector3 point, float dealt, bool heavy)
     {
-        if (!Enabled || dealt <= 0f || !(target is Component c) || c == null) return;
+        if (!Enabled || Hold || dealt <= 0f || !(target is Component c) || c == null) return;
         if (target is IImpactSurface s && s.Surface != ImpactSurface.Flesh) return;
         if (System.Array.IndexOf(BleedingTypes, c.GetType().Name) < 0) return;
         if (Time.unscaledTime < nextAt) return;
@@ -61,6 +63,60 @@ public static class HitBloodSpray
         Vector3 dir = side + Vector3.up * 0.55f + away * 0.35f;
         float strength = (target.IsDead ? FinishStrength : heavy ? HeavyStrength : LightStrength) * SizeScale(c);
         BloodSprayVFX.Spawn(at, dir, strength);
+    }
+
+    /// <summary>
+    /// 一次爆出大量的血：往 forward 的前後左右四個方向（稍微往上）各噴一道，再往上噴一道。
+    /// 只有會流血的敵人才噴（規則跟命中時一樣）
+    /// </summary>
+    public static void Burst(IDamageable target, Vector3 at, Vector3 forward, float strength = 1.7f)
+    {
+        if (!Enabled || !(target is Component c) || c == null) return;
+        if (target is IImpactSurface s && s.Surface != ImpactSurface.Flesh) return;
+        if (System.Array.IndexOf(BleedingTypes, c.GetType().Name) < 0) return;
+        forward.y = 0f;
+        forward = forward.sqrMagnitude > 1e-4f ? forward.normalized : Vector3.forward;
+        float k = strength * SizeScale(c);
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 d = Quaternion.AngleAxis(45f + i * 90f + Random.Range(-15f, 15f), Vector3.up) * forward;
+            BloodSprayVFX.Spawn(at, d + Vector3.up * .5f, k);
+        }
+        BloodSprayVFX.Spawn(at + Vector3.up * .2f, Vector3.up + Random.insideUnitSphere * .3f, k * .8f);
+        nextAt = Time.unscaledTime + MinInterval;
+    }
+
+    /// <summary>
+    /// 箭射中：血順著箭飛的方向往前（從傷口另一邊）噴出去、稍微往上。
+    /// 箭不經過 PlayerCombat.OnHitLanded，所以 PlayerArrow 命中時直接呼叫這裡；規則（誰會流血、間隔、體型倍率）跟近戰一樣
+    /// </summary>
+    public static void Pierce(IDamageable target, Vector3 point, Vector3 arrowDirection)
+    {
+        if (!Enabled || Hold || !(target is Component c) || c == null) return;
+        if (target is IImpactSurface s && s.Surface != ImpactSurface.Flesh) return;
+        if (System.Array.IndexOf(BleedingTypes, c.GetType().Name) < 0) return;
+        if (Time.unscaledTime < nextAt) return;
+        nextAt = Time.unscaledTime + MinInterval;
+        Vector3 at = point;
+        if (at.y < c.transform.position.y + 0.2f) at.y = c.transform.position.y + 0.9f;
+        Vector3 dir = arrowDirection.sqrMagnitude > 1e-4f ? arrowDirection.normalized : c.transform.forward;
+        dir += Vector3.up * 0.35f + Vector3.Cross(Vector3.up, dir) * Random.Range(-0.35f, 0.35f);
+        float strength = (target.IsDead ? FinishStrength : LightStrength) * SizeScale(c);
+        BloodSprayVFX.Spawn(at, dir, strength);
+    }
+
+    /// <summary>血往左右兩側噴（side = 往右的方向，例如鏡頭的右邊）：兩道一樣大、稍微往上。只有會流血的敵人才噴</summary>
+    public static void BurstSides(IDamageable target, Vector3 at, Vector3 side, float strength = 1.6f)
+    {
+        if (!Enabled || !(target is Component c) || c == null) return;
+        if (target is IImpactSurface s && s.Surface != ImpactSurface.Flesh) return;
+        if (System.Array.IndexOf(BleedingTypes, c.GetType().Name) < 0) return;
+        side.y = 0f;
+        side = side.sqrMagnitude > 1e-4f ? side.normalized : Vector3.right;
+        float k = strength * SizeScale(c);
+        BloodSprayVFX.Spawn(at, side + Vector3.up * .45f, k);
+        BloodSprayVFX.Spawn(at, -side + Vector3.up * .45f, k);
+        nextAt = Time.unscaledTime + MinInterval;
     }
 
     /// <summary>這隻敵人的體型倍率（看身上碰撞體的高度；第一次算完記起來）</summary>
