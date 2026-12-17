@@ -7,6 +7,8 @@ using UnityEngine;
 /// 冷卻中還沒冷卻完的部分蓋一層暗色，暗色從 12 點鐘方向順時針被掃掉，中間顯示剩幾秒；
 /// 轉完一圈 = 可以用了，圖示和外圈亮起來閃一下。圓的右邊寫目前配置的按鍵（手把 / 鍵盤自動切換）。
 /// 圖示載不到的話退回原本的純色圓 +「盾」「劈」字。
+/// 拿弓時（BowStunts，兩招各自冷卻）：換成弓的兩招——前衝翻身（「翻」）、後翻（「退」），一樣轉圈 + 中間倒數秒數，
+/// 圖示 Resources/UI/Move_BowVault、Move_BowRetreat。
 /// 拿長槍時（SpearArts，一個武器兩招）：「盾」「劈」換成長槍的兩招——R2 + □（破陣突刺，「刺」）、△ □（飛身貫地，「貫」），圖示 Move_SpearCharge / Move_SpearPlunge。
 /// </summary>
 public sealed class MoveCooldownHud : MonoBehaviour
@@ -20,9 +22,9 @@ public sealed class MoveCooldownHud : MonoBehaviour
     static readonly Color Rim = new Color(0.45f, 0.29f, 0.16f, 0.95f);
     static readonly Color RimReady = new Color(0.75f, 0.92f, 1f, 1f);
     static readonly Color Shade = new Color(0.02f, 0.03f, 0.06f, 0.72f);   // 冷卻中蓋在圖示上的暗色
-    static readonly string[] IconPaths = { "UI/Move_ShieldSlide", "UI/Move_LeapCleave", "UI/Move_SpearCharge", "UI/Move_SpearPlunge" };
+    static readonly string[] IconPaths = { "UI/Move_ShieldSlide", "UI/Move_LeapCleave", "UI/Move_SpearCharge", "UI/Move_SpearPlunge", "UI/Move_BowVault", "UI/Move_BowRetreat" };
     // 每一格用哪張圖示：平常（盾、劈）/ 拿長槍（刺、貫）
-    static readonly int[] NormalIcons = { 0, 1 }, SpearIcons = { 2, 3 };
+    static readonly int[] NormalIcons = { 0, 1 }, SpearIcons = { 2, 3 }, BowIcons = { 4, 5 };
 
     static MoveCooldownHud instance;
 
@@ -43,6 +45,9 @@ public sealed class MoveCooldownHud : MonoBehaviour
     LeapCleaveStrike leap;
     SpearArts arts;
     bool SpearMode => arts != null && arts.Active;
+    BowStunts bow;
+    PlayerCombat combat;
+    bool BowMode => bow != null && combat != null && combat.bowMode;
     float nextFind;
     Material mat;
     readonly float[] readyAt = { float.NegativeInfinity, float.NegativeInfinity };
@@ -83,7 +88,17 @@ public sealed class MoveCooldownHud : MonoBehaviour
             }
         }
         if (health != null && arts == null) arts = health.GetComponentInChildren<SpearArts>();
-        if (SpearMode)
+        if (health != null && (bow == null || combat == null))
+        {
+            bow = health.GetComponentInChildren<BowStunts>();
+            combat = health.GetComponentInChildren<PlayerCombat>();
+        }
+        if (BowMode)
+        {
+            Track(0, bow.CooldownRemainingFor(BowStunts.Stunt.Vault));
+            Track(1, bow.CooldownRemainingFor(BowStunts.Stunt.Retreat));
+        }
+        else if (SpearMode)
         {
             Track(0, arts.ChargeRemaining);
             Track(1, arts.PlungeRemaining);
@@ -106,13 +121,20 @@ public sealed class MoveCooldownHud : MonoBehaviour
     void OnGUI()
     {
         if (health == null || health.IsDead || GameUI.OverlayOpen || VitalsHud.Hidden) return;
-        if (slide == null && leap == null) return;
+        if (slide == null && leap == null && !BowMode) return;
         if (RangeInputSettings.IsRange(health)) return;   // 靶場不顯示（跟技能條一樣）
 
         string N(GameAction a) => InputBindings.DisplayName(a);
-        bool spear = SpearMode;
-        int[] iconIdx = spear ? SpearIcons : NormalIcons;
-        var moves = spear
+        bool bowMode = BowMode;
+        bool spear = !bowMode && SpearMode;
+        int[] iconIdx = bowMode ? BowIcons : spear ? SpearIcons : NormalIcons;
+        var moves = bowMode
+            ? new[]
+            {
+                (true, bow.CooldownRemainingFor(BowStunts.Stunt.Vault), bow.cooldown, "翻", $"{N(GameAction.Sprint)} + {N(GameAction.Jump)} {N(GameAction.Attack)}"),
+                (true, bow.CooldownRemainingFor(BowStunts.Stunt.Retreat), bow.cooldown, "退", $"{N(GameAction.Roll)} {N(GameAction.Attack)} {N(GameAction.Roll)}"),
+            }
+            : spear
             ? new[]
             {
                 (true, arts.ChargeRemaining, arts.chargeCooldown, "刺", $"{N(GameAction.Sprint)} + {N(GameAction.Attack)}"),
@@ -184,7 +206,7 @@ public sealed class MoveCooldownHud : MonoBehaviour
             Vector2 c = Center(i);
             bool cooling = remaining > 0f;
             center.normal.textColor = cooling ? new Color(1f, 1f, 1f, 0.95f) : new Color(0.9f, 0.97f, 1f, 1f);
-            string mid = cooling ? remaining.ToString("0.0") : Icon(iconIdx[i]) == null ? glyph : null;   // 有圖示：好了就不寫字
+            string mid = cooling ? (remaining >= 1f ? Mathf.CeilToInt(remaining).ToString() : remaining.ToString("0.0")) : Icon(iconIdx[i]) == null ? glyph : null;   // 有圖示：好了就不寫字
             if (mid != null) Shadowed(new Rect(c.x - R, c.y - R, R * 2f, R * 2f), mid, center);
             label.normal.textColor = cooling ? new Color(1f, 1f, 1f, 0.45f) : new Color(0.85f, 0.93f, 1f, 0.9f);
             Shadowed(new Rect(c.x + R + 6f, c.y - 10f, Spacing - R * 2f - 10f, 20f), keys, label);

@@ -137,7 +137,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BossHealth
   bossName: "\u767E\u8DB3\u99ED\u9AA8"
-  maxHealth: 6000
+  maxHealth: 9000
   flashTime: 0.08
   excludeFromFlash: []
 --- !u!114 &30347085989885448

@@ -126,6 +126,7 @@ public sealed class TutorialDirector : MonoBehaviour
         combat.OnBlockedHit += OnBlocked;
         combat.OnBowShot += OnShot;
         PlayerCombat.OnHitLanded += OnHit;
+        VoidRendSkillDemo.BowVolleyFired += OnBowVolley;
 
         UseGreatsword();
         EnemyPassive();
@@ -137,6 +138,7 @@ public sealed class TutorialDirector : MonoBehaviour
     {
         if (Instance == this) Instance = null;
         PlayerCombat.OnHitLanded -= OnHit;
+        VoidRendSkillDemo.BowVolleyFired -= OnBowVolley;
         if (motor != null) { motor.OnRollStarted -= OnRolled; motor.OnAirDashStarted -= OnAirDashed; }
         if (combat != null) { combat.OnBlockedHit -= OnBlocked; combat.OnBowShot -= OnShot; }
         if (player != null) player.SetPracticeProtection(this, false);
@@ -161,6 +163,7 @@ public sealed class TutorialDirector : MonoBehaviour
     void OnAirDashed() => airDashed = true;
     void OnBlocked(bool broke) { if (!broke) blocked = true; }
     void OnShot() => shot = true;
+    void OnBowVolley() => castThis = true;
     void OnHit(IDamageable target, Vector3 point, float damage, bool heavy) { if (ReferenceEquals(target, enemyHealth)) hits++; }
 
     // ---------------- 教學內容 ----------------
@@ -250,8 +253,20 @@ public sealed class TutorialDirector : MonoBehaviour
         Add("切換武器", () => K(GameAction.SwitchWeapon), "在刀和弓之間切換，換成弓", () => PlayerLoadout.Current == WeaponLoadout.BowKnife,
             begin: () => PlayerLoadout.RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, true, -1), needs: GameAction.SwitchWeapon);
         Add("拉弓射箭", () => $"按住 {K(GameAction.BowAim)} 瞄準，{(Pad ? K(GameAction.AimConfirm) : K(GameAction.Attack))} 射出", "蓄得越久越有力",
-            () => shot, begin: () => PlayerLoadout.RestoreSaved(WeaponLoadout.BowKnife, WeaponLoadout.Greatsword, true, -1),
-            end: UseGreatsword, needs: GameAction.BowAim);
+            () => shot, begin: UseBow, needs: GameAction.BowAim);
+        Add("弓：前衝翻身三連射", () => $"按住 {K(GameAction.Sprint)}，{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，翻過它頭頂時在空中連射三箭",
+            () => Playing<BowStunts>(s => s.Current == BowStunts.Stunt.Vault), begin: UseBow,
+            needs: new[] { GameAction.Sprint, GameAction.Jump, GameAction.Attack });
+        Add("弓：後翻三連射", () => $"{K(GameAction.Roll)} → {K(GameAction.Attack)} → {K(GameAction.Roll)}", "快速依序按下：往後翻滾、轉身連射三箭、再往後跳開",
+            () => Playing<BowStunts>(s => s.Current == BowStunts.Stunt.Retreat), begin: UseBow,
+            needs: new[] { GameAction.Roll, GameAction.Attack });
+        Add("弓大招：五連爆裂箭", () => Pad
+                ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取 → 按住 {InputBindings.PadName("leftShoulder")} 拉弓瞄準 → {InputBindings.PadName("rightShoulder")} 射出"
+                : "按住 1 拉弓瞄準 → 左鍵射出",
+            "對準敵人射出：五支箭依序炸開，敵人會中毒",
+            () => BowVolleyDone(), begin: UseBow,
+            tick: () => { if (!SkillGauge.Ready && BowVolleyCinematic.Active == null) { SkillGauge.Fill(); gaugeTouched = true; } },
+            end: UseGreatsword);
 
         // ── 牽引與技能 ──
         Add("牽引", () => Pad ? $"{K(GameAction.Tether)} 瞄準 → {K(GameAction.Tether)} 拉自己 / {K(GameAction.BowAim)} 拉目標"
@@ -343,6 +358,12 @@ public sealed class TutorialDirector : MonoBehaviour
         lastPos = p;
         return Mathf.Min(d, .5f);
     }
+
+    /// <summary>換成弓、箭補滿</summary>
+    static void UseBow() => PlayerLoadout.RestoreSaved(WeaponLoadout.BowKnife, WeaponLoadout.Greatsword, true, -1);
+
+    /// <summary>弓的大招射出去了、慢動作運鏡也演完了（演完才換下一項，提示不會蓋在演出上）</summary>
+    bool BowVolleyDone() => castThis && BowVolleyCinematic.Active == null;
 
     static void UseGreatsword() => PlayerLoadout.RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, PlayerLoadout.BowUnlocked, -1);
 
@@ -460,7 +481,7 @@ public sealed class TutorialDirector : MonoBehaviour
     void Update()
     {
         if (player == null || enemy == null || finished) return;
-        if (!GameUI.OverlayOpen && (skill == null || !skill.IsPlaying) && Keyboard.current != null)
+        if (!GameUI.OverlayOpen && !Cinematic && Keyboard.current != null)
         {
             var keyboard = Keyboard.current;
             if (keyboard.enterKey.wasPressedThisFrame) { FinishTutorial(); return; }
@@ -489,9 +510,12 @@ public sealed class TutorialDirector : MonoBehaviour
         if (unreachable ? Time.unscaledTime - begunAt >= unreachableSeconds : s.done()) Complete();
     }
 
+    /// <summary>技能演出中（劍的大招、弓大招的慢動作運鏡）：不顯示教學、不能切換項目</summary>
+    bool Cinematic => (skill != null && skill.IsPlaying) || BowVolleyCinematic.Active != null;
+
     bool SkipPressed()
     {
-        if (skill != null && skill.IsPlaying) return false;
+        if (Cinematic) return false;
         var touchpad = Touchpad;
         return touchpad != null && touchpad.wasPressedThisFrame;
     }
@@ -500,7 +524,7 @@ public sealed class TutorialDirector : MonoBehaviour
 
     void OnGUI()
     {
-        if (index < 0 || GameUI.OverlayOpen || (skill != null && skill.IsPlaying)) return;
+        if (index < 0 || GameUI.OverlayOpen || Cinematic) return;
         GUI.depth = -900;
         const float hud = 262f;   // 左上角血條、招式圖示佔的寬度
         float w = Mathf.Min(620f, Screen.width - hud - 20f), x = Mathf.Max(hud, (Screen.width - w) * .5f);

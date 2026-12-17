@@ -266,6 +266,20 @@ public sealed class PowderStone : MonoBehaviour
         return placed;
     }
 
+    /// <summary>在 center 附近（minR ~ maxR）找一個平地放一顆石頭（頭上有黃色菱形提示）。找不到平地回傳 null</summary>
+    public static PowderStone TryPlace(Vector3 center, float minR, float maxR, System.Random rnd, int attempts = 12)
+    {
+        for (int i = 0; i < attempts; i++)
+        {
+            float ang = (float)rnd.NextDouble() * Mathf.PI * 2f;
+            float r = Mathf.Lerp(minR, maxR, (float)rnd.NextDouble());
+            Vector3 p = center + new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r);
+            if (!Ground(p, center.y, out Vector3 g)) continue;
+            return Create(g, (float)rnd.NextDouble() * 360f).ShowMarker();
+        }
+        return null;
+    }
+
     static bool Ground(Vector3 p, float refY, out Vector3 ground)
     {
         ground = p;

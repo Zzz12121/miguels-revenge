@@ -232,6 +232,7 @@ public class PlayerHealth : MonoBehaviour
             LastReaction = resolved;
             if (resolved == PlayerHitReaction.KnockedFlying && Health > 0f)
             {
+                PlayerSkillAvailability.CancelActive(this);   // 被擊倒：正在放的技能、大招、招式全部中斷
                 if (knockDownRoutine != null) StopCoroutine(knockDownRoutine);
                 knockDownRoutine = StartCoroutine(KnockDownRoutine());
             }
@@ -363,6 +364,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (IsDead) return;
         IsDead = true;
+        PlayerSkillAvailability.CancelActive(this);   // 倒下：正在放的技能、大招、招式全部中斷
         CombatHitStop.Cancel();
         combat?.CancelTransientActions();
         controller.ResetMotion();
