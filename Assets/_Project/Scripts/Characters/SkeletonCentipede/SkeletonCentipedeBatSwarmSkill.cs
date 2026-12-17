@@ -44,6 +44,12 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
     public GameObject summonEffectPrefab;
     public float summonEffectScale = 3.5f;
     public GameObject batHitEffectPrefab;
+    [Tooltip("開：骨灰墨（地面竄出一柱墨、蝙蝠拖墨跡、咬到時噴墨）；關：原本的 Hovl 特效")]
+    public bool inkStyle = true;
+    [Tooltip("蝙蝠墨跡大小")]
+    public float batInkSize = .55f;
+    SkeletonCentipedeAshInk ink;
+    SkeletonCentipedeAshInk Ink => inkStyle ? ink ??= SkeletonCentipedeAshInk.For(this) : null;
     public float batHitEffectScale = 1.2f;
 
     /// <summary>
@@ -110,7 +116,8 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
 
         // 從身後的地面竄出來，往頭頂盤旋
         Vector3 behind = transform.position - transform.forward * circleRadius * 0.6f;
-        Spawn(summonEffectPrefab, behind, summonEffectScale);
+        if (Ink != null) Ink.Erupt(behind, circleRadius * .45f, Ink.BodyScale * .8f);
+        else Spawn(summonEffectPrefab, behind, summonEffectScale);
         circleAnchor.position = transform.position;
         for (int i = 0; i < batCount; i++)
         {
@@ -120,6 +127,7 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
             var bat = SkeletonBat.Spawn(batPrefab, from, Quaternion.LookRotation(Vector3.up + transform.forward * 0.3f),
                 batScale * UnityEngine.Random.Range(0.8f, 1.2f));
             if (bat == null) break;
+            bat.UseInk(Ink, batInkSize);
             bat.StartOrbit(circleAnchor, circleRadius * UnityEngine.Random.Range(0.6f, 1.1f), circleHeight * UnityEngine.Random.Range(0.75f, 1.2f),
                 UnityEngine.Random.Range(150f, 220f) * (i % 3 == 0 ? -1f : 1f), angle);
             bats.Add(bat);
@@ -161,7 +169,8 @@ public class SkeletonCentipedeBatSwarmSkill : MonoBehaviour
         push.y = 0f;
         bool hurt = BiteDamage(player, damagePerBat * BatDamageScale, push.normalized * 3f + Vector3.up * 1.5f, "被骷髏蝙蝠群吞噬");
         if (!hurt) { BatHit?.Invoke(at, false); return; }   // 共用冷卻中 / 翻滾躲掉：直接穿過去，不噴命中特效
-        Spawn(batHitEffectPrefab, at, batHitEffectScale);
+        if (Ink != null) Ink.Slash(at, bat.transform.forward, bat.transform.forward, batInkSize * 1.3f, false);
+        else Spawn(batHitEffectPrefab, at, batHitEffectScale);
         BatHit?.Invoke(at, hurt);
     }
 

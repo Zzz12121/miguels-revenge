@@ -36,8 +36,19 @@ public static class ShieldParryVFX
 
         var root = new GameObject("VFX_ShieldParry");
         root.transform.position = point;
-        Flash(root.transform);
-        Sparks(root.transform, attackFrom);
+        var ink = PlayerInkSpatter.Hero();
+        if (ink)
+        {
+            // 墨風格：格擋那一下炸開一團焦墨和霜白火星，一圈墨環往外推（頓幀、光照舊）
+            ink.Burst(point, .6f);
+            ink.Shock(point, 1.6f, .45f);
+            ink.Slash(point, -attackFrom, -attackFrom, .55f, true);
+        }
+        else
+        {
+            Flash(root.transform);
+            Sparks(root.transform, attackFrom);
+        }
         var host = root.AddComponent<ParryVFXHost>();
         host.Begin(point);
 

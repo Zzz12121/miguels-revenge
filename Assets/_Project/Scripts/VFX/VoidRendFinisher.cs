@@ -8,8 +8,11 @@ using UnityEngine.Rendering.Universal;
 public sealed partial class VoidRendSkillDemo
 {
     readonly List<VoidRendTransientLine> heldDashLines = new();
+    readonly List<(InkSpatter ink, InkSpatter.Scar scar)> heldInkCuts = new();
     void ReleaseDashLines(float seconds)
     {
+        foreach (var (ink, scar) in heldInkCuts) if (ink) ink.Heal(scar, seconds + .25f);
+        heldInkCuts.Clear();
         foreach (var line in heldDashLines) if (line != null) line.Release(seconds);
         heldDashLines.Clear();
     }
@@ -469,6 +472,7 @@ public sealed partial class VoidRendSkillDemo
             const float dashDuration = .15f;
             Vector3 previous = last + Vector3.up*.9f;
             var growing=SpawnRibbon(new[]{previous,previous},slashMaterial,.09f,2.1f,pale);
+            Vector3 inkHead=previous;   // 墨風格：衝過去的路徑一路甩墨（取代往前長的發光線）
             var halo=SpawnRibbon(new[]{previous,previous},slashMaterial,.16f,2.1f,new Color(.15f,.65f,1,.22f));
             for(float t=0;t<dashDuration;t+=Time.unscaledDeltaTime)
             {
@@ -476,6 +480,7 @@ public sealed partial class VoidRendSkillDemo
                 caster.position = Vector3.Lerp(last, next, u);
                 Vector3 head = caster.position + Vector3.up*.9f;
                 if (growing) growing.SetPosition(1,head);
+                if (Ink is { } dashInk && (head-inkHead).sqrMagnitude>.04f) { dashInk.Streak(inkHead,head,Vector3.up,.6f); if(inkHaze>0)dashInk.Haze(inkHead,head,.6f,.5f*inkHaze); inkHead=head; }
                 if (halo) halo.SetPosition(1,head);
                 Vector3 dashFacing = next - last;
                 dashFacing.y = 0f;
@@ -575,10 +580,20 @@ public sealed partial class VoidRendSkillDemo
         DamageExplosion(center);
         SpawnSpaceRift(center);
         SpawnSpatialLattice(center, 37, 32, 1.8f);
-        SpawnRing(arenaCenter+.1f*Vector3.up,.5f,4.7f*effectRangeMultiplier,.4f,1.5f,pale);
-        CreateSmoke(arenaCenter+Vector3.up,false,3.2f,2.4f);
-        SpawnParticles(center,150,1.5f,18,.03f,.15f,pale);
-        Flash(Color.white,.65f); PunchCamera(1.1f,9); SetDistortion(.72f);
+        if(Ink is { } holeInk)
+        {
+            // 墨風格：收招是一團筆墨霧氣猛地炸開、翻湧出去、慢慢往上散去（地上留一圈淡墨痕）
+            holeInk.InkBloom(center,2f,1.1f);
+            holeInk.Mark(arenaCenter,3.2f,2.5f);
+            Flash(Color.white,.3f); PunchCamera(1.1f,9); SetDistortion(.72f);
+        }
+        else
+        {
+            SpawnRing(arenaCenter+.1f*Vector3.up,.5f,4.7f*effectRangeMultiplier,.4f,1.5f,pale);
+            CreateSmoke(arenaCenter+Vector3.up,false,3.2f,2.4f);
+            SpawnParticles(center,150,1.5f,18,.03f,.15f,pale);
+            Flash(Color.white,.65f); PunchCamera(1.1f,9); SetDistortion(.72f);
+        }
         for(float t=0;t<.12f;t+=Time.unscaledDeltaTime)
         {
             cameraRadius=PushRadius(2.4f+t);
@@ -930,6 +945,13 @@ public sealed partial class VoidRendSkillDemo
     void FracturedCut(Vector3 from,Vector3 to,float width,float life,bool fracture)
     {
         if((to-from).sqrMagnitude<.0001f)return;
+        if(Ink is { } ink)
+        {
+            // 墨風格：每一斬留下一道斬痕（斬擊殘留）；連斬中一直留著，收招時一起蝕開，跟原本的發光線一樣
+            InkCut(ink,from,to,Mathf.Clamp(width*3f,.14f,.36f),life);
+            ink.Streak(from,to,Vector3.Cross(to-from,Vector3.up),InkSize(width)*.7f);
+            return;
+        }
         // Keep beams straight: the fullscreen fracture pass cuts and displaces them.
         int segments=1;
         Vector3 direction=(to-from).normalized;
@@ -963,6 +985,7 @@ public sealed partial class VoidRendSkillDemo
 
     ParticleSystem CreateSmoke(Vector3 position,bool continuous,float life,float size)
     {
+        if(Ink is { } ink&&!continuous){ink.Puff(position,Mathf.Clamp(size*.6f,.4f,1.4f));ink.Gather(position,size*1.5f,Mathf.Clamp(size*.4f,.3f,1f),.6f);return null;}
         var go=new GameObject("VoidRend_BlueVapor");go.SetActive(false);
         go.transform.SetParent(effectsRoot,false);go.transform.position=position;
         var ps=go.AddComponent<ParticleSystem>();var main=ps.main;

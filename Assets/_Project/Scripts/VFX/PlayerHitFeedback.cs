@@ -88,7 +88,11 @@ public class PlayerHitFeedback : MonoBehaviour
         if (Time.unscaledTime < nextEffectAt) return;
         nextEffectAt = Time.unscaledTime + effectInterval;
         if (repeatedSkill) nextMultiHitAt = Time.unscaledTime + multiHitInterval;
-        ImpactFx.Hit(point, dir, surface, heavy, finishing);
+        // 墨風格：命中時順著出刀方向噴一束焦墨、青玉墨點、霜白火星（跟技能 2~4 同一套）；血花照舊由 HitBloodSpray 處理
+        var ink = PlayerInkSpatter.For(player);
+        if (ink) ink.Slash(point, dir.sqrMagnitude > .0001f ? dir.normalized : Vector3.forward, dir.sqrMagnitude > .0001f ? dir.normalized : Vector3.forward,
+                           finishing ? .9f : heavy ? .72f : .5f, heavy || finishing);
+        else ImpactFx.Hit(point, dir, surface, heavy, finishing);
 
         float stop = (heavy ? heavyHitstop : lightHitstop) + (finishing ? finishBonus : 0f);
         stop = Mathf.Min(stop, repeatedSkill ? multiHitstop : maximumHitstop);

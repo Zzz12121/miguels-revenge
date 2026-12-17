@@ -81,7 +81,8 @@ public sealed class SpearArts : MonoBehaviour
     Transform model;
     Vector3 modelPos;
     float nextCharge, nextPlunge, groundOffset;
-    ParticleSystem tipTrail;   // 衝刺 / 往下插時槍尖拖的光：招式結束就停掉（掛在槍上不會自己消失）
+    ParticleSystem tipTrail;
+    InkSpatter.Edge tipTrailInk;   // 墨風格時的刀光（PlayerInkSpatter）   // 衝刺 / 往下插時槍尖拖的光：招式結束就停掉（掛在槍上不會自己消失）
     float jumpAt = float.NegativeInfinity;
     bool bodyWasEnabled, driverWasEnabled, playingCharge, leapDisabledByUs, slideDisabledByUs;
 
@@ -226,7 +227,7 @@ public sealed class SpearArts : MonoBehaviour
 
     void Cleanup()
     {
-        CombatVFX.EndTrail(tipTrail); tipTrail = null;
+        PlayerInkSpatter.EndTrail(tipTrail, tipTrailInk); tipTrail = null; tipTrailInk = null;
         if (!Playing) return;
         Playing = false;
         PadRumble.Release();   // 招式做完：震動不要拖著
@@ -292,7 +293,7 @@ public sealed class SpearArts : MonoBehaviour
             float flat = Vector3.ProjectOnPlane(target.position - start, Vector3.up).magnitude;
             Vector3 end = start + dir * Mathf.Clamp(flat + overshoot, 4f, maxDash);
             var pierced = new HashSet<IDamageable>();
-            if (Tip != null) tipTrail = CombatVFX.Trail(Tip, new Color(.95f, .9f, .75f), .14f);
+            PlayerInkSpatter.EndTrail(null, tipTrailInk); if (Tip != null) tipTrail = PlayerInkSpatter.Trail(this, Tip, new Color(.95f, .9f, .75f), .14f, out tipTrailInk);
             if (Tip != null) ElectricFx.Play(ElectricFx.Burst, Tip.position, 1.3f, Color.white, 36f);
             float nextFx = 0f, nextSpark = 0f;
             Vector3 prev = transform.position;
@@ -309,14 +310,14 @@ public sealed class SpearArts : MonoBehaviour
                 if (t >= nextFx)
                 {
                     nextFx = t + .04f;
-                    CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .5f));
-                    if (skins.Length > 0) AfterimageGhost.Spawn(skins, new Color(1f, .85f, .6f, .38f), .22f);
+                    PlayerInkSpatter.Puff(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .5f));
+                    if (skins.Length > 0) PlayerInkSpatter.Ghost(this, skins, new Color(1f, .85f, .6f, .38f), .22f);
                 }
                 PadRumble.Pulse(.35f, .25f, .05f);
                 yield return null;
             }
             Pierce(prev, transform.position, dir, pierced);
-            CombatVFX.EndTrail(tipTrail); tipTrail = null;
+            PlayerInkSpatter.EndTrail(tipTrail, tipTrailInk); tipTrail = null; tipTrailInk = null;
 
             // ── 3. 煞住：往前滑一小段，槍慢慢收回來 ──
             Vector3 skidFrom = transform.position;
@@ -327,7 +328,7 @@ public sealed class SpearArts : MonoBehaviour
                 MoveOnGround(Vector3.Lerp(skidFrom, skidTo, 1f - (1f - u) * (1f - u)));
                 Art(1f - u * u, 0f, 1f - Mathf.SmoothStep(0f, 1f, u), 0f, level);
                 if (t < skidSeconds * .5f)
-                    CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .4f));
+                    PlayerInkSpatter.Puff(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .4f));
                 yield return null;
             }
         }
@@ -350,8 +351,8 @@ public sealed class SpearArts : MonoBehaviour
             // 一般招式：沒有強敵的技能傷害上限；打中算普攻，會累積技能條
             d.TakeDamage(dealt, point);
             combat.ReportSkillHit(dealt, d, point, true, countsAsSkill: false);
-            CombatVFX.Impact(point, new Color(1f, .8f, .45f));
-            CombatVFX.Slash(point, dir, new Color(1f, .95f, .85f));
+            PlayerInkSpatter.Impact(this, point, new Color(1f, .8f, .45f));
+            PlayerInkSpatter.Slash(this, point, dir, new Color(1f, .95f, .85f));
             GameAudio.Play("SFX/RPG/knifeSlice", point, 1f, .9f + .1f * done.Count, .05f, 1f, 35f);
             PadRumble.Pulse(.8f, .6f, .12f);
         }
@@ -377,7 +378,7 @@ public sealed class SpearArts : MonoBehaviour
             if (grounded)
             {
                 GameAudio.Play("SFX/Gen/jump_whoosh_1", transform.position, .9f, .95f, .05f, 1f, 25f);
-                CombatVFX.Ring(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, new Color(.85f, .9f, 1f), 1.1f);
+                PlayerInkSpatter.Ring(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, new Color(.85f, .9f, 1f), 1.1f);
             }
             float rise = grounded ? riseSeconds : riseSeconds * .65f;
             Vector3 from = transform.position;
@@ -409,14 +410,14 @@ public sealed class SpearArts : MonoBehaviour
                 FaceTo(target.position);
                 Art(1f, Mathf.Lerp(.5f, 1f, u), 0f, 1f, down);
                 if (pose != null) pose.arch = Mathf.Lerp(.5f, .8f, u);
-                if (tip != null) CombatVFX.Puff(tip.position, Random.onUnitSphere, new Color(1f, .85f, .55f, .7f), true);
+                if (tip != null) PlayerInkSpatter.Puff(this, tip.position, Random.onUnitSphere, new Color(1f, .85f, .55f, .7f), true);
                 if (tip != null && Time.frameCount % 5 == 0) ElectricFx.Play(ElectricFx.Branch, tip.position, 1.1f, Color.white, 40f, tip, Vector3.down);
                 PadRumble.Pulse(.2f + .4f * u, .1f + .3f * u, .06f);
                 yield return null;
             }
 
             // ── 3. 往下插：整個人砸下去，槍插進敵人 ──
-            if (tip != null) tipTrail = CombatVFX.Trail(tip, new Color(1f, .92f, .75f), .2f);
+            PlayerInkSpatter.EndTrail(null, tipTrailInk); if (tip != null) tipTrail = PlayerInkSpatter.Trail(this, tip, new Color(1f, .92f, .75f), .2f, out tipTrailInk);
             GameAudio.Play("SFX/Gen/swing_whoosh_2", transform.position, 1f, .8f, .05f, 1f, 25f);
             Vector3 strikeFrom = transform.position;
             Vector3 landing = target.position - dir * (enemyRadius * .5f + .45f);
@@ -433,7 +434,7 @@ public sealed class SpearArts : MonoBehaviour
             }
             transform.position = landing;
             if (!hit) Impale(target, damageable);
-            CombatVFX.EndTrail(tipTrail); tipTrail = null;
+            PlayerInkSpatter.EndTrail(tipTrail, tipTrailInk); tipTrail = null; tipTrailInk = null;
 
             // ── 4. 落地震波 ──
             Vector3 groundPoint = landing - Vector3.up * groundOffset;
@@ -446,11 +447,11 @@ public sealed class SpearArts : MonoBehaviour
                 var o = Quaternion.Euler(0f, i * 120f + Random.Range(-20f, 20f), 0f) * Vector3.forward;
                 ElectricFx.Play(ElectricFx.Branch, groundPoint + o * shockRadius * .45f + Vector3.up * .25f, 1.4f, Color.white, 34f, null, o);
             }
-            CombatVFX.Ring(groundPoint + Vector3.up * .05f, new Color(1f, .9f, .7f), shockRadius);
+            PlayerInkSpatter.Ring(this, groundPoint + Vector3.up * .05f, new Color(1f, .9f, .7f), shockRadius);
             for (int i = 0; i < 8; i++)
             {
                 var o = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
-                CombatVFX.Puff(groundPoint + o * .5f + Vector3.up * .05f, o + Vector3.up * .6f, new Color(.75f, .7f, .6f, .6f));
+                PlayerInkSpatter.Puff(this, groundPoint + o * .5f + Vector3.up * .05f, o + Vector3.up * .6f, new Color(.75f, .7f, .6f, .6f));
             }
             ThirdPersonCamera.ShakeMain(.4f, .3f);
             PadRumble.Pulse(1f, .8f, .3f);
@@ -486,8 +487,8 @@ public sealed class SpearArts : MonoBehaviour
         float dealt = Damage(plungeMultiplier);
         damageable.TakeDamage(dealt, point);
         combat.ReportSkillHit(dealt, damageable, point, true, countsAsSkill: false);
-        CombatVFX.Slash(point + Vector3.up * .5f, Vector3.down, new Color(1f, .95f, .85f));
-        CombatVFX.Impact(point, new Color(1f, .8f, .4f));
+        PlayerInkSpatter.Slash(this, point + Vector3.up * .5f, Vector3.down, new Color(1f, .95f, .85f));
+        PlayerInkSpatter.Impact(this, point, new Color(1f, .8f, .4f));
         GameAudio.Play("SFX/RPG/knifeSlice", point, 1f, .75f, .05f, 1f, 35f);
     }
 

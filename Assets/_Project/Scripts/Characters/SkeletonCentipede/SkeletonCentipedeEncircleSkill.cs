@@ -10,6 +10,8 @@ using UnityEngine;
 ///   3. 時間到 → 停下轉向玩家 → Pounce 撲擊。落地前 telegraphLead 秒（預設 0.5）在玩家腳下出現警示圈並鎖定位置，
 ///      Boss 撲向那個圈。落地時玩家還在圈裡、而且腳踩在地上才會受傷：這 0.5 秒內跳起來或跑出圈外就能躲過
 ///
+/// 畫面（inkStyle 開著，預設）：殘影改成跟玩家技能 2「踏風」同一支墨殘影 shader（黑墨身影、邊緣透暗紅、從邊緣蒸散），
+/// 腳下改成骨灰墨（SkeletonCentipedeAshInk），撲擊落地炸開骨灰墨環。只換畫面，繞圈 / 撲擊 / 傷害邏輯沒動。
 /// 從衝到圓上到撲擊落地前，Boss 完全不能攻擊（BossHealth.Untouchable）：不扣血、玩家的追擊招式也不會追過去
 /// （以前跳劈會追著繞圈的 Boss 跳出地圖）。落地後的收招硬直就可以打了。
 /// 技能執行期間由這個元件直接移動 Boss 的 Transform，Boss AI 要等 IsRunning 變回 false 再接手。
@@ -60,6 +62,14 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
     [Tooltip("一般殘影的顏色（乘在本體貼圖上）與一開始的透明度")]
     public Color naturalAfterimageTint = new Color(0.85f, 0.85f, 0.9f, 0.45f);
 
+    [Header("骨灰墨風格")]
+    [Tooltip("開：墨殘影＋骨灰墨；關：原本的貼圖 / 紅光殘影和煙塵")]
+    public bool inkStyle = true;
+    [Tooltip("墨殘影邊緣透出的顏色")]
+    [ColorUsage(false, true)] public Color inkGhostTone = new Color(.95f, .1f, .07f);
+    [Tooltip("墨殘影的不透明度")]
+    [Range(0f, 1.5f)] public float inkGhostStrength = .85f;
+
     [Header("警示圈 / 特效")]
     public Material telegraphMaterial;
     [ColorUsage(true, true)] public Color telegraphColor = new Color(3f, 0.15f, 0.1f, 1f);
@@ -109,6 +119,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
         health = GetComponent<BossHealth>();
         skins = GetComponentsInChildren<SkinnedMeshRenderer>();
         block = new MaterialPropertyBlock();
+        if (inkStyle) ink = SkeletonCentipedeAshInk.For(this);
 
         // 模型的頭不一定正對 +Z：用「尾 → 頭」算出偏差，轉向時補回來
         Transform head = null, tailEnd = null;
@@ -281,8 +292,12 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
         SetUntouchable(false);   // 落地：可以打了
         ShowTelegraph(false);
         bool hit = DealDamage(player, zone);
-        Spawn(landingSlamPrefab, new Vector3(zone.x, GroundY(zone), zone.z), landingEffectScale);
-        Spawn(landingDebrisPrefab, new Vector3(landing.x, GroundY(landing), landing.z), landingEffectScale * 0.8f);
+        if (ink != null) ink.Slam(new Vector3(zone.x, GroundY(zone), zone.z), transform.forward, ink.BodyScale * 1.1f, hitRadius);
+        else
+        {
+            Spawn(landingSlamPrefab, new Vector3(zone.x, GroundY(zone), zone.z), landingEffectScale);
+            Spawn(landingDebrisPrefab, new Vector3(landing.x, GroundY(landing), landing.z), landingEffectScale * 0.8f);
+        }
         ThirdPersonCamera.ShakeMain(0.35f, 0.35f);
         PounceLanded?.Invoke(landing, hit);
 
@@ -357,7 +372,14 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
             SpawnGhost();
         }
         Vector3 ground = new Vector3(transform.position.x, GroundY(transform.position), transform.position.z);
-        if (!heavyDust)
+        if (ink != null)
+        {
+            float dt = Mathf.Max(Time.deltaTime, .0001f);
+            Vector3 velocity = inkHasLast ? (transform.position - inkLastPos) / dt : Vector3.zero;
+            inkLastPos = transform.position; inkHasLast = true;
+            ink.Trail(ref inkCarried, ground, velocity, ink.BodyScale * .7f, haze: true);
+        }
+        else if (!heavyDust)
         {
             if (trailFx == null) trailFx = SkeletonCentipedeEncircleTrailFx.Create(transform, SmokeMaterial(), haze: true);
             trailFx.Emit(true, ground);
@@ -378,11 +400,16 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
         return r != null ? r.sharedMaterial : null;
     }
 
-    void StopTrail() { if (trailFx != null) trailFx.Emit(false, trailFx.transform.position); }
+    void StopTrail() { inkHasLast = false; if (trailFx != null) trailFx.Emit(false, trailFx.transform.position); }
+
+    SkeletonCentipedeAshInk ink;
+    float inkCarried;
+    Vector3 inkLastPos;
+    bool inkHasLast;
 
     void SpawnGhost()
     {
-        if (afterimageMaterial == null || skins.Length == 0) return;
+        if ((afterimageMaterial == null && ink == null) || skins.Length == 0) return;
         var g = ghostPool.Count > 0 ? ghostPool.Dequeue() : CreateGhost();
         for (int i = 0; i < skins.Length; i++)
         {
@@ -435,7 +462,7 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
             g.meshes[i].MarkDynamic();
             part.AddComponent<MeshFilter>().sharedMesh = g.meshes[i];
             var mr = part.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = naturalAfterimage ? NaturalMaterial(skins[i]) : afterimageMaterial;
+            mr.sharedMaterial = ink != null ? ink.GhostMaterial() : naturalAfterimage ? NaturalMaterial(skins[i]) : afterimageMaterial;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             g.renderers[i] = mr;
@@ -454,6 +481,13 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
                 g.go.SetActive(false);
                 activeGhosts.RemoveAt(i);
                 ghostPool.Enqueue(g);
+                continue;
+            }
+            if (ink != null)
+            {
+                // 墨殘影：黑墨身影，邊緣透暗紅，從邊緣蒸散（shader 用 age 自己做淡出）
+                ink.GhostBlock(block, inkGhostTone, u, inkGhostStrength);
+                foreach (var r in g.renderers) r.SetPropertyBlock(block);
                 continue;
             }
             float fade = 1f - u;
@@ -485,8 +519,11 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
 
     // ───────── 警示圈 ─────────
 
+    bool telegraphShown;
     void ShowTelegraph(bool show)
     {
+        telegraphShown = show;
+        if (ink != null) { if (telegraph != null) telegraph.enabled = false; return; }
         if (telegraph == null)
         {
             if (!show || telegraphMaterial == null) return;
@@ -506,6 +543,13 @@ public class SkeletonCentipedeEncircleSkill : MonoBehaviour
 
     void UpdateTelegraph(Vector3 center, float progress)
     {
+        if (ink != null)
+        {
+            // 墨警示圈：焦墨外圈、骨白細線、暗紅一筆照進度繞滿（LineRenderer 不畫）
+            if (telegraph != null) telegraph.enabled = false;
+            if (telegraphShown) ink.Warn(center, Mathf.Lerp(hitRadius * 1.25f, hitRadius, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.3f))), progress);
+            return;
+        }
         if (telegraph == null || !telegraph.enabled) return;
         // 出現時稍微大一點、0.15 秒內收到撲擊範圍（hitRadius = 實際判定範圍），越接近落地越亮、閃得越快
         float radius = Mathf.Lerp(hitRadius * 1.25f, hitRadius, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.3f)));

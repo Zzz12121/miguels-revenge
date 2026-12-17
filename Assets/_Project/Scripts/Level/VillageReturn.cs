@@ -18,7 +18,7 @@ public static class VillageProgress
 /// <summary>
 /// 倒下之後被抬回村子（不用在場景裡放東西，自動執行）：
 ///   - 在道場被打倒：畫面暗下來，「村民把你抬回了村子」，載入漁村，在暫居地（Residence）醒來
-///   - 在霧海孤島（ForestIsland）被打倒：畫面暗下來，重新載入 ForestIsland，從吊橋上的出生點重新來過（血量補滿）
+///   - 在霧海孤島（ForestIsland）被打倒：畫面暗下來，重新載入 ForestIsland，從吊橋上的出生點重新來過（血量補滿，命照常扣）
 ///   - 在村子裡倒下：照原本的重生流程，在暫居地醒來
 ///   - 每次倒下照常扣一條命；這條主線不會 Game Over：最後一條命用完時命補滿（GameManager.SetLives）
 /// 醒來後米格爾自言自語一句（不再在村長、僧侶頭上放驚嘆號）。之後跟村長、僧侶、守祠的師父、女鐵匠、藥師、行商、
@@ -92,7 +92,9 @@ public class VillageReturn : MonoBehaviour
         if (scene == BridgeRestartScene)
         {
             // 霧海孤島：從吊橋上重新來過（不抬回村子、不 Game Over）
-            GameManager.Instance?.RestoreLives();
+            // 跟村子一樣照常扣一條命；最後一條命用完才補滿（PlayerHealth 在 OnDied 之後才扣命：先設成上限 + 1，扣完剛好是滿的）
+            var bridgeGm = GameManager.Instance;
+            if (bridgeGm != null && bridgeGm.Lives <= 1) bridgeGm.SetLives(bridgeGm.maxLives + 1);
             player.respawnDelay = 60f;   // 不要在原地（或島上的檢查點）重生，等場景重新載入
             StartCoroutine(RestartOnBridge());
             return;
@@ -168,7 +170,7 @@ public class VillageReturn : MonoBehaviour
         else SceneManager.LoadScene(BridgeRestartScene);
     }
 
-    /// <summary>重新載入之後：血量補滿、畫面亮回來</summary>
+    /// <summary>重新載入之後：血量補滿（命不補）、畫面亮回來</summary>
     IEnumerator WakeOnBridge()
     {
         bridgeRestartPending = false;
@@ -177,8 +179,7 @@ public class VillageReturn : MonoBehaviour
         yield return null;   // 等新場景的 Start 跑完（玩家狀態套用完）
         while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
         var p = PlayerHealth.Find();
-        if (p != null && !p.IsDead) p.HealFull();
-        GameManager.Instance?.RestoreLives();
+        if (p != null && !p.IsDead) p.HealFull();   // 命不補：倒下時已經照常扣過一條
         yield return new WaitForSecondsRealtime(0.4f);
         overlayTitle = overlaySub = null;
         overlayTarget = 0f;

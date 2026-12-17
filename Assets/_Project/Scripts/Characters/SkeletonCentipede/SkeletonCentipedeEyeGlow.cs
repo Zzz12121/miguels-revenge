@@ -23,6 +23,9 @@ public sealed class SkeletonCentipedeEyeGlow : MonoBehaviour
     public float glowSize = 1.3f;
     [Tooltip("點光源最亮時的強度 / 範圍")]
     public float lightIntensity = 22f, lightRange = 10f;
+    [Tooltip("開：骨灰墨風格（中心一點燒紅的餘燼、外面暗紅墨暈、冒出細墨絲，跟技能 2~4 同一套）；關：原本的柔光圓點")]
+    public bool inkStyle = true;
+    SkeletonCentipedeAshInk ink;
 
     Transform head;
     Transform[] eyes;
@@ -80,7 +83,8 @@ public sealed class SkeletonCentipedeEyeGlow : MonoBehaviour
     {
         float t = Time.time - flashStart;
         bool on = t < flashDuration + 0.08f;
-        for (int i = 0; i < 2; i++) eyeRenderers[i].enabled = on;
+        if (inkStyle && ink == null) ink = SkeletonCentipedeAshInk.For(this);
+        for (int i = 0; i < 2; i++) eyeRenderers[i].enabled = on && ink == null;
         glowLight.enabled = on;
         if (!on) return;
 
@@ -104,6 +108,7 @@ public sealed class SkeletonCentipedeEyeGlow : MonoBehaviour
             eyes[i].rotation = face;
             eyes[i].localScale = Vector3.one * glowSize * (0.7f + 0.3f * a);
             eyeRenderers[i].SetPropertyBlock(mpb);
+            if (ink != null) ink.Glow(eyes[i].position, eyes[i].lossyScale.x * .45f, a * flicker);   // 光暈 quad 的實際大小（含 Boss 縮放）
         }
         glowLight.transform.position = basePos + transform.forward * 0.4f * s;
         glowLight.range = lightRange * s;

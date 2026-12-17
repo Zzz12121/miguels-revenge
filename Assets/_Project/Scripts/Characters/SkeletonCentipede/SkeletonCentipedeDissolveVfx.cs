@@ -9,6 +9,8 @@ using UnityEngine;
 ///   SkeletonCentipedeBossAI 的分身死掉時會自動呼叫，不用手動放。
 /// 材質：Resources/SkeletonCentipedeDissolve.shader（執行時複製原本材質的貼圖和顏色）。
 /// 效能：一個 SkinnedMeshRenderer 換材質 + 兩個粒子系統（最多約 450 顆），只在消散的那幾秒存在。
+/// inkStyle 開著（預設）：骨灰、火星改由 SkeletonCentipedeAshInk 從「正在碎掉的那一層」骨頭噴出
+/// （骨灰霧、焦墨點、餘燼、骨片，跟技能 2~4 同一套墨），身體刪掉後灰會繼續飄完。
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class SkeletonCentipedeDissolveVfx : MonoBehaviour
@@ -25,6 +27,10 @@ public sealed class SkeletonCentipedeDissolveVfx : MonoBehaviour
     public float ashRate = 160f;
     [Tooltip("火星最多每秒噴幾顆")]
     public float emberRate = 55f;
+    [Tooltip("開：骨灰墨（參考技能 2~4）；關：原本的粒子骨灰 / 火星")]
+    public bool inkStyle = true;
+    [Tooltip("骨灰墨：每根骨頭在碎掉那一刻每秒噴幾團")]
+    public float inkPerBone = 22f;
 
     static readonly int AmountId = Shader.PropertyToID("_Amount");
     static readonly int HeightMinId = Shader.PropertyToID("_HeightMin");
@@ -79,8 +85,17 @@ public sealed class SkeletonCentipedeDissolveVfx : MonoBehaviour
         }
 
         var main = skins.Length > 0 ? skins[0] : null;
-        var ash = main != null ? CreateParticles("VFX_CentipedeAsh", main, false) : null;
-        var ember = main != null ? CreateParticles("VFX_CentipedeEmbers", main, true) : null;
+        var ink = inkStyle && main != null ? SkeletonCentipedeAshInk.For(this) : null;
+        var ash = main != null && ink == null ? CreateParticles("VFX_CentipedeAsh", main, false) : null;
+        var ember = main != null && ink == null ? CreateParticles("VFX_CentipedeEmbers", main, true) : null;
+        var bones = new System.Collections.Generic.List<Transform>();
+        if (ink != null) foreach (var r in skins) foreach (var bone in r.bones) if (bone != null && !bones.Contains(bone)) bones.Add(bone);
+        float inkSize = 1f;
+        if (ink != null)
+        {
+            var first = BodyBounds(skins);
+            inkSize = Mathf.Clamp(first.size.magnitude * .045f, .3f, 4f);
+        }
 
         for (float t = 0f; t < duration; t += Time.deltaTime)
         {
@@ -97,6 +112,19 @@ public sealed class SkeletonCentipedeDissolveVfx : MonoBehaviour
             float burst = Mathf.Clamp01(4f * u * (1f - u) * 1.3f);
             if (ash != null) { var e = ash.emission; e.rateOverTime = ashRate * burst; }
             if (ember != null) { var e = ember.emission; e.rateOverTime = emberRate * burst; }
+            if (ink != null)
+            {
+                // 正在碎掉的那一層（從上往下）：附近的骨頭噴骨灰墨
+                float front = Mathf.Lerp(b.max.y, b.min.y, amount);
+                float band = Mathf.Max(.4f, b.size.y * .12f);
+                float rate = inkPerBone * Time.deltaTime * (.35f + burst);
+                foreach (var bone in bones)
+                {
+                    float near = 1f - Mathf.Abs(bone.position.y - front) / band;
+                    if (near <= 0f) continue;
+                    for (float n = rate * near; n > 0f; n -= 1f) ink.Crumble(bone.position, inkSize, Mathf.Min(1f, n));
+                }
+            }
             yield return null;
         }
 

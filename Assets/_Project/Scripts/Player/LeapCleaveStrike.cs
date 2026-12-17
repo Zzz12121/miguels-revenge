@@ -64,7 +64,8 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     LeapCleavePose pose;
     float nextUse, groundOffset;
     SkillBurstFx slashFx;      // 下劈的刀光：劈完停止記錄刀的路徑
-    ParticleSystem handTrail;   // 下劈時右手拖的光：招式結束就停掉（掛在手上不會自己消失）
+    ParticleSystem handTrail;
+    InkSpatter.Edge handTrailInk;   // 墨風格時的刀光（PlayerInkSpatter）   // 下劈時右手拖的光：招式結束就停掉（掛在手上不會自己消失）
 
     // 判定：按住衝刺時按了跳躍的時間
     float jumpAt = float.NegativeInfinity;
@@ -213,8 +214,8 @@ public sealed class LeapCleaveStrike : MonoBehaviour
                     if (t >= nextFx)
                     {
                         nextFx = t + .05f;
-                        CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .5f));
-                        if (skins.Length > 0) AfterimageGhost.Spawn(skins, new Color(.75f, .9f, 1f, .4f), .22f);
+                        PlayerInkSpatter.Puff(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .5f));
+                        if (skins.Length > 0) PlayerInkSpatter.Ghost(this, skins, new Color(.75f, .9f, 1f, .4f), .22f);
                     }
                     yield return null;
                 }
@@ -223,7 +224,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             // ── 2. 起跳：拋物線到敵人頭上 ──
             Play("Jump", .05f);
             GameAudio.Play("SFX/Gen/jump_whoosh_1", transform.position, .9f, .9f, .05f, 1f, 25f);
-            CombatVFX.Ring(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, new Color(.85f, .9f, 1f), 1.2f);
+            PlayerInkSpatter.Ring(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, new Color(.85f, .9f, 1f), 1.2f);
             Vector3 leapFrom = transform.position;
             float apexY = Mathf.Max(enemyTop, target.position.y + 1.6f) + apexAboveHead + groundOffset;
             for (float t = 0f; t < leapSeconds; t += Time.deltaTime)
@@ -255,7 +256,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
                 if (t >= nextSpark && rightHand != null)
                 {
                     nextSpark = t + .05f;
-                    CombatVFX.Puff(rightHand.position, Random.onUnitSphere, Color.Lerp(new Color(.6f, .85f, 1f, .6f), new Color(1f, .95f, .8f, .9f), u), true);
+                    PlayerInkSpatter.Puff(this, rightHand.position, Random.onUnitSphere, Color.Lerp(new Color(.6f, .85f, 1f, .6f), new Color(1f, .95f, .8f, .9f), u), true);
                 }
                 PadRumble.Pulse(.1f + .35f * u, .06f + .24f * u, .05f);
                 yield return null;
@@ -278,14 +279,14 @@ public sealed class LeapCleaveStrike : MonoBehaviour
                 if (slashFx == null && u >= .35f)
                 {
                     slashFx = SkillBurstFx.LeapSlash(weapon, transform);
-                    if (rightHand != null && handTrail == null) handTrail = CombatVFX.Trail(rightHand, new Color(.85f, .95f, 1f), .3f);
+                    if (rightHand != null && handTrail == null && handTrailInk == null) handTrail = PlayerInkSpatter.Trail(this, rightHand, new Color(.85f, .95f, 1f), .3f, out handTrailInk);
                 }
                 if (!hit && u >= .45f) { hit = true; Cleave(target, damageable); }
                 yield return null;
             }
             transform.position = landing;
             if (!hit) Cleave(target, damageable);
-            CombatVFX.EndTrail(handTrail); handTrail = null;
+            PlayerInkSpatter.EndTrail(handTrail, handTrailInk); handTrail = null; handTrailInk = null;
             if (slashFx != null) { slashFx.EndSlash(); slashFx = null; }
 
             // ── 5. 落地震波 ──
@@ -293,7 +294,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             ShockwaveFx.Spawn(groundPoint + Vector3.up * .1f, shockRadius * 1.3f, .45f, .5f);   // 落地的空氣波
             SkillBurstFx.LeapImpact(groundPoint + dir * (enemyRadius + .35f), dir, shockRadius, transform);   // 敵人身上冒藍色火焰牆、地面破碎
             for (int i = 0; i < 6; i++)
-                CombatVFX.Puff(groundPoint + Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward * .6f + Vector3.up * .05f,
+                PlayerInkSpatter.Puff(this, groundPoint + Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward * .6f + Vector3.up * .05f,
                                Quaternion.Euler(0f, i * 60f, 0f) * Vector3.forward, new Color(.75f, .7f, .6f, .6f));
             ThirdPersonCamera.ShakeMain(.45f, .35f);
             PadRumble.Pulse(1f, .8f, .22f);
@@ -329,7 +330,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
         finally { HitBloodSpray.Hold = false; }
         var cam = Camera.main;
         HitBloodSpray.BurstSides(damageable, point, cam != null ? cam.transform.right : transform.right);
-        CombatVFX.Impact(point, new Color(.6f, .85f, 1f));
+        PlayerInkSpatter.Impact(this, point, new Color(.6f, .85f, 1f));
         GameAudio.Play("SFX/RPG/knifeSlice", point, 1f, .7f, .05f, 1f, 35f);
     }
 
@@ -350,7 +351,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
 
     void Cleanup()
     {
-        CombatVFX.EndTrail(handTrail); handTrail = null;
+        PlayerInkSpatter.EndTrail(handTrail, handTrailInk); handTrail = null; handTrailInk = null;
         if (slashFx != null) { slashFx.EndSlash(); slashFx = null; }
         if (!Playing) return;
         Playing = false;

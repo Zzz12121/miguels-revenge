@@ -278,8 +278,8 @@ public sealed class TutorialDirector : MonoBehaviour
                 ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取後放開 → 按住 {InputBindings.PadName("leftShoulder")} 蓄滿 → {InputBindings.PadName("rightShoulder")} 出招"
                 : "按住 1 蓄滿 → 瞄準敵人 → 按滑鼠左鍵");
         AddSkill("技能 2　流影・踏風回斬", GameAction.Skill2, DashKeys);
-        AddSkill("技能 3　墨蓮・回天劍環", GameAction.Skill3, () => $"面向敵人按 {K(GameAction.Skill3)}，花瓣會自動合擊");
-        AddSkill("技能 4　天瀑・斷嶽", GameAction.Skill4, () => $"對準前方按 {K(GameAction.Skill4)}，自動蓄勢重劈");
+        AddSkill("技能 3　墨蓮・回天劍環", GameAction.Skill3, () => $"面向敵人{Press(GameAction.Skill3)}，花瓣會自動合擊");
+        AddSkill("技能 4　天瀑・斷嶽", GameAction.Skill4, () => $"對準前方{Press(GameAction.Skill4)}，自動蓄勢重劈");
 
         Add("卷軸感應", () => $"看到右下卷軸發光時，按 {K(GameAction.UseScroll)} 展卷",
             "卷軸有感應才會發亮、輕顫。沒有反應時使用也不會消耗。\n正式冒險中展卷後會自動演出。此處只練習按鍵，不消耗物品。",
@@ -329,7 +329,18 @@ public sealed class TutorialDirector : MonoBehaviour
         if (arts && arts.Playing && arts.Motion == PlayerInkArts.Form.Return) return "回斬成功";
         if (arts && !arts.Playing && arts.Remaining(PlayerInkArts.Form.Dash) > 0)
             return $"等踏風亮起再試一次，斬出後再按 {key}";
-        return $"按 {key} 突進，看到「回斬」時再按 {key}";
+        return $"推左搖桿選方向，{Press(GameAction.Skill2)}突進，看到「回斬」時再按一次";
+    }
+
+    /// <summary>
+    /// 「按 ○○」的說法。手把組合鍵（技能 2~4 預設 L2 ＋ □ / △ / ○）寫成「按住 L2 不放，再按 □」，比較看得懂要先按哪顆
+    /// </summary>
+    static string Press(GameAction a)
+    {
+        string path = Pad ? InputBindings.PadPath(a) : null;
+        int plus = string.IsNullOrEmpty(path) ? -1 : path.IndexOf('+');
+        if (plus <= 0) return $"按 {K(a)}";
+        return $"按住 {InputBindings.PathName(path.Substring(0, plus))} 不放，再按 {InputBindings.PathName(path.Substring(plus + 1))}";
     }
 
     void AddSkill(string title, GameAction action, Func<string> keys) =>

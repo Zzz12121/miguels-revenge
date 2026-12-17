@@ -11,6 +11,8 @@ using UnityEngine;
 ///      需要 URP 的 Opaque Texture，沒開時不產生）
 /// 弧面在剛揮過的地方最寬、往尾端收尖（新月形），揮完很快淡掉。取樣點之間用曲線內插，刀很快時也是圓滑的弧。
 /// 只看刀的位置畫圖：不改連擊、判定、傷害；命中火花（ImpactFx）照舊。
+/// 墨風格（PlayerInkSpatter.Enabled，預設開）：不畫上面的發光弧，改成跟技能 2~4 一樣的墨刀光——
+///   刀掃過的青玉墨幕（會被筆觸蝕開）＋刀尖霜白刀芯＋沿路甩出的焦墨點，由 PlayerInkSpatter 畫。
 /// PlayerVisualAnimator 會自動掛上；全部用程式產生（材質、貼圖、網格），不需要外部素材。
 /// </summary>
 [DefaultExecutionOrder(31600)]   // 在 PlayerWeaponPresenter（31000）擺好刀、LeapCleavePose（31500）轉完刀之後才取樣
@@ -51,6 +53,16 @@ public sealed class AnimeSwordArc : MonoBehaviour
     [ColorUsage(true, true)] public Color coreColor = new Color(1.25f, 1.35f, 1.4f, .95f);
     [ColorUsage(true, true)] public Color streakColor = new Color(.7f, 1.6f, 1.8f, .9f);
 
+    [Header("墨風格的顏色（PlayerInkSpatter.Enabled 開著時用；形狀、時間跟上面一樣）")]
+    [Tooltip("刀氣本體：濃淡不均的焦墨帶青玉色（一般透明混合）")]
+    public Color inkBodyColor = new Color(.018f, .07f, .068f, .92f);
+    [Tooltip("刀芯：靠刀尖那條霜白（HDR，配合 Bloom 微微發光）")]
+    [ColorUsage(true, true)] public Color inkCoreColor = new Color(1.05f, 1.45f, 1.55f, .9f);
+    [Tooltip("流光細線：細的焦墨線")]
+    public Color inkStreakColor = new Color(.01f, .02f, .02f, .85f);
+    [Tooltip("墨風格的刀芯範圍（細一點，貼著刀尖外緣）")]
+    public float inkCoreInner = .86f, inkCoreOuter = 1.06f;
+
     const int Subdivide = 5;          // 每兩個取樣點之間補幾個點
     const int MaxSamples = 96;
 
@@ -83,6 +95,14 @@ public sealed class AnimeSwordArc : MonoBehaviour
     readonly List<int> tris = new List<int>();
     readonly List<Sample> smooth = new List<Sample>();
     float arcFade = 1f;   // 這一道弧整體的淡出（刀停下之後）
+    [Header("墨風格刀光")]
+    [Tooltip("墨刀光留在畫面上幾秒（從出現到完全淡掉）")]
+    public float inkTrailLife = .5f;
+    [Tooltip("判定結束後刀光再多跟刀幾秒（收刀的餘勢）")]
+    public float inkFollowThrough = .09f;
+    PlayerInkSpatter ink;
+    InkSpatter.Edge inkEdge;
+    Transform inkTip;
 
     void Awake()
     {
@@ -109,6 +129,23 @@ public sealed class AnimeSwordArc : MonoBehaviour
         bool drawing = Enabled && weapon != null && combat != null && weapon.BladeTip != null && weapon.BladePivot != null && weapon.IsDrawn
                        && combat.IsAttacking && !combat.bowMode
                        && (combat.Phase == MeleeCombat.AttackPhase.Active || combat.IsDashSlash || combat.IsAirSlash || combat.IsPlunging);
+
+        // 墨風格：刀光交給 PlayerInkSpatter（刀換了就重新登記）
+        if (PlayerInkSpatter.Enabled && weapon != null && weapon.BladeTip != null && weapon.BladePivot != null)
+        {
+            if (!ink) ink = PlayerInkSpatter.For(this);
+            if (ink && (inkEdge == null || inkTip != weapon.BladeTip))
+            {
+                ink.Release(inkEdge);
+                inkTip = weapon.BladeTip;
+                float length = Vector3.Distance(weapon.BladePivot.position, weapon.BladeTip.position);
+                inkEdge = ink.Track(weapon.BladePivot, weapon.BladeTip, Mathf.Clamp(length / 1.2f, .45f, 1.4f), life: inkTrailLife);
+                inkEdge.SprayOnly = true;   // 刀光形狀照原本的新月弧（下面畫），墨筆只負責沿路甩墨點
+            }
+            // 判定結束後再多拖一小段（收刀的餘勢），刀光才不會在刀還在動時就停住
+            if (ink && drawing) ink.Emit(inkEdge, inkFollowThrough, combat.IsPlunging || combat.IsDashSlash ? 1.4f : 1f);
+        }
+        else if (ink) { ink.Release(inkEdge); inkEdge = null; ink = null; }
 
         if (drawing)
         {
@@ -147,8 +184,16 @@ public sealed class AnimeSwordArc : MonoBehaviour
         float c01 = a.open ? 0f : Mathf.Clamp01((now - a.closedAt) / Mathf.Max(.01f, closeFade));
         arcFade = 1f - c01 * c01 * (3f - 2f * c01);
         // 弧面：u = 0（最舊）→ 1（最新，刀現在的位置）
-        Band(a.glow, glowInner, glowOuter, glowColor, now, true, 0f);
-        Band(a.core, coreInner, coreOuter, coreColor, now, true, 0f);
+        if (inkLook)
+        {
+            Band(a.glow, glowInner, glowOuter, inkBodyColor, now, true, 0f);
+            Band(a.core, inkCoreInner, inkCoreOuter, inkCoreColor, now, true, 0f);
+        }
+        else
+        {
+            Band(a.glow, glowInner, glowOuter, glowColor, now, true, 0f);
+            Band(a.core, coreInner, coreOuter, coreColor, now, true, 0f);
+        }
         Lines(a.lines, now);
         if (a.cut != null) Cut(a.cut, now, a.open ? 1f : 1f - Mathf.Clamp01((now - a.closedAt) / Mathf.Max(.01f, cutLife)));
     }
@@ -367,9 +412,23 @@ public sealed class AnimeSwordArc : MonoBehaviour
         return cutSupported.Value;
     }
 
+    /// <summary>材質是用墨風格建的（第一次建材質時看 PlayerInkSpatter.Enabled 決定）</summary>
+    static bool inkLook;
+
     void EnsureMaterials()
     {
         if (glowMat != null) return;
+        inkLook = PlayerInkSpatter.Enabled;
+        if (inkLook)
+        {
+            // 墨風格：同樣的新月弧，換成濃淡不均、有飛白的墨帶（一般透明混合才畫得出黑色），刀芯霜白、細線焦墨
+            bandTex = InkBandTexture(false);
+            lineTex = InkBandTexture(true);
+            glowMat = Material(bandTex, inkBodyColor, 3000, false);
+            coreMat = Material(BandTexture(false), inkCoreColor, 3001, false);
+            lineMat = Material(lineTex, inkStreakColor, 3002, false);
+            return;
+        }
         bandTex = BandTexture(false);
         lineTex = BandTexture(true);
         // 光帶用一般的透明混合：亮的背景上也看得到實心的白青色刀氣（加亮混合在亮背景上會被洗掉）；細線用加亮，發光
@@ -391,6 +450,37 @@ public sealed class AnimeSwordArc : MonoBehaviour
     /// 帶子的貼圖：v（橫跨帶子）方向邊緣柔和、靠外側最亮；沿著帶子方向（u）有一條條深淺不同的細紋 = 速度線。
     /// line = 流光細線用：中間亮、兩邊很快淡掉
     /// </summary>
+    /// <summary>
+    /// 墨帶貼圖：橫跨帶子（v）方向濃淡不均——一條條沿著刀路的筆毛紋、偶爾斷開的飛白，外緣濃、往刀柄那側慢慢化開。
+    /// line = 細線用：中間濃、兩側很快淡掉，也有斷續
+    /// </summary>
+    static Texture2D InkBandTexture(bool line)
+    {
+        const int W = 4, H = 128;
+        var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = line ? "InkArcLine" : "InkArcBand" };
+        var rng = new System.Random(19);
+        float fiber = 1f;
+        for (int y = 0; y < H; y++)
+        {
+            float v = y / (H - 1f);
+            // 筆毛：相鄰幾格相關（一束一束），偶爾一條空白（飛白）
+            if (y % 3 == 0) fiber = rng.NextDouble() < .14 ? .12f : .55f + .45f * (float)rng.NextDouble();
+            float a;
+            if (line) a = Mathf.Pow(1f - Mathf.Abs(v * 2f - 1f), 1.2f) * (fiber > .2f ? 1f : .3f);
+            else
+            {
+                float body = Mathf.Pow(Mathf.Clamp01(v / .85f), 1.4f);                 // 往刀柄那側化開
+                float e = Mathf.Clamp01((v - .9f) / .1f);
+                float edge = 1f - e * e * (3f - 2f * e);                               // 外緣收得比較俐落（筆鋒）
+                float rim = Mathf.Exp(-Mathf.Pow((v - .86f) / .05f, 2f)) * .35f;     // 外緣一條濃墨
+                a = Mathf.Clamp01((body * .85f + rim) * edge) * fiber;
+            }
+            for (int x = 0; x < W; x++) tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+        }
+        tex.Apply();
+        return tex;
+    }
+
     static Texture2D BandTexture(bool line)
     {
         const int W = 4, H = 64;

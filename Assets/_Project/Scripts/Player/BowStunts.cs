@@ -216,8 +216,8 @@ public sealed class BowStunts : MonoBehaviour
                     if (t >= nextFx)
                     {
                         nextFx = t + .05f;
-                        CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .5f));
-                        if (skins.Length > 0) AfterimageGhost.Spawn(skins, new Color(.55f, .5f, 1f, .4f), .22f);
+                        PlayerInkSpatter.Puff(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, -dir, new Color(.78f, .72f, .62f, .5f));
+                        if (skins.Length > 0) PlayerInkSpatter.Ghost(this, skins, new Color(.55f, .5f, 1f, .4f), .22f);
                     }
                     yield return null;
                 }
@@ -226,7 +226,7 @@ public sealed class BowStunts : MonoBehaviour
             // 2. 跳過敵人頭頂、往前翻一圈，翻到頭頂時連射三箭
             PlayState("Jump", .05f);
             GameAudio.Play("SFX/Gen/jump_whoosh_1", transform.position, .9f, 1f, .05f, 1f, 25f);
-            CombatVFX.Ring(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, new Color(.6f, .55f, 1f), 1.2f);
+            PlayerInkSpatter.Ring(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, new Color(.6f, .55f, 1f), 1.2f);
             Vector3 from = transform.position;
             Vector3 land = target.position + dir * (r + landBehind);
             land.y = LandingGround(land, target, from.y - groundOffset) + groundOffset;
@@ -257,7 +257,7 @@ public sealed class BowStunts : MonoBehaviour
                     if (!Gone(target, damageable)) Shoot(target, perArrow, shots == 2);
                     shots++;
                 }
-                if (t >= nextGhost && skins.Length > 0) { nextGhost = t + .06f; AfterimageGhost.Spawn(skins, new Color(.5f, .45f, 1f, .35f), .25f); }
+                if (t >= nextGhost && skins.Length > 0) { nextGhost = t + .06f; PlayerInkSpatter.Ghost(this, skins, new Color(.5f, .45f, 1f, .35f), .25f); }
                 yield return null;
             }
             if (slowed) { Time.timeScale = savedTimeScale; slowed = false; }
@@ -266,7 +266,7 @@ public sealed class BowStunts : MonoBehaviour
 
             // 3. 落地：轉身面向敵人，蹲低緩衝
             PlayState("Land", .05f);
-            CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, Vector3.up, new Color(.78f, .72f, .62f, .5f));
+            PlayerInkSpatter.Puff(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, Vector3.up, new Color(.78f, .72f, .62f, .5f));
             Quaternion from2 = transform.rotation;
             Quaternion face = target != null ? Quaternion.LookRotation(Flat(target.position - transform.position, -dir)) : from2;
             for (float t = 0f; t < .28f; t += Time.deltaTime)
@@ -304,7 +304,7 @@ public sealed class BowStunts : MonoBehaviour
                 MoveOnGround(Vector3.Lerp(start, rollTo, 1f - (1f - u) * (1f - u)));
                 if (rollAnim && animator != null) animator.SetFloat("RollTime", u);
                 else Flip(360f * Mathf.SmoothStep(0f, 1f, u), .5f);   // 沒有翻滾動畫：用程序化前滾
-                if (skins.Length > 0 && Mathf.Repeat(t, .07f) < Time.deltaTime) AfterimageGhost.Spawn(skins, new Color(.5f, .45f, 1f, .3f), .2f);
+                if (skins.Length > 0 && Mathf.Repeat(t, .07f) < Time.deltaTime) PlayerInkSpatter.Ghost(this, skins, new Color(.5f, .45f, 1f, .3f), .2f);
                 yield return null;
             }
             Flip(0f);
@@ -349,7 +349,7 @@ public sealed class BowStunts : MonoBehaviour
             transform.position = hopTo;
             Flip(0f);
             PlayState("Land", .05f);
-            CombatVFX.Puff(transform.position - Vector3.up * groundOffset + Vector3.up * .05f, back, new Color(.78f, .72f, .62f, .5f));
+            PlayerInkSpatter.Puff(this, transform.position - Vector3.up * groundOffset + Vector3.up * .05f, back, new Color(.78f, .72f, .62f, .5f));
             for (float t = 0f; t < .2f; t += Time.deltaTime)
             {
                 float u = Mathf.Clamp01(t / .2f);

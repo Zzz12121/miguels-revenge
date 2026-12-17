@@ -198,7 +198,7 @@ public sealed partial class PlayerInkArts
             if(Frame>=40.6f&&Prior<49.6f)
             {
                 var a=floor+up*.57f;
-                Sweep(a+Face*Wave(Prior),a+Face*Wave(Frame),1.153f,513,true);
+                Sweep(a+Face*Wave(Prior),a+Face*Wave(Frame),1.153f,CascadeWaveDamage,true);
             }
         }
         oldFloor=floor;oldGrip=grip;oldEdge=edge;

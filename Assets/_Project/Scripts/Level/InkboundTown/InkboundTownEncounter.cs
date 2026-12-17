@@ -16,6 +16,8 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
     public bool FightStarted {get;private set;}
     public bool UltimateTriggered {get;private set;}
     [Range(.01f,1)] public float ultimateHealthThreshold=.25f;
+    [Tooltip("對戰老頭時玩家的攻擊力倍率（普攻、技能、箭全部）")]
+    public float playerDamageMultiplier=1.2f;
     public BossHealth Health {get;private set;}
     public InkboundFinale Finale { get; private set; }
     Vector3 home;
@@ -38,6 +40,7 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
             if(StoryProgress.Has(InkboundFinale.AwakeFlag))entryHealth=Health.SurvivalFloor;
         }
         Health.ResetHealth();Health.SetHealth(entryHealth);Health.ShowBar=false;Health.bossName="遊墨行者";Health.flashTime=0;
+        Health.DamageTakenMultiplier=playerDamageMultiplier;   // 玩家打老頭的傷害全部 1.2 倍（老頭只會被玩家打）
         elder.encounterHealth=Health;elder.externallySequenced=true;
         if(!GetComponent<InkboundTownSweepDissolve>())gameObject.AddComponent<InkboundTownSweepDissolve>();
         StandQuietly();
