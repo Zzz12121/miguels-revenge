@@ -64,6 +64,7 @@ public sealed class FinisherLook : MonoBehaviour
 /// <summary>
 /// 米格爾的最後一刀：借跳躍劈擊（LeapCleaveStrike）的動作——衝刺 → 跳到半空蓄力 → 往下劈。
 /// 目標是龍頭前面的一根看不見的細柱子（高度 = 龍頭再高一點，跳得夠高）；劈中它的那一下呼叫 onHit。
+/// 拿長槍：改放長槍大招「燃槍處刑」（Spear），最後往下刺的那一下呼叫 onHit。
 /// </summary>
 public sealed class FinisherMark : MonoBehaviour, IDamageable
 {
@@ -81,6 +82,25 @@ public sealed class FinisherMark : MonoBehaviour, IDamageable
     // LeapCleaveStrike 有兩個 Play：要的是 Play(Transform, IDamageable)
     static readonly MethodInfo PlayMethod = typeof(LeapCleaveStrike).GetMethod("Play", BindingFlags.Instance | BindingFlags.NonPublic,
         null, new[] { typeof(Transform), typeof(IDamageable) }, null);
+
+    /// <summary>長槍大招「燃槍處刑」打龍頭（at = 龍頭底下的地面）：擲槍 → 飛踢 → 燃槍往下刺，刺中那一下呼叫 onHit；放不了回傳 false</summary>
+    public static bool Spear(PlayerHealth player, Vector3 at, System.Action onHit)
+    {
+        var arts = player != null ? player.GetComponentInChildren<SpearArts>() : null;
+        if (arts == null) return false;
+        var go = new GameObject("黑龍");
+        go.layer = 2;   // Ignore Raycast
+        go.transform.position = at;
+        var mark = go.AddComponent<FinisherMark>();
+        mark.onHit = onHit;
+        if (!arts.PlayFinisher(go.transform, mark, () => mark.TakeDamage(1f, at)))
+        {
+            Destroy(go);
+            return false;
+        }
+        Destroy(go, 10f);
+        return true;
+    }
 
     /// <summary>跳到 at（地面）上方 topY 高的地方往下劈；這個招式用不了回傳 false</summary>
     public static bool Leap(PlayerHealth player, Vector3 at, float topY, System.Action onHit)

@@ -15,12 +15,12 @@ using UnityEngine.SceneManagement;
 ///   拿長槍時大刀的「跳劈」（LeapCleaveStrike）、「盾滑」（ShieldSlideStrike）都關掉，換回大刀再打開；
 ///   跳起來按攻擊就是一般的空中攻擊（MeleeCombat，PlayerLoadout.SpecialSpearPose 擺成雙手持槍）
 ///
-///   長槍大招（SpearUltimate.cs）：拿長槍時技能條的大招（虛空連斬）換成這招：蓄力放開直接把長槍丟出去，
-///     插中的敵人暈眩 3 秒 → 飛身一踢把槍踢進去、拔回來；暈眩這段時間攻擊力 ×2（PlayerLoadout.BeginSurge）。只要 7 成技能條。
+///   長槍大招「燃槍處刑」（SpearUltimate.cs）：拿長槍時技能條的大招（虛空連斬）換成這招：蓄力放開直接把長槍丟出去，
+///     插中的敵人暈眩 3 秒 → 飛身橫掃踢槍尾、拔回來 → 單手舉槍蓄力、槍燒起來，往下刺進中心。只要 7 成技能條。
 ///
 /// 特效的基底色是紅色（大刀的跳劈是淡藍、小刀的幻影分身是藍）。
 /// 整段無敵；附近（突刺：前方）沒有敵人時不會發動（照常攻擊 / 格擋）。
-/// 傷害會乘上鐵匠鋪升級的倍率（WeaponForge.DamageScale）和攻擊力加倍（PlayerLoadout.DamageSurge）。
+/// 傷害會乘上鐵匠鋪升級的倍率（WeaponForge.DamageScale）。
 /// 不用在場景裡放東西：每個場景自動掛到玩家身上（跟 LeapCleaveStrike 一樣）。
 /// 動作：手和槍交給 PlayerLoadout 的雙手持槍 IK（PlayerLoadout.ArtPose：往後收 / 往前推 / 舉高、槍指的方向），
 ///      槍離手（丟出去、插在敵人身上）用 PlayerLoadout.Loose，空手的姿勢（指著敵人、揮拳、踢）用 PlayerLoadout.Fists；
@@ -130,7 +130,6 @@ public sealed partial class SpearArts : MonoBehaviour
     {
         UpdateSwordMoves();
         UpdateHold();
-        SurgeGlow();
         if (Playing) return;
         if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked || motor == null) { attackAt = blockAt = float.NegativeInfinity; return; }
         if (!Active) return;
@@ -260,10 +259,12 @@ public sealed partial class SpearArts : MonoBehaviour
     void Cleanup()
     {
         CombatVFX.EndTrail(tipTrail); tipTrail = null;
+        StopFlame();
         EndZoom();
         ultSkill = null;
         // 釘槍亂拳中斷：放開敵人；大招插中後的暈眩（有時間限制）留著，時間到 UpdateHold 再放
-        if (heldBy != null && float.IsPositiveInfinity(holdUntil)) ReleaseHold();
+        if ((heldBy != null && float.IsPositiveInfinity(holdUntil)) || heldDragon != null) ReleaseHold();
+        finisherHit = null;
         if (!Playing) return;
         Playing = false;
         PadRumble.Release();   // 招式做完：震動不要拖著
@@ -278,6 +279,7 @@ public sealed partial class SpearArts : MonoBehaviour
         if (model != null) model.localPosition = modelPos;
         if (health != null) health.SetSkillInvulnerability(this, false);
         if (body != null) body.enabled = bodyWasEnabled || body.enabled;
+        Unstick();   // 招式結束時卡在敵人的身體、大型物件裡：移到最近的空位
         if (visualDriver != null) visualDriver.enabled = driverWasEnabled;
         if (animator != null && animator.isActiveAndEnabled) animator.CrossFadeInFixedTime("Idle", .15f, 0, 0f);
         if (motor != null) { motor.ResetMotion(); motor.UnlockActions(); }
@@ -301,7 +303,7 @@ public sealed partial class SpearArts : MonoBehaviour
     Transform Tip => weapon != null && weapon.BladeTip != null ? weapon.BladeTip
         : animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : transform;
 
-    float Damage(float multiplier) => baseDamage * multiplier * WeaponForge.DamageScale * PlayerLoadout.DamageSurge;
+    float Damage(float multiplier) => baseDamage * multiplier * WeaponForge.DamageScale;
 
     Vector3 ShoulderR => rShoulder != null ? rShoulder.position : transform.position + Vector3.up * shoulderLift + transform.right * .17f;
     Vector3 ShoulderL => lShoulder != null ? lShoulder.position : transform.position + Vector3.up * shoulderLift - transform.right * .17f;
@@ -448,9 +450,10 @@ public sealed partial class SpearArts : MonoBehaviour
     // ---------------- 定住敵人（借虛空連斬的 HoldVictim） ----------------
 
     VoidRendSkillDemo heldBy;     // 誰幫忙定住的（放開也要找它）
+    VillageBlackDragon heldDragon;   // 釘槍亂拳定住的黑龍（放開時叫醒牠）
     Transform heldVictim;
     IDamageable heldDamageable;
-    float holdUntil, heldTop, nextStunFx, nextSurgeFx;
+    float holdUntil, heldTop, nextStunFx;
     /// <summary>大招插中之後的暈眩還沒結束</summary>
     public bool Stunning => heldBy != null && !float.IsPositiveInfinity(holdUntil);
 
@@ -465,8 +468,17 @@ public sealed partial class SpearArts : MonoBehaviour
     bool Hold(VoidRendSkillDemo skill, Transform enemy, IDamageable d, float seconds)
     {
         ReleaseHold();
+        if (enemy == null || d == null || d.IsDead) return false;
+        // 黑龍：不用虛空連斬定住，牠自己暈眩（在天上就摔到地面、趴著不動），時間到 / 放開才飛回去
+        var dragon = enemy.GetComponentInParent<VillageBlackDragon>();
+        if (dragon != null)
+        {
+            dragon.Stun(seconds > 0f ? seconds : float.PositiveInfinity);
+            if (seconds <= 0f) heldDragon = dragon;
+            return true;
+        }
         if (skill == null) skill = FindHolder();
-        if (skill == null || enemy == null || d == null || d.IsDead) return false;
+        if (skill == null) return false;
         skill.HoldSpearVictim(enemy);
         heldBy = skill; heldVictim = enemy; heldDamageable = d;
         holdUntil = seconds > 0f ? Time.time + seconds : float.PositiveInfinity;
@@ -477,6 +489,7 @@ public sealed partial class SpearArts : MonoBehaviour
 
     void ReleaseHold()
     {
+        if (heldDragon != null) { heldDragon.EndStun(); heldDragon = null; }
         if (heldBy == null) { heldBy = null; return; }
         var skill = heldBy;
         heldBy = null; heldVictim = null; heldDamageable = null;
@@ -497,16 +510,77 @@ public sealed partial class SpearArts : MonoBehaviour
         CombatVFX.Puff(head - o, Vector3.up, new Color(1f, .3f, .2f, .6f), true);
     }
 
-    /// <summary>攻擊力加倍中：槍尖一直冒紅光</summary>
-    void SurgeGlow()
+    // ---------------- 不要卡在敵人 / 大型物件裡 ----------------
+    // 招式中角色的碰撞（CharacterController）是關掉的，位置照敵人的中心、半徑算；百足這種很長、很大的敵人或大型物件，
+    // 身體比算出來的半徑大很多，人會站進它的身體裡，招式結束碰撞打開後就卡住出不來。
+
+    static readonly Collider[] overlapBuf = new Collider[32];
+
+    /// <summary>
+    /// p（角色原點 = 膠囊中心）放得下角色嗎：跟角色一樣大的膠囊（底部抬高 0.25 m，不算腳下的地面、小台階），
+    /// 碰到任何不是自己、不是觸發器的碰撞（敵人的身體、牆、石頭、建築）就不行
+    /// </summary>
+    bool Fits(Vector3 p)
     {
-        if (!PlayerLoadout.Surging || !Active || Time.time < nextSurgeFx) return;
-        nextSurgeFx = Time.time + .1f;
-        if (weapon == null) weapon = GetComponentInChildren<PlayerWeaponPresenter>(true);
-        Transform tip = weapon != null ? weapon.BladeTip : null;
-        if (tip == null) return;
-        CombatVFX.Puff(tip.position, Random.onUnitSphere, new Color(1f, .25f, .15f, .7f), true);
-        if (Random.value < .25f) ElectricFx.Play(ElectricFx.Branch, tip.position, .8f, Red, 40f, tip, tip.forward);
+        float r = body != null ? body.radius : .35f, h = body != null ? body.height : 1.8f;
+        Vector3 c = p + (body != null ? transform.rotation * body.center : Vector3.zero);
+        float half = Mathf.Max(0f, h * .5f - r);
+        Vector3 a = c - Vector3.up * (half - .25f), b = c + Vector3.up * half;
+        if (a.y > b.y) a = b;
+        int n = Physics.OverlapCapsuleNonAlloc(a, b, r * .9f, overlapBuf, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var col = overlapBuf[i];
+            if (col == null || col == body || col.transform.IsChildOf(transform)) continue;
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>p 放不下角色：沿著 back（水平）每 0.2 m 往後退，最多 maxBack；退到地面以下就放回地面上。都不行回傳原本的 p</summary>
+    Vector3 ClearBack(Vector3 p, Vector3 back, float maxBack = 6f)
+    {
+        Physics.SyncTransforms();
+        if (Fits(p)) return p;
+        back.y = 0f;
+        if (back.sqrMagnitude < 1e-4f) back = -transform.forward;
+        back.Normalize();
+        for (float s = .2f; s <= maxBack + .01f; s += .2f)
+        {
+            Vector3 q = p + back * s;
+            if (GroundY(q, out float g)) q.y = Mathf.Max(q.y, g + groundOffset);
+            if (Fits(q)) return q;
+        }
+        return p;
+    }
+
+    /// <summary>
+    /// 招式結束：角色卡在東西裡就找最近的空位（地面上）：半徑 0.4 m 起每次多 0.4 m、最遠 8 m，
+    /// 每一圈先試正後方、再往左右兩邊輪流試（每 22.5°）
+    /// </summary>
+    void Unstick()
+    {
+        Physics.SyncTransforms();
+        Vector3 p = transform.position;
+        if (Fits(p)) return;
+        Vector3 back = -transform.forward; back.y = 0f;
+        if (back.sqrMagnitude < 1e-4f) back = Vector3.back;
+        back.Normalize();
+        for (float r = .4f; r <= 8f + .01f; r += .4f)
+            for (int i = 0; i < 16; i++)
+            {
+                float ang = (i % 2 == 0 ? 1f : -1f) * ((i + 1) / 2) * 22.5f;
+                Vector3 q = p + Quaternion.AngleAxis(ang, Vector3.up) * back * r;
+                if (!GroundY(q, out float g)) continue;
+                q.y = g + groundOffset;
+                if (!Fits(q)) continue;
+                bool was = body != null && body.enabled;
+                if (body != null) body.enabled = false;
+                transform.position = q;
+                if (body != null) body.enabled = was;
+                Physics.SyncTransforms();
+                return;
+            }
     }
 
     // ---------------- 小工具（跟 LeapCleaveStrike 一樣的做法） ----------------

@@ -338,8 +338,8 @@ public sealed partial class VoidRendSkillDemo
         GUI.color = old;
         GUIStyle hint = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 15, normal = { textColor = new Color(.85f, .95f, 1f, .9f) } };
         string text = padCharge
-            ? (!chargeFull ? $"蓄力中…（放開 {InputBindings.PadName("leftShoulder")} 取消）" : chargeSelection.IsValid ? $"{InputBindings.PadName("rightShoulder")}：虛空連斬" : "用右搖桿把準心對準目標")
-            : (!chargeFull ? "蓄力中…（放開 1 取消）" : chargeSelection.IsValid ? "左鍵：虛空連斬" : "把準心對準目標");
+            ? (!chargeFull ? $"蓄力中…（放開 {InputBindings.PadName("leftShoulder")} 取消）" : chargeSelection.IsValid ? $"{InputBindings.PadName("rightShoulder")}：{UltName}" : "用右搖桿把準心對準目標")
+            : (!chargeFull ? "蓄力中…（放開 1 取消）" : chargeSelection.IsValid ? $"左鍵：{UltName}" : "把準心對準目標");
         GUI.Label(new Rect(c.x - 150f, c.y + 34f, 300f, 24f), text, hint);
     }
 

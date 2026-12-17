@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 拿長槍時，技能條的大招（虛空連斬）換成長槍大招（SpearArts 的 SpearUltimate.cs：擲槍 → 暈眩 → 飛踢取槍，攻擊力 ×2）。
+/// 拿長槍時，技能條的大招（虛空連斬）換成長槍大招（SpearArts 的 SpearUltimate.cs「燃槍處刑」：擲槍 → 暈眩 → 飛踢取槍 → 燃槍往下刺）。
 /// 出招的地方（蓄力放開 LaunchFromCharge、舊的時間暫停選目標）各加一行 TrySpearUltimate()：
 /// 技能條、強敵傷害上限、書法戰的出招編號都已經照虛空連斬設好了，這裡只是把出招交給長槍。
 /// 長槍大招借這裡的 HoldVictim（定住敵人）和傷害（SkillDamageCap、書法戰的閃避）。
@@ -21,6 +21,9 @@ public sealed partial class VoidRendSkillDemo
         arts.StartUltimate(target, this);
         return true;
     }
+
+    /// <summary>蓄力時準心底下寫的招式名稱：拿長槍是「燃槍處刑」</summary>
+    string UltName => PlayerLoadout.Current == WeaponLoadout.Spear ? "燃槍處刑" : "虛空連斬";
 
     /// <summary>長槍大招：定住敵人（跟虛空連斬挑起來的一樣：AI、移動、攻擊都停）</summary>
     public void HoldSpearVictim(Transform root) => HoldVictim(root);

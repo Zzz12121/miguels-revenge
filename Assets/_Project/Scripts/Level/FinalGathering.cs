@@ -759,7 +759,42 @@ public sealed class FinalGathering : MonoBehaviour
     bool DragonTargetable(Vector3 from, float range) =>
         dragon != null && !dragon.Dead && dragon.Health != null && !dragon.Health.Invulnerable && (dragon.AimPoint - from).sqrMagnitude < range * range;
 
-    /// <summary>對黑龍丟一發（法術 / 箭）：傷害 = 龍最大血量 × damage‰</summary>
+    /// <summary>同伴（村民、道人）打黑龍的傷害倍率：打龍的主力是玩家</summary>
+    const float AllyDragonScale = 0.5f;
+    /// <summary>正在算同伴打中黑龍的那一下（OnDragonDamaged：龍在天上也算）</summary>
+    bool allyHit;
+
+    /// <summary>同伴打中黑龍</summary>
+    void AllyDamageDragon(float amount, Vector3 at)
+    {
+        if (dragon == null || dragon.Dead || dragon.Health == null) return;
+        allyHit = true;
+        try { dragon.Health.TakeDamage(amount * AllyDragonScale, at); }
+        finally { allyHit = false; }
+    }
+
+    /// <summary>
+    /// 玩家正在出招（長槍的招式、跳躍劈擊、盾滑、幻影、虛空連斬、一般的揮砍）：
+    /// 黑龍飛在天上時，這些招式（龍還在地上時就出手的）都打不到牠——天上只有箭、擲出去的長槍打得到
+    /// </summary>
+    bool PlayerInMove()
+    {
+        if (player == null) return false;
+        var spear = player.GetComponentInChildren<SpearArts>();
+        if (spear != null && spear.Playing) return true;
+        var leap = player.GetComponentInChildren<LeapCleaveStrike>();
+        if (leap != null && leap.Playing) return true;
+        var slide = player.GetComponentInChildren<ShieldSlideStrike>();
+        if (slide != null && slide.Playing) return true;
+        var phantom = player.GetComponentInChildren<PhantomStrike>();
+        if (phantom != null && phantom.Busy) return true;
+        var melee = player.GetComponentInChildren<MeleeCombat>();
+        if (melee != null && melee.IsAttacking) return true;
+        foreach (var s in FindObjectsByType<VoidRendSkillDemo>(FindObjectsSortMode.None)) if (s.IsPlaying) return true;
+        return false;
+    }
+
+    /// <summary>對黑龍丟一發（法術 / 箭）：傷害 = 龍最大血量 × damage‰（× AllyDragonScale）</summary>
     void FireAtDragon(Ally a, bool arrow)
     {
         a.cooldown = a.interval * Random.Range(0.85f, 1.2f);
@@ -769,7 +804,7 @@ public sealed class FinalGathering : MonoBehaviour
         float dmg = d.Health.maxHealth * a.damage / 1000f;
         var kind = ShotKind(a);
         Perform(a, d.AimPoint, () =>
-            AllyShot.Fire(HandPoint(me), () => d != null ? d.AimPoint : Vector3.zero, () => d != null && !d.Dead, at => d.Health.TakeDamage(dmg, at),
+            AllyShot.Fire(HandPoint(me), () => d != null ? d.AimPoint : Vector3.zero, () => d != null && !d.Dead, at => AllyDamageDragon(dmg, at),
                 me.color, kind == AllyShot.Kind.Arrow ? 0.12f : me == taoist ? 0.5f : 0.3f, kind == AllyShot.Kind.Arrow ? 60f : kind == AllyShot.Kind.Bottle ? 26f : 38f, kind,
                 kind == AllyShot.Kind.Bottle ? 3f : 0f));
     }
@@ -861,7 +896,7 @@ public sealed class FinalGathering : MonoBehaviour
                     CombatVFX.Puff(foe.transform.position + Vector3.up * 1.4f, Vector3.up, new Color(1f, 0.85f, 0.35f), true);
                 }
             }
-            else if (hitDragon && dragon != null && !dragon.Dead) dragon.Health.TakeDamage(dragon.Health.maxHealth * 0.003f, at);
+            else if (hitDragon && dragon != null && !dragon.Dead && dragon.Grounded) AllyDamageDragon(dragon.Health.maxHealth * 0.003f, at);   // 出手時龍已經飛走：打空
         };
         if (a.moves == null) { strike(); return; }
         switch (a.name)
@@ -1133,6 +1168,12 @@ public sealed class FinalGathering : MonoBehaviour
     {
         if (dragon == null || dragon.Health == null || finisherPending || rebounding) return;
         var h = dragon.Health;
+        // 龍飛在天上（包括被暈眩、正在往下掉）：龍還在地上時就出手的招式打不到牠，這一下的血還回去（BossHealth 在這之後才判斷死掉）
+        if (!dragon.Grounded && !allyHit && !SpearArts.ThrownHit && PlayerInMove())
+        {
+            h.SetHealth(Mathf.Min(h.maxHealth, h.Health + amount));
+            return;
+        }
         // 剩兩成：回彈（這一下會打死牠也先留一口氣，BossHealth 在這之後才判斷死掉）
         if (!reboundDone && h.Health <= h.maxHealth * ReboundAt)
         {
@@ -1315,8 +1356,13 @@ public sealed class FinalGathering : MonoBehaviour
             dragon.Health.SetHealth(0f);
         }
         foreach (var l in lookers) if (l != null && l.transform == player.transform) Destroy(l);
+        // 拿長槍（或拿著弓、近戰武器是長槍）：最後一擊用長槍大招「燃槍處刑」
+        bool spear = PlayerLoadout.Current == WeaponLoadout.Spear
+            || (PlayerLoadout.Current == WeaponLoadout.BowKnife && PlayerLoadout.LastMelee == WeaponLoadout.Spear);
+        if (spear && PlayerLoadout.Current != WeaponLoadout.Spear) PlayerLoadout.Equip(WeaponLoadout.Spear);
         yield return Wait(0.3f);
-        if (!FinisherMark.Leap(player, Ground(head), (dragon.HeadBone != null ? dragon.HeadBone.position.y : head.y + 2f) + 1f, Strike))
+        bool started = spear && FinisherMark.Spear(player, Ground(head), Strike);
+        if (!started && !FinisherMark.Leap(player, Ground(head), (dragon.HeadBone != null ? dragon.HeadBone.position.y : head.y + 2f) + 1f, Strike))
         {
             // 跳躍劈擊用不了（沒有這個招式）：照原本衝上去砍一刀
             yield return WalkPlayer(Ground(head + inland * 3.2f), 1f);

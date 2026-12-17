@@ -110,6 +110,7 @@ public sealed partial class SpearArts
             // ── 3. 落到敵人面前 ──
             Vector3 stand = feetPoint - dir * (radius + .5f);
             if (GroundY(stand, out float gs)) stand.y = gs + groundOffset; else stand.y = feet + groundOffset;
+            stand = ClearBack(stand, -dir);   // 百足這種大型敵人：身體比 radius 大，站的地方往後退到碰不到
             Vector3 dropFrom = transform.position;
             const float drop = .18f;
             for (float t = 0f; t < drop; t += Time.deltaTime)
@@ -179,8 +180,10 @@ public sealed partial class SpearArts
             Vector3 grabRoot = grabMid - Vector3.up * (shoulderLift - .2f) - dir * .25f;
             Vector3 flatTo = feetPoint - dir * (radius + .25f);
             grabRoot.x = flatTo.x; grabRoot.z = flatTo.z;
+            grabRoot = ClearBack(grabRoot, -dir, 3f);
             Vector3 back = stand - dir * .35f;
             if (GroundY(back, out float gb)) back.y = gb + groundOffset;
+            back = ClearBack(back, -dir);
             Vector3 aimDir = (center - (back + Vector3.up * shoulderLift)).normalized;
             aimDir = (aimDir + dir * 2f).normalized;   // 幾乎是平的，稍微往敵人中心
             const float reach = .12f, rip = .23f;
@@ -249,6 +252,7 @@ public sealed partial class SpearArts
             Vector3 lungeFrom = transform.position;
             Vector3 lungeTo = feetPoint - dir * (radius + .25f);
             if (GroundY(lungeTo, out float gl)) lungeTo.y = gl + groundOffset; else lungeTo.y = lungeFrom.y;
+            lungeTo = ClearBack(lungeTo, -dir);
             const float thrust = .09f;
             for (float t = 0f; t < thrust; t += Time.deltaTime)
             {

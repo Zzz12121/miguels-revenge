@@ -63,7 +63,6 @@ public class PlayerLoadout : MonoBehaviour
         ReboundKick = 0f;
         Loose = default;
         Fists = default;
-        SurgeUntil = float.NegativeInfinity;
         lastMelee = WeaponLoadout.Greatsword;
         Changed = null;
         Instance = null;
@@ -327,6 +326,7 @@ public class PlayerLoadout : MonoBehaviour
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        if (guardHooked && combat != null) combat.OnSwordSidestep -= GuardPushed;
     }
 
     void Start()
@@ -381,31 +381,7 @@ public class PlayerLoadout : MonoBehaviour
         combat.hitForwardOffset = baseOffset * s.offset * (fin ? spearFinisherReach : 1f);
         combat.hitRadius = baseRadius * s.radius * (fin ? spearFinisherRadius : 1f);
         // 鐵匠鋪升級過（虎皮、虎牙）：每種武器都多一點傷害
-        combat.weaponDamageScale = s.damage * WeaponForge.DamageScale * (fin ? spearFinisherDamage : 1f) * DamageSurge;
-        surgeApplied = DamageSurge > 1f;
-    }
-
-    // ---------------- 長槍大招之後：攻擊力加倍一段時間 ----------------
-
-    /// <summary>攻擊力加倍到什麼時候（Time.time）；長槍大招拔回槍時設定</summary>
-    static float SurgeUntil = float.NegativeInfinity;
-    /// <summary>現在的攻擊力倍率（加倍中 = 2）：普攻、弓箭以外的武器傷害都乘這個（weaponDamageScale 不存檔，換關卡不會留下來）</summary>
-    public static float DamageSurge => Time.time < SurgeUntil ? 2f : 1f;
-    public static bool Surging => Time.time < SurgeUntil;
-    public static float SurgeRemaining => Mathf.Max(0f, SurgeUntil - Time.time);
-    bool surgeApplied;
-
-    /// <summary>接下來 seconds 秒攻擊力 ×2</summary>
-    public static void BeginSurge(float seconds)
-    {
-        SurgeUntil = Time.time + seconds;
-        if (Instance != null && Instance.baseCaptured) Instance.ApplyHitStats();
-    }
-
-    /// <summary>加倍開始 / 結束時重新算武器傷害</summary>
-    void TrackSurge()
-    {
-        if (baseCaptured && surgeApplied != DamageSurge > 1f) ApplyHitStats();
+        combat.weaponDamageScale = s.damage * WeaponForge.DamageScale * (fin ? spearFinisherDamage : 1f);
     }
 
     /// <summary>長槍第三下出招中就換成單手戳的判定，出完換回來</summary>
@@ -531,7 +507,6 @@ public class PlayerLoadout : MonoBehaviour
     {
         if (combat == null) return;
         UpdateWeaponSwitch();
-        TrackSurge();
 
         // 換關卡 / 船戰之後弓箭模式被別人關掉了：恢復成小刀以外的狀態一致
         if (!boatLevel && managingBow && !combat.bowMode) managingBow = false;
@@ -541,6 +516,7 @@ public class PlayerLoadout : MonoBehaviour
         if (holster == HolsterPhase.None || holster == HolsterPhase.Drawing && holsterT >= RevealAt) KeepWeaponInHand(melee);
         TrackAttack(melee);
         UpdateSpearThrust(melee);
+        UpdateSpearGuard(melee);
         ApplyFists();
         ApplyLooseSpear(melee);   // 最後：槍掛在手底下，手擺完再把槍放到要的地方
         UpdateKnifeMoves(melee);
@@ -1018,6 +994,81 @@ public class PlayerLoadout : MonoBehaviour
         spear.transform.SetPositionAndRotation(Vector3.Lerp(spear.transform.position, grip + dir * Mathf.Lerp(0.6f, 0.9f, one), w),
             Quaternion.Slerp(spear.transform.rotation, AlongY(dir, up), w));
         FollowTip(spear);
+    }
+
+    // ---------------- 長槍格擋：雙手伸直，把槍橫著舉在身前 ----------------
+
+    float guardW, guardPushAt = -10f;
+    bool guardWrote, guardHooked, parryPoseOffByUs;
+    LooseSpearPose guardPose;   // 上一幀寫進 Loose 的格擋姿勢（招式開始時：Loose 還是它就清掉）
+    SwordParryPose parryPose;
+    SpearArts spearArts;
+    /// <summary>雙手往前上方舉多高（往前 1、往上這麼多）</summary>
+    const float GuardRaise = 0.45f;
+    /// <summary>格擋擋到攻擊時，槍往前一推的距離、持續秒數</summary>
+    const float GuardPush = 0.14f, GuardPushSeconds = 0.25f;
+
+    void GuardPushed(float side) => guardPushAt = Time.time;
+
+    /// <summary>
+    /// 拿長槍按住格擋：兩隻手臂伸直往前上方舉，雙手握著槍桿中段，槍橫在身前（槍尖朝左）；擋到攻擊時往前一推。
+    /// 用 Loose（槍離開持槍的架式、照指定的位置放，手握在槍桿上），刀劍格擋的側身姿勢（隊友的 SwordParryPose）拿長槍時先關掉。
+    /// 出招、反擊、SpearArts 的招式進行中不擺。
+    /// </summary>
+    void UpdateSpearGuard(Melee melee)
+    {
+        bool spear = melee == Melee.Spear && !combat.bowMode;
+        if (parryPose == null) parryPose = combat.GetComponentInChildren<SwordParryPose>(true);
+        if (parryPose != null)
+        {
+            if (spear && parryPose.enabled) { parryPose.enabled = false; parryPoseOffByUs = true; }
+            else if (!spear && parryPoseOffByUs) { parryPose.enabled = true; parryPoseOffByUs = false; }
+        }
+        if (!guardHooked) { combat.OnSwordSidestep += GuardPushed; guardHooked = true; }
+        if (spearArts == null) spearArts = combat.GetComponent<SpearArts>();
+        bool artsBusy = spearArts != null && spearArts.Playing;
+
+        bool guarding = spear && combat.IsBlocking && !combat.IsAttacking && !combat.IsShieldCountering && !artsBusy
+                        && !Dead && holster == HolsterPhase.None;
+        guardW = Mathf.MoveTowards(guardW, guarding ? 1f : 0f, Time.deltaTime * (guarding ? 14f : 8f));
+        if (combat.IsAttacking || combat.IsShieldCountering) guardW = 0f;   // 出招：槍馬上回到手上的架式
+        if (artsBusy)
+        {
+            // Loose 交給招式；招式還沒寫自己的姿勢（例如突刺不用 Loose）：把格擋的清掉
+            if (guardWrote && Loose.weight == guardPose.weight && Loose.tip == guardPose.tip) Loose = default;
+            guardWrote = false; guardW = 0f;
+            return;
+        }
+        if (guardW <= 0.001f || !CacheArmBones() || lUpperArm == null)
+        {
+            if (guardWrote) { Loose = default; guardWrote = false; }
+            return;
+        }
+
+        Vector3 fwd = transform.forward, right = transform.right, up = Vector3.up;
+        // 手臂伸直：手掌離肩膀差不多一整隻手臂的長度（上臂 + 前臂，手掌再多一點點）
+        float armR = Vector3.Distance(upperArm.position, foreArm.position) + Vector3.Distance(foreArm.position, hand.position);
+        float armL = Vector3.Distance(lUpperArm.position, lForeArm.position) + Vector3.Distance(lForeArm.position, lHandBone.position);
+        Vector3 armDir = (fwd + up * GuardRaise).normalized;
+        float pushT = Mathf.Clamp01((Time.time - guardPushAt) / GuardPushSeconds);
+        Vector3 push = fwd * (GuardPush * (pushT >= 1f ? 0f : Mathf.Sin(pushT * Mathf.PI)));
+        Vector3 handR = upperArm.position + (armDir * 0.98f + right * 0.12f).normalized * (armR + 0.04f) + push;
+        Vector3 handL = lUpperArm.position + (armDir * 0.98f - right * 0.12f).normalized * (armL + 0.04f) + push;
+        Vector3 dir = handL - handR;
+        float gap = dir.magnitude;
+        if (gap < 0.05f) return;
+        dir /= gap;
+        // 雙手握在槍桿的正中間，左右對稱
+        float half = SpearLength * 0.5f;
+        Vector3 mid = (handR + handL) * 0.5f;
+        Loose = new LooseSpearPose
+        {
+            weight = guardW, tip = mid + dir * half, dir = dir,
+            rightGrab = guardW, rightAt = half + gap * 0.5f,
+            leftGrab = guardW, leftAt = half - gap * 0.5f,
+        };
+        guardPose = Loose;
+        guardWrote = true;
     }
 
     // ---------------- 長槍離手、空手揮拳（SpearArts 的擲槍、長槍大招） ----------------

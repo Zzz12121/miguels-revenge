@@ -634,7 +634,12 @@ public sealed class VillageBlackDragon : MonoBehaviour
             else yield return TailSweep();
         }
 
-        // 飛回天上
+        yield return TakeOff();
+    }
+
+    /// <summary>從地上飛回天上：怒吼一聲、拍翅膀往前上方飛，接回盤旋路線（地面攻擊打完、暈眩醒來）</summary>
+    IEnumerator TakeOff()
+    {
         Play(Anim.Roar, 0.2f, true);
         Roar(0.75f, 1f);
         yield return StayGrounded(1.8f);
@@ -653,6 +658,111 @@ public sealed class VillageBlackDragon : MonoBehaviour
         yield return Rejoin(up1, fwd, NearestTheta(up1));
         Busy = false;
         scripted = false;
+    }
+
+    // ---------------------------------------------------------------- 暈眩（長槍大招插中、釘槍亂拳定住）
+
+    /// <summary>暈眩中：在天上就直直摔到地面，趴著不動（近戰打得到），時間到怒吼、飛回天上</summary>
+    public bool Stunned { get; private set; }
+    bool downed, stunLanded;
+    float stunFor, stunUntil;
+
+    /// <summary>
+    /// 暈眩 seconds 秒（從落地那一刻算；PositiveInfinity = 等 EndStun）。最後一戰盤旋、下來打、起飛的途中都可以；
+    /// 飛進來的開場、最後一擊的過場、死掉之後不行。已經在暈眩：時間取比較長的那個
+    /// </summary>
+    public void Stun(float seconds)
+    {
+        if (Dead || downed || !assault || (scripted && !Busy) || seconds <= 0f) return;
+        if (Stunned)
+        {
+            stunFor = Mathf.Max(stunFor, seconds);
+            if (stunLanded) stunUntil = Mathf.Max(stunUntil, Time.time + seconds);
+            return;
+        }
+        StopAllCoroutines();
+        if (shadow != null) Destroy(shadow);
+        if (flame != null) { flame.Stop(true, ParticleSystemStopBehavior.StopEmitting); flame = null; }
+        tailSwing = bodyTwist = 0f;
+        runRate = 1f;
+        stunFor = seconds;
+        StartCoroutine(StunRun());
+    }
+
+    /// <summary>沒有時間限制的暈眩（釘槍亂拳）放開：馬上醒過來</summary>
+    public void EndStun()
+    {
+        if (!Stunned) return;
+        stunFor = 0f;
+        if (stunLanded) stunUntil = Time.time;
+    }
+
+    IEnumerator StunRun()
+    {
+        Stunned = true;
+        stunLanded = false;
+        scripted = true;
+        Busy = true;
+        Roar(1.05f, roarVolume * 0.8f);
+        Vector3 ground = GroundAt(transform.position);
+        if (!Grounded || transform.position.y - ground.y > size * 0.35f)
+        {
+            // 在天上：翅膀收起來，頭朝下直直摔到地面（往前滑一點）；底下是海就摔回岸上（玩家那邊）
+            Grounded = false;
+            Play(Anim.Fall, 0.15f, true);
+            Vector3 fwd = transform.forward;
+            fwd.y = 0f;
+            fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
+            Vector3 from = transform.position;
+            Vector3 land = GroundAt(from + fwd * 6f);
+            if (land.y < seaY)
+            {
+                var hp = PlayerHealth.Find();
+                if (hp != null)
+                {
+                    Vector3 away = from - hp.transform.position;
+                    away.y = 0f;
+                    land = GroundAt(hp.transform.position + (away.sqrMagnitude > 0.01f ? away.normalized : -fwd) * 10f);
+                }
+            }
+            Vector3 bottom = land + Vector3.up * size * 0.16f;
+            float fall = Mathf.Clamp((from.y - bottom.y) / 22f, 0.5f, 1.4f);
+            float yaw = transform.eulerAngles.y;
+            for (float t = 0f; t < fall; t += Time.deltaTime)
+            {
+                float k = t / fall;
+                transform.position = Vector3.Lerp(from, bottom, k * k);   // 越掉越快
+                transform.rotation = Quaternion.Euler(Mathf.Lerp(40f, 0f, Mathf.Sqrt(k)), yaw, 0f);
+                yield return null;
+            }
+            transform.SetPositionAndRotation(bottom, Quaternion.Euler(0f, yaw, 0f));
+            lastPos = bottom;
+            landPoint = land;
+            Grounded = true;
+            Impact(land, landRadius, 0f, "");
+            Landed?.Invoke(land, landRadius);
+        }
+        Grounded = true;
+        Play(Anim.Idle, 0.2f);
+        stunLanded = true;
+        stunUntil = Time.time + stunFor;   // PositiveInfinity：等 EndStun
+        float nextFx = 0f;
+        while (Time.time < stunUntil)
+        {
+            StickToGround(Time.deltaTime);
+            // 頭上繞著紅電、冒煙（跟一般敵人被長槍大招暈眩一樣）
+            if (boneHead != null && Time.time >= nextFx)
+            {
+                nextFx = Time.time + 0.25f;
+                Vector3 top = boneHead.position + Vector3.up * size * 0.06f;
+                var o = Quaternion.Euler(0f, Time.time * 400f % 360f, 0f) * Vector3.forward * size * 0.04f;
+                ElectricFx.Play(ElectricFx.Branch, top + o, 1.6f, new Color(1f, 0.2f, 0.15f), 34f, null, Vector3.Cross(Vector3.up, o).normalized);
+                CombatVFX.Puff(top - o, Vector3.up, new Color(1f, 0.3f, 0.2f, 0.6f), true);
+            }
+            yield return null;
+        }
+        Stunned = false;
+        yield return TakeOff();
     }
 
     /// <summary>在地上待著（seconds 秒）：身體貼著地面</summary>
@@ -863,6 +973,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
     {
         if (Dead) return;
         Dead = true;
+        Stunned = false;
         StopAllCoroutines();
         if (shadow != null) Destroy(shadow);
         StartCoroutine(DieRun());
@@ -922,6 +1033,8 @@ public sealed class VillageBlackDragon : MonoBehaviour
     {
         if (Dead) return;
         StopAllCoroutines();
+        downed = true;
+        Stunned = false;
         if (shadow != null) Destroy(shadow);
         if (flame != null) { flame.Stop(true, ParticleSystemStopBehavior.StopEmitting); flame = null; }
         tailSwing = bodyTwist = 0f;
@@ -1081,6 +1194,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         if (Dead) return;
         StopAllCoroutines();
         Grounded = false;
+        Stunned = false;
         tailSwing = bodyTwist = 0f;
         StartCoroutine(AssaultOut());
     }
