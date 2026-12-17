@@ -60,8 +60,8 @@ public partial class PlayerCombat : MeleeCombat
     public int blockHitsBeforeBreak = 0;
     /// <summary>格擋有沒有次數限制（blockHitsBeforeBreak ≤ 0 = 沒有，永遠不會破防）</summary>
     public bool BlockLimited => blockHitsBeforeBreak > 0;
-    [Tooltip("舉盾時的移動速度倍率。格擋必須站穩，因此預設為 0。")]
-    [Range(0f, 1f)] public float blockMoveMultiplier = 0f;
+    [Tooltip("舉盾時的移動速度倍率（0 = 站著不能動）。")]
+    [Range(0f, 1f)] public float blockMoveMultiplier = 0.35f;
     [Tooltip("破防之後多久不能再舉盾 (秒)")]
     public float guardBreakTime = 0.8f;
     [Tooltip("攻擊要從正面多少範圍內來才擋得住（和面向的夾角餘弦，0.3 ≈ 前方 145 度）")]
@@ -194,7 +194,9 @@ public partial class PlayerCombat : MeleeCombat
         // 跳劈落地：地面衝擊 + 鏡頭震動
         OnPlungeLanded += p =>
         {
-            CombatVFX.Impact(p + transform.forward * hitForwardOffset + Vector3.up * .1f, new Color(1f, .85f, .55f));
+            PlayerInkSpatter.Impact(this, p + transform.forward * hitForwardOffset + Vector3.up * .1f, new Color(1f, .85f, .55f), .7f);
+            var plungeInk = PlayerInkSpatter.For(this);
+            if (plungeInk) plungeInk.Slam(p + transform.forward * hitForwardOffset, transform.forward, .7f, 1.8f);   // 墨風格：跳劈落地的墨環
             ThirdPersonCamera.ShakeMain(.28f, .22f);
             GameAudio.PlayAt(GameAudio.Pick(hitSound, "SFX/RPG/chop"), p, soundVolume, .7f, 1f, 30f);
         };
@@ -324,7 +326,7 @@ public partial class PlayerCombat : MeleeCombat
             {
                 chargeFull = true;
                 GameAudio.Play("SFX/Magic/charge_full", transform.position, 0.45f, 1.1f, 0f, 0.3f);
-                CombatVFX.Impact(transform.position + Vector3.up, new Color(1f, 0.6f, 0.2f));
+                PlayerInkSpatter.Impact(this, transform.position + Vector3.up, new Color(1f, 0.6f, 0.2f));
             }
             if (charging && !held)
             {
@@ -393,7 +395,7 @@ public partial class PlayerCombat : MeleeCombat
             OnShieldParry?.Invoke(parryPoint, from.normalized);
             OnBlockedHit?.Invoke(false);
             if (swordParry) SwordBlockFeedback(parryPoint, from.normalized, attacker);
-            else { CombatVFX.Impact(parryPoint, new Color(1f, 0.95f, 0.7f)); ThirdPersonCamera.ShakeMain(0.06f, 0.1f); }
+            else { PlayerInkSpatter.Impact(this, parryPoint, new Color(1f, 0.95f, 0.7f)); ThirdPersonCamera.ShakeMain(0.06f, 0.1f); }
             if (attacker != null)
             {
                 ParryPush(attacker);
@@ -417,7 +419,7 @@ public partial class PlayerCombat : MeleeCombat
             lastBlockBroke = true;
             guardBrokenUntil = Time.time + guardBreakTime;
             SetBlocking(false, false);
-            CombatVFX.Impact(shieldPoint, new Color(1f, 0.45f, 0.3f));   // 盾牌不放金屬聲
+            PlayerInkSpatter.Impact(this, shieldPoint, new Color(1f, 0.45f, 0.3f));   // 盾牌不放金屬聲
             ThirdPersonCamera.ShakeMain(0.2f, 0.2f);
             OnBlockedHit?.Invoke(true);
             return damage;
@@ -450,8 +452,8 @@ public partial class PlayerCombat : MeleeCombat
     void SwordBlockFeedback(Vector3 point, Vector3 from, Component attacker)
     {
         // 火花（ShieldParryVFX 的閃光 / 火花 / 震波由 OnShieldParry 播；這裡再補一團刀碰刀的白熱火星和金屬聲）
-        CombatVFX.Impact(point, new Color(1f, 0.85f, 0.45f));
-        CombatVFX.Slash(point, from, new Color(1f, 0.7f, 0.3f));
+        PlayerInkSpatter.Impact(this, point, new Color(1f, 0.85f, 0.45f));
+        PlayerInkSpatter.Slash(this, point, from, new Color(1f, 0.7f, 0.3f));
         GameAudio.Play("SFX/RPG/metalLatch", point, 0.9f, Random.Range(1.35f, 1.55f), 0f, 1f, 30f);
         GameAudio.Play("SFX/RPG/metalClick", point, 0.7f, Random.Range(0.75f, 0.9f), 0f, 1f, 30f);
         ParrySlowMotion.Play(parrySlowScale, parrySlowSeconds);
@@ -571,7 +573,7 @@ public partial class PlayerCombat : MeleeCombat
             OnHitLanded?.Invoke(target, point, dealt, true);
             GameAudio.Play("SFX/Gen/hit_heavy_" + Random.Range(1, 3), point, 1f, 1f, 0.05f, 1f, 35f);
             GameAudio.Play("SFX/RPG/knifeSlice2", point, 0.45f, 1.1f, 0.05f, 1f, 35f);
-            CombatVFX.Impact(point, new Color(1f, 0.75f, 0.3f));
+            PlayerInkSpatter.Impact(this, point, new Color(1f, 0.75f, 0.3f));
             ThirdPersonCamera.ShakeMain(0.18f, 0.14f);
         }
     }
@@ -757,7 +759,7 @@ public partial class PlayerCombat : MeleeCombat
                 enemyMove.AddImpulse(push.normalized * shieldBashKnockback + Vector3.up * 2.5f);
             }
 
-            CombatVFX.Impact(point, new Color(0.85f, 0.9f, 1f));   // 盾擊打中：不放金屬聲
+            PlayerInkSpatter.Impact(this, point, new Color(0.85f, 0.9f, 1f));   // 盾擊打中：不放金屬聲
             ThirdPersonCamera.ShakeMain(0.15f, 0.15f);
         }
     }
@@ -902,7 +904,7 @@ public partial class PlayerCombat : MeleeCombat
         }
 
         GameAudio.Play("SFX/RPG/drawKnife3", origin, volley ? 0.4f : 0.85f, 1.6f, 0.08f, 0.5f, 30f);
-        CombatVFX.Puff(origin, dir, new Color(0.9f, 0.95f, 1f, 0.5f));
+        PlayerInkSpatter.Puff(this, origin, dir, new Color(0.9f, 0.95f, 1f, 0.5f));
         if (!volley) OnBowShot?.Invoke();
         return arrow;
     }
@@ -1078,7 +1080,7 @@ public partial class PlayerCombat : MeleeCombat
         target.TakeDamage(dealt, hitPoint);
         AfterHit(dealt, target);
         OnHitLanded?.Invoke(target, hitPoint, dealt, heavySwing || IsDashSlash); // 幻影突進 / 剪刀斬：打中的手感算重擊（頓幀久一點）
-        if (heavySwing) CombatVFX.Impact(hitPoint, new Color(1f, 0.6f, 0.2f));
+        if (heavySwing) PlayerInkSpatter.Impact(this, hitPoint, new Color(1f, 0.6f, 0.2f));
 
         return true;
     }

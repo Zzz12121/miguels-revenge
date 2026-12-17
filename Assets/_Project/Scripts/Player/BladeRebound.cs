@@ -195,8 +195,8 @@ public sealed class BladeRebound : MonoBehaviour
         bool wood = IsWood(hit.collider, hit);
         float pitch = Random.Range(0.94f, 1.06f) * (PlayerLoadout.UsingKnife ? 1.2f : PlayerLoadout.Current == WeaponLoadout.Spear ? 0.92f : 1f);
         GameAudio.Play((wood ? Wood : Stone)[Random.Range(0, 2)], hit.point, wood ? 0.95f : 0.85f, pitch, 0f, 1f, 30f);
-        CombatVFX.Impact(hit.point + hit.normal * 0.03f, wood ? new Color(0.62f, 0.45f, 0.27f) : new Color(1f, 0.82f, 0.45f));
-        if (!wood) CombatVFX.Impact(hit.point + hit.normal * 0.08f, new Color(1f, 0.95f, 0.75f));   // 石頭多冒一點火花
+        PlayerInkSpatter.Impact(this, hit.point + hit.normal * 0.03f, wood ? new Color(0.62f, 0.45f, 0.27f) : new Color(1f, 0.82f, 0.45f));
+        if (!wood) PlayerInkSpatter.Impact(this, hit.point + hit.normal * 0.08f, new Color(1f, 0.95f, 0.75f));   // 石頭多冒一點火花
         ThirdPersonCamera.ShakeMain(0.14f, 0.16f);
         if (InputBindings.RumbleEnabled) PadRumble.Pulse(0.55f, 0.8f, 0.12f);
 

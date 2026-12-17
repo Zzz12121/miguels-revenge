@@ -10,6 +10,8 @@ using UnityEngine;
 ///                             launchInterval > 0 時一顆一顆依序射出，每顆射出時重新讀瞄準點
 ///   能量彈撞到東西或飛到最遠距離 → 爆炸特效，並發出 ProjectileHit 事件
 ///
+/// inkStyle 開著（預設）：能量彈改成「骨灰墨＋暗紅」的翻滾墨團（SkeletonCentipedeAshInk），聚能時骨灰被吸進嘴前、
+/// 飛行時拉出焦墨尾巴並甩出墨點、落地炸開成墨花並留墨痕。碰撞、追蹤、發射節奏都沒變。
 /// 這裡只有畫面和碰撞位置，不扣血。隊友要做傷害時訂閱 ProjectileHit 就好（參數：爆炸位置、撞到的 Collider，可能是 null）。
 /// </summary>
 [DisallowMultipleComponent]
@@ -30,6 +32,12 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
     [Tooltip("能量彈大小（頭到尾身長的倍數）")]
     public float projectileScale = 0.06f;
     public float chargeTime = 0.55f;
+
+    [Header("骨灰墨風格")]
+    [Tooltip("開：骨灰墨團；關：原本的紅色能量彈 + Hovl 爆炸")]
+    public bool inkStyle = true;
+    [Tooltip("墨團大小倍率（相對原本能量彈）")]
+    [Range(.3f, 3f)] public float inkScale = 1.25f;
 
     [Header("特效")]
     public GameObject muzzlePrefab;
@@ -84,7 +92,10 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
         mouth = new GameObject("RangedMouth").transform;
         mouth.SetParent(head, false);
         UpdateMouth();
+        if (inkStyle) ink = SkeletonCentipedeAshInk.For(this);
     }
+
+    SkeletonCentipedeAshInk ink;
 
     void OnEnable()
     {
@@ -115,7 +126,10 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
             Vector3 orbit = Quaternion.AngleAxis(angle, transform.forward) * transform.up * (bodyLength * 0.04f * grow);
             charging[i].transform.position = mouth.position + orbit;
             charging[i].SetSize(ProjectileSize * Mathf.Lerp(0.2f, 1f, grow));
+            charging[i].inkCharge = grow;
         }
+        // 聚能：骨灰和暗紅墨往嘴前吸
+        if (ink != null && grow < 1f) ink.Gather(mouth.position, ProjectileSize * inkScale * 2.5f, ProjectileSize * inkScale, .35f);
     }
 
     float ProjectileSize => bodyLength * projectileScale;
@@ -140,7 +154,11 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
         chargeStart = Time.time;
         UpdateMouth();
         for (int i = 0; i < projectileCount; i++)
-            charging.Add(Projectile.Create(mouth.position, ProjectileSize * 0.2f, glowMaterial, trailMaterial, coreColor));
+        {
+            var p = Projectile.Create(mouth.position, ProjectileSize * 0.2f, glowMaterial, trailMaterial, coreColor);
+            if (ink != null) p.UseInk(ink, inkScale);
+            charging.Add(p);
+        }
     }
 
     void OnImpact(string attack)
@@ -150,7 +168,8 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
 
         Vector3 target = driver.RangedTargetPoint ?? mouth.position + transform.forward * maxDistance * 0.6f;
         Vector3 toTarget = target - mouth.position;
-        Spawn(muzzlePrefab, mouth.position, Quaternion.LookRotation(toTarget.sqrMagnitude > 0.01f ? toTarget : transform.forward), bodyLength * 0.15f * muzzleScale);
+        if (ink != null) ink.Slash(mouth.position, toTarget, transform.forward, ProjectileSize * inkScale * .8f, false);
+        else Spawn(muzzlePrefab, mouth.position, Quaternion.LookRotation(toTarget.sqrMagnitude > 0.01f ? toTarget : transform.forward), bodyLength * 0.15f * muzzleScale);
 
         if (charging.Count == 0) OnCharge(); // 沒經過聚能（例如動畫被切掉一半）也照樣射
         if (volley != null) StopCoroutine(volley);
@@ -197,7 +216,8 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
 
     void OnProjectileExplode(Vector3 position, Collider hit)
     {
-        Spawn(explosionPrefab, position, Quaternion.identity, bodyLength * 0.15f * explosionScale);
+        if (ink != null) ink.Burst(position, ProjectileSize * inkScale * 1.6f);
+        else Spawn(explosionPrefab, position, Quaternion.identity, bodyLength * 0.15f * explosionScale);
         ProjectileHit?.Invoke(position, hit);
     }
 
@@ -291,6 +311,25 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
             var main = core.main;
             main.startSize = size;
             trail.widthMultiplier = size * 0.6f;
+            inkRadius = size * .5f;
+        }
+
+        // ── 骨灰墨：原本的粒子核心和拖尾不畫，改由 SkeletonCentipedeAshInk 每幀畫墨團 ──
+        SkeletonCentipedeAshInk ink;
+        float inkRadius, inkScale = 1f;
+        bool inkShown;
+        [NonSerialized] public float inkCharge = 1f;
+        public void UseInk(SkeletonCentipedeAshInk painter, float scale)
+        {
+            ink = painter;
+            inkScale = scale;
+            inkShown = true;
+            GetComponent<ParticleSystemRenderer>().enabled = false;
+            trail.enabled = false;   // 寬度照樣保留給 ScatterIncoming 判定
+        }
+        void LateUpdate()
+        {
+            if (ink != null && inkShown) ink.Orb(this, transform.position, inkRadius * inkScale, flying ? 1f : inkCharge);
         }
 
         public void Launch(Vector3 from, Vector3 to, float speed, float arc, float maxDistance, Transform owner, Action<Vector3, Collider> onExplode)
@@ -351,6 +390,7 @@ public class SkeletonCentipedeRangedVfx : MonoBehaviour
         void Explode(Vector3 at, Collider hit)
         {
             flying = false;
+            inkShown = false;
             onExplode?.Invoke(at, hit);
             core.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             trail.emitting = false;

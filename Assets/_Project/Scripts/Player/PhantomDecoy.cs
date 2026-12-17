@@ -156,9 +156,9 @@ public sealed class PhantomDecoy : MonoBehaviour
         dissolveStart = Time.time;
         Vector3 c = transform.position;
         var glow = new Color(color.r, color.g, color.b, 1f);
-        CombatVFX.Puff(c + Vector3.down * .3f, Vector3.up, glow, true);
-        CombatVFX.Puff(c + Vector3.up * .3f, Vector3.up, new Color(color.r, color.g, color.b, .6f), true);
-        CombatVFX.Impact(c + Vector3.up * .2f, glow);
+        PlayerInkSpatter.Puff(null, c + Vector3.down * .3f, Vector3.up, glow, true);
+        PlayerInkSpatter.Puff(null, c + Vector3.up * .3f, Vector3.up, new Color(color.r, color.g, color.b, .6f), true);
+        PlayerInkSpatter.Impact(null, c + Vector3.up * .2f, glow);
         GameAudio.Play("SFX/Magic/wind_short", c, .45f, 1.3f, .05f, .3f); // 分身消散
     }
 

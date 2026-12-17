@@ -32,6 +32,18 @@ public sealed class SkillBurstFx : MonoBehaviour
     public static SkillBurstFx LeapSlash(PlayerWeaponPresenter weapon, Transform owner)
     {
         if (weapon == null || weapon.BladePivot == null || weapon.BladeTip == null) return null;
+        var ink = PlayerInkSpatter.For(owner);
+        if (ink)
+        {
+            // 墨風格：整把刀拖出又寬又濃的墨幕＋霜白刀芯，沿路甩墨（跟技能 2~4 同一套）
+            var inked = new GameObject("VFX_LeapSlash (ink)").AddComponent<SkillBurstFx>();
+            inked.born = Time.unscaledTime;
+            inked.lifetime = 3f;
+            inked.ink = ink;
+            inked.inkEdge = ink.Track(weapon.BladePivot, weapon.BladeTip, 1.15f);
+            ink.Emit(inked.inkEdge, float.MaxValue, 1.8f);
+            return inked;
+        }
         var fx = New("VFX_LeapSlash", 3f);
         fx.trailWeapon = weapon;
         // 劈砍的平面：角色的前方 + 上方。刀尖的左右晃動投影掉，正面、背面看是一條直直劈下的線
@@ -63,6 +75,7 @@ public sealed class SkillBurstFx : MonoBehaviour
     /// <summary>劈完：停止記錄刀的路徑，刀光照時間淡掉後自己刪掉</summary>
     public void EndSlash()
     {
+        if (inkEdge != null) { ink.Release(inkEdge); inkEdge = null; lifetime = Time.unscaledTime - born + .05f; return; }
         if (!recording) return;
         recording = false;
         float t = Time.unscaledTime - born;
@@ -75,6 +88,15 @@ public sealed class SkillBurstFx : MonoBehaviour
     public static void LeapBladeAura(PlayerWeaponPresenter weapon, float seconds)
     {
         if (weapon == null || weapon.BladePivot == null || weapon.BladeTip == null) return;
+        var ink = PlayerInkSpatter.For(weapon);
+        if (ink)
+        {
+            // 墨風格：蓄力時刀身一直滴墨、冒霜白細絲
+            var e = ink.Track(weapon.BladePivot, weapon.BladeTip, .9f, silk: true);
+            ink.Emit(e, seconds, 2.5f);
+            ink.Release(e, false);
+            return;
+        }
         EnsureMaterials();
         var go = new GameObject("VFX_LeapBladeAura");
         var aura = go.AddComponent<BladeAura>();
@@ -88,6 +110,14 @@ public sealed class SkillBurstFx : MonoBehaviour
     public static void LeapImpact(Vector3 ground, Vector3 forward, float radius, Transform ignore)
     {
         forward = Flat(forward);
+        var ink = ignore ? PlayerInkSpatter.For(ignore) : PlayerInkSpatter.Hero();
+        if (ink)
+        {
+            // 墨風格：重擊落地，墨柱往前掀起、地上留墨環、碎墨片彈起
+            ink.Slam(ground, forward, 1f, radius);
+            ink.Slash(ground + Vector3.up * .3f, forward + Vector3.up * .6f, forward, .9f, true);
+            return;
+        }
         var cam = Camera.main;
         Vector3 side = cam != null ? Flat(cam.transform.right) : Vector3.Cross(Vector3.up, forward);
         var fx = New("VFX_LeapImpact", 2.8f);
@@ -171,6 +201,15 @@ public sealed class SkillBurstFx : MonoBehaviour
         float ext = half * 1.35f;   // 超出角落一點
         Vector3 from = mid - along * ext, to = mid + along * ext;
         // 每一邊畫出來之後一直亮著，等 QuadRelease（四刀砍完、血爆出來的時候）四邊一起淡掉：方框完整出現
+        var ink = PlayerInkSpatter.Hero();
+        if (ink)
+        {
+            // 墨風格：每一刀留下一道水平的斬痕（四刀框成方框，等 QuadRelease 一起蝕開），沿邊甩墨
+            inkQuads.Add((ink, ink.Cut(from, to, .3f, float.MaxValue, .07f)));
+            ink.Streak(from, to, normal, .75f);
+            ink.Slash(mid, along, normal, .55f, false);
+            return;
+        }
         const float hold = 4f;
         var fx = New("VFX_QuadSlash", hold + 1f);
         quads.Add(fx);
@@ -186,8 +225,12 @@ public sealed class SkillBurstFx : MonoBehaviour
     static readonly List<SkillBurstFx> quads = new List<SkillBurstFx>();
 
     /// <summary>四方斬結束：還亮著的四條邊一起淡掉</summary>
+    static readonly List<(InkSpatter ink, InkSpatter.Scar scar)> inkQuads = new();
+
     public static void QuadRelease(float fade = .22f)
     {
+        foreach (var (ink, scar) in inkQuads) if (ink) ink.Heal(scar, fade + .2f);
+        inkQuads.Clear();
         foreach (var q in quads)
         {
             if (q == null) continue;
@@ -217,6 +260,20 @@ public sealed class SkillBurstFx : MonoBehaviour
     readonly Mesh[] layers = new Mesh[4];
     float born, lifetime;
     float releaseAt = -1f, releaseFade = .2f;   // 整個特效一起淡掉（QuadRelease）
+
+    PlayerInkSpatter ink;
+    InkSpatter.Edge inkEdge;
+
+    /// <summary>墨風格的箭爆：一團炸開的焦墨、青玉墨點、霜白火星，地上留墨環</summary>
+    static bool InkBlast(Vector3 at, float radius, float k)
+    {
+        var ink = PlayerInkSpatter.Hero();
+        if (!ink) return false;
+        ink.Burst(at, Mathf.Max(.5f, radius * .45f) * k);
+        ink.Shock(at, radius, .55f * k);
+        ink.Mark(at, radius * .7f, 1.4f);
+        return true;
+    }
 
     static SkillBurstFx New(string name, float lifetime)
     {
@@ -413,6 +470,7 @@ public sealed class SkillBurstFx : MonoBehaviour
 
     void OnDestroy()
     {
+        if (inkEdge != null && ink) ink.Release(inkEdge);
         foreach (var m in layers) if (m != null) Destroy(m);
         if (crackDark != null) Destroy(crackDark);
         if (crackGlow != null) Destroy(crackGlow);
@@ -482,6 +540,7 @@ public sealed class SkillBurstFx : MonoBehaviour
     /// </summary>
     public static void ArrowBlast(Vector3 at, float radius, bool blueViolet = false)
     {
+        if (InkBlast(at, radius, .7f)) return;
         var fx = New("VFX_ArrowBlast", 1.4f);
         Color[] palette = blueViolet
             ? new[] { new Color(.35f, .8f, 3f, 1f), new Color(1.6f, .45f, 3f, 1f), new Color(.6f, .3f, 2.4f, 1f), new Color(1f, 1.4f, 3f, 1f) }
@@ -529,6 +588,7 @@ public sealed class SkillBurstFx : MonoBehaviour
     /// </summary>
     public static void ToxicBlast(Vector3 at, float radius)
     {
+        if (InkBlast(at, radius, 1f)) return;
         var fx = New("VFX_UltimateBlast", 2f);
         EnsureBlastMaterials();
         float k = Mathf.Max(.6f, radius / 2.2f);

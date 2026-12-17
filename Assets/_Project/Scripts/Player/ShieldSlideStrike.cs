@@ -212,7 +212,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
                 if (t >= nextDust)
                 {
                     nextDust = t + .045f;
-                    CombatVFX.Puff(transform.position + Vector3.up * .08f, -dir, new Color(.78f, .72f, .62f, .55f));
+                    PlayerInkSpatter.Puff(this, transform.position + Vector3.up * .08f, -dir, new Color(.78f, .72f, .62f, .55f));
                 }
                 PadRumble.Pulse(.35f, .15f, .08f);
                 yield return null;
@@ -244,7 +244,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
                 if (t >= nextGhost && skins.Length > 0)
                 {
                     nextGhost = t + .06f;
-                    AfterimageGhost.Spawn(skins, new Color(.75f, .9f, 1f, .45f), .25f);
+                    PlayerInkSpatter.Ghost(this, skins, new Color(.75f, .9f, 1f, .45f), .25f);
                 }
                 yield return null;
             }

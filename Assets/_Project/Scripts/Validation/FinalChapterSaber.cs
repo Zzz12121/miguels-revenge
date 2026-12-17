@@ -223,7 +223,8 @@ public sealed partial class FinalChapterProbe
             int after=driver.Airborne;
             yield return Until(()=>!skills.Playing,3,"finish chain");
             float total=7450-guard.Health;
-            Check(total>=835+783&&total<=835+1566&&skills.Starts==began+2&&skills.Returns==returns+1&&
+            float dash=PlayerInkArts.Forms[0].power+PlayerInkArts.Forms[1].power,lotus=PlayerInkArts.Forms[2].power;
+            Check(total>=dash+lotus&&total<=dash+lotus*2&&skills.Starts==began+2&&skills.Returns==returns+1&&
                 view.LockedTarget==actor.transform&&Mathf.Abs(SkillGauge.Value-.1f)<.001f,
                 $"dash return into lotus confirmed {total} at {SkillGauge.Value:F3} carried {before} -> {after}");
             yield return new WaitForSeconds(1.18f);

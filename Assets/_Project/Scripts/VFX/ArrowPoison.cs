@@ -31,7 +31,7 @@ public sealed class ArrowPoison : MonoBehaviour
         nextTick += .5f;
         float amount = dps * .5f;
         if (target is EnemyHealth eh) eh.TakeQuietDamage(amount);
-        else if (target is BossHealth bh) { if (!bh.Invulnerable && !bh.Untouchable) bh.SetHealth(bh.Health - amount); }
+        else if (target is BossHealth bh) { if (!bh.Invulnerable && !bh.Untouchable) bh.SetHealth(bh.Health - amount * bh.DamageTakenMultiplier); }
         else if (Time.time >= nextFallbackTick)
         {
             nextFallbackTick = Time.time + 1f;

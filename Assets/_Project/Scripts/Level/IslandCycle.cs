@@ -227,7 +227,12 @@ public static class CentipedeBurrow
         const float Duration = 3.8f;
         GameAudio.Play("SFX/roar_rock_crumble", start, 1f, 0.7f, 0.05f, 0.6f, 90f);
         ThirdPersonCamera.ShakeMain(0.3f, Duration);
-        CombatVFX.Ring(start + Vector3.up * 0.2f, Dust, radius);
+        // 百足的特效是骨灰墨風格時，鑽地也用骨灰墨（地上墨環、翻起的骨灰和骨片）
+        var sweep = boss.GetComponent<SkeletonCentipedeSweepVfx>();
+        var ink = sweep != null && sweep.inkStyle ? SkeletonCentipedeAshInk.For(boss) : null;
+        float inkSize = ink != null ? ink.BodyScale : 1f;
+        if (ink != null) ink.Slam(start, root.forward, inkSize, radius);
+        else CombatVFX.Ring(start + Vector3.up * 0.2f, Dust, radius);
         float nextPuff = 0f, nextRock = 0.9f;
         for (float t = 0f; t < Duration; t += Time.deltaTime)
         {
@@ -241,7 +246,8 @@ public static class CentipedeBurrow
                 nextPuff = t + 0.1f;
                 Vector2 c = Random.insideUnitCircle * radius;
                 Vector3 at = new Vector3(start.x + c.x, start.y + 0.3f, start.z + c.y);
-                CombatVFX.Puff(at, Vector3.up, Dust);
+                if (ink != null) ink.Erupt(at, radius * .15f, inkSize * .45f);
+                else CombatVFX.Puff(at, Vector3.up, Dust);
             }
             if (t >= nextRock)
             {
@@ -253,11 +259,13 @@ public static class CentipedeBurrow
         // 整隻沒入地下：剩下露在外面的（很長的尾巴、特效）都藏起來
         if (root != null)
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = true;
-        CombatVFX.Ring(start + Vector3.up * 0.2f, Dust, radius * 1.3f);
+        if (ink != null) ink.Slam(start, Vector3.forward, inkSize * 1.2f, radius * 1.3f);
+        else CombatVFX.Ring(start + Vector3.up * 0.2f, Dust, radius * 1.3f);
         for (int i = 0; i < 8; i++)
         {
             Vector2 c = Random.insideUnitCircle * radius;
-            CombatVFX.Puff(new Vector3(start.x + c.x, start.y + 0.3f, start.z + c.y), Vector3.up, Dust);
+            if (ink != null) ink.Erupt(new Vector3(start.x + c.x, start.y, start.z + c.y), radius * .12f, inkSize * .4f);
+            else CombatVFX.Puff(new Vector3(start.x + c.x, start.y + 0.3f, start.z + c.y), Vector3.up, Dust);
         }
         yield return new WaitForSeconds(1.2f);
         var p = PlayerHealth.Find();

@@ -44,7 +44,8 @@ public static class InputBindings
     };
     // 手把預設（括號內是 PS4 的按鍵）：
     //   跳躍 Y（△）、衝刺 RT（R2 按住）、翻滾 A（×）、攻擊 X（□）、格擋 / 盾反 LB（L1）、互動 B（○）、牽引 RB（R1）
-    //   技能 1 = 十字 ↑（先選技能 1，再按住 L1 蓄力、R1 發射）；技能 2~4 手把預設不綁（可以在設定裡自己綁）
+    //   技能 1 = 十字 ↑（先選技能 1，再按住 L1 蓄力、R1 發射）
+    //   技能 2~4 = 按住 L2 ＋ □ / △ / ○（組合鍵，只在持刀時有效：左手不用離開搖桿，技能 2 的突進方向照樣能控制；× 翻滾不受影響）
     //   切換武器 十字 ↓、撒石粉 B（○，跟互動共用）、拉弓瞄準 LT（L2）、瞄準確認 / 射箭 RT（R2）
     static string[] DefaultPad => layout == PadLayout.Xbox ? DefaultPadXbox : DefaultPadPS4;
 
@@ -66,13 +67,18 @@ public static class InputBindings
     {
         "<Gamepad>/buttonNorth", "<Gamepad>/rightTrigger", "<Gamepad>/buttonSouth", "<Gamepad>/buttonWest", "<Gamepad>/leftShoulder",
         "<Gamepad>/buttonEast", "<Gamepad>/rightShoulder",
-        "<Gamepad>/dpad/up", "", "", "",
+        "<Gamepad>/dpad/up", Skill2Chord, Skill3Chord, Skill4Chord,
         "<Gamepad>/rightStickPress", "<Gamepad>/leftStickPress", "<Gamepad>/select",
         "<Gamepad>/dpad/down", "<Gamepad>/buttonEast",   // 撒石粉 = ○（跟互動同一顆：旁邊有能互動的東西時先互動）
         "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger",
         "", "", "",   // 漁村地圖、鎖定、切換目標：保留現有手把配置
         "<Gamepad>/dpad/right",
     };
+
+    // PS4 配置的技能 2~4 組合鍵（修飾鍵＋按鍵，中間用 + 隔開）
+    const string Skill2Chord = "<Gamepad>/leftTrigger+<Gamepad>/buttonWest";
+    const string Skill3Chord = "<Gamepad>/leftTrigger+<Gamepad>/buttonNorth";
+    const string Skill4Chord = "<Gamepad>/leftTrigger+<Gamepad>/buttonEast";
 
     public static string Label(GameAction a) => a switch
     {
@@ -130,6 +136,19 @@ public static class InputBindings
             int powder = (int)GameAction.BatPowder;
             if (string.IsNullOrEmpty(pad[powder])) { pad[powder] = DefaultPad[powder]; PlayerPrefs.SetString(Prefs + "pad." + GameAction.BatPowder, pad[powder]); }
             PlayerPrefs.SetInt(Prefs + "padVersion", 4);
+            PlayerPrefs.Save();
+        }
+        // 第 5 版：PS4 配置的技能 2~4 原本不綁，補上 L2 組合鍵（玩家自己綁過的不動）
+        if (PlayerPrefs.GetInt(Prefs + "padVersion", 1) < 5)
+        {
+            foreach (var skill in new[] { GameAction.Skill2, GameAction.Skill3, GameAction.Skill4 })
+            {
+                string key = Prefs + "pad." + skill;
+                if (!string.IsNullOrEmpty(PlayerPrefs.GetString(key, ""))) continue;
+                PlayerPrefs.SetString(key, DefaultPadPS4[(int)skill]);
+                if (layout == PadLayout.PS4) pad[(int)skill] = DefaultPadPS4[(int)skill];
+            }
+            PlayerPrefs.SetInt(Prefs + "padVersion", 5);
             PlayerPrefs.Save();
         }
         scheme = (InputScheme)PlayerPrefs.GetInt(Prefs + "scheme", 0);
@@ -249,6 +268,8 @@ public static class InputBindings
     {
         if (!PadEnabled || Retired(a)) return null;
         string path = PadPath(a);
+        if (IsChord(path)) return null;               // 組合鍵另外判斷（PadState）
+        if (HeldAsChordButton(path)) return null;     // 修飾鍵按住時，這顆鍵算組合鍵的一部分（例如 L2 + □ 不會順便攻擊）
         // 技能 1 虛空連斬選好之後，L1 / R1 是它的蓄力 / 發射鍵：綁在 L1 / R1 上的其他動作（盾反、牽引…）暫時不算
         // L1 + R1 一起按住 = 選技能 1：這時候也不算盾反、牽引（不然先按的那顆會順便觸發）
         if ((PadShouldersReserved || PadShouldersChorded) && (path == "<Gamepad>/leftShoulder" || path == "<Gamepad>/rightShoulder")) return null;
@@ -268,13 +289,62 @@ public static class InputBindings
         }
     }
 
+    // ---------------- 手把組合鍵（按住修飾鍵 ＋ 按另一顆，例如 L2 + □） ----------------
+
+    /// <summary>
+    /// 現在能不能用手把組合鍵（由會用到組合鍵的系統設定，目前是 PlayerInkArts：持刀時才開，拿弓時 L2 是拉弓、□ 是射箭）。
+    /// 沒人設定 = 關閉：修飾鍵和按鍵各自照原本的動作
+    /// </summary>
+    public static Func<bool> PadChordsAllowed;
+    static bool ChordsOn => PadChordsAllowed != null && PadChordsAllowed();
+
+    static bool IsChord(string path) => !string.IsNullOrEmpty(path) && path.IndexOf('+') > 0;
+    static void SplitChord(string path, out string modifier, out string button)
+    {
+        int i = path.IndexOf('+');
+        modifier = path.Substring(0, i);
+        button = path.Substring(i + 1);
+    }
+
+    /// <summary>path 這顆鍵正被當成組合鍵的後半（它的修飾鍵按住中）：單獨綁在這顆鍵上的動作暫時不算</summary>
+    static bool HeldAsChordButton(string path)
+    {
+        if (string.IsNullOrEmpty(path) || !ChordsOn) return false;
+        for (int i = 0; i < pad.Length; i++)
+        {
+            if (!IsChord(pad[i]) || Retired(All[i])) continue;
+            SplitChord(pad[i], out var modifier, out var button);
+            if (button == path && (Resolve(modifier)?.isPressed ?? false)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>手把的狀態：0 = 剛按下、1 = 按住、2 = 剛放開（組合鍵 = 修飾鍵按住時的那顆鍵）</summary>
+    static bool PadState(GameAction a, int kind)
+    {
+        if (!PadEnabled || Retired(a)) return false;
+        string path = PadPath(a);
+        if (IsChord(path))
+        {
+            if (!ChordsOn) return false;
+            SplitChord(path, out var m, out var b);
+            var modifier = Resolve(m);
+            var button = Resolve(b);
+            if (modifier == null || button == null || !modifier.isPressed) return false;
+            return kind == 0 ? button.wasPressedThisFrame : kind == 1 ? button.isPressed : button.wasReleasedThisFrame;
+        }
+        var c = PadControl(a);
+        if (c == null) return false;
+        return kind == 0 ? c.wasPressedThisFrame : kind == 1 ? c.isPressed : c.wasReleasedThisFrame;
+    }
+
     /// <summary>這一幀剛按下（鍵盤滑鼠或手把任一個）</summary>
     public static bool Pressed(GameAction a) => KeyboardPressed(a) || PadPressed(a);
-    public static bool Held(GameAction a) => (KeyboardControl(a)?.isPressed ?? false) || (PadControl(a)?.isPressed ?? false);
-    public static bool Released(GameAction a) => (KeyboardControl(a)?.wasReleasedThisFrame ?? false) || (PadControl(a)?.wasReleasedThisFrame ?? false);
+    public static bool Held(GameAction a) => (KeyboardControl(a)?.isPressed ?? false) || PadState(a, 1);
+    public static bool Released(GameAction a) => (KeyboardControl(a)?.wasReleasedThisFrame ?? false) || PadState(a, 2);
     public static bool KeyboardPressed(GameAction a) => !ActionsSuppressedThisFrame && (KeyboardControl(a)?.wasPressedThisFrame ?? false);
-    public static bool PadPressed(GameAction a) => !ActionsSuppressedThisFrame && (PadControl(a)?.wasPressedThisFrame ?? false);
-    public static bool PadHeld(GameAction a) => PadControl(a)?.isPressed ?? false;
+    public static bool PadPressed(GameAction a) => !ActionsSuppressedThisFrame && PadState(a, 0);
+    public static bool PadHeld(GameAction a) => PadState(a, 1);
 
     // ---------------- 顯示名稱 ----------------
 
@@ -287,6 +357,7 @@ public static class InputBindings
     public static string PathName(string path)
     {
         if (string.IsNullOrEmpty(path)) return "—";
+        if (IsChord(path)) { SplitChord(path, out var m, out var b); return PathName(m) + "＋" + PathName(b); }
         int split = path.IndexOf('/');
         string device = split > 0 ? path.Substring(0, split) : "", c = split > 0 ? path.Substring(split + 1) : path;
         if (device == "<Mouse>")

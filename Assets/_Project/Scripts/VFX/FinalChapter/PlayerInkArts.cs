@@ -18,11 +18,19 @@ public sealed partial class PlayerInkArts : MonoBehaviour
         }
     }
     // One full 10-pip charge of Void Rend is worth 3700 base. A second cut risks staying in melee.
+    /// <summary>技能 2（踏風＋回斬）的傷害倍率（原本 490 / 345）</summary>
+    public const float DashDamageScale=.6f;
+    /// <summary>技能 3（墨蓮）的傷害倍率（原本 783）</summary>
+    public const float LotusDamageScale=.4f;
+    /// <summary>技能 4（斷嶽）的傷害倍率（原本主斬 2760、地面劍波 513）</summary>
+    public const float CascadeDamageScale=.4f;
+    /// <summary>技能 4 斬完往前推出去的地面劍波傷害</summary>
+    public const float CascadeWaveDamage=513*CascadeDamageScale;
     public static readonly Score[] Forms={
-        new("踏風",3,.674f,1.66f,41,490,.039f),
-        new("回斬",0,.567f,0,42,345,.047f),
-        new("墨蓮",6,1.187f,3.81f,50,783,.032f),
-        new("斷嶽",10,1.924f,6.42f,52,2760,.071f)
+        new("踏風",3,.674f,1.66f,41,490*DashDamageScale,.039f),
+        new("回斬",0,.567f,0,42,345*DashDamageScale,.047f),
+        new("墨蓮",6,1.187f,3.81f,50,783*LotusDamageScale,.032f),
+        new("斷嶽",10,1.924f,6.42f,52,2760*CascadeDamageScale,.071f)
     };
     [Range(.08f,.16f)] public float inputBuffer=.143f;
     public Form Motion {get;private set;}
@@ -85,9 +93,13 @@ public sealed partial class PlayerInkArts : MonoBehaviour
     {
         if(!hero)return;
         hero.OnDied+=Interrupt;hero.OnRespawned+=Restore;
+        // 手把 L2 ＋ □ / △ / ○ = 技能 2~4：只在持刀時開（拿弓時 L2 是拉弓、□ 是射箭）
+        InputBindings.PadChordsAllowed=ChordsAllowed;
     }
+    bool ChordsAllowed()=>this&&isActiveAndEnabled&&melee&&!melee.bowMode;
     void OnDisable()
     {
+        if(InputBindings.PadChordsAllowed==(System.Func<bool>)ChordsAllowed)InputBindings.PadChordsAllowed=null;
         Interrupt();
         if(!hero)return;
         hero.OnDied-=Interrupt;hero.OnRespawned-=Restore;

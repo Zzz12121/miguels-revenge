@@ -11,6 +11,7 @@ using UnityEngine;
 ///   AttackImpact("Dash")                      → 收尾上撈：兩邊刀尖斬擊 + 前方地面煙塵爆開
 ///
 /// 特效 prefab 由 VFX/Characters/Skeleton Centipede/Rebuild Sweep VFX 從 Hovl Magic Effects FREE 轉成 URP 版本後指派。
+/// inkStyle 開著（預設）：改用「骨灰墨＋暗紅」風格（SkeletonCentipedeAshInk，跟玩家技能 2~4 同一套墨點 / 筆觸），Hovl prefab 和 TrailRenderer 不播。
 /// 拿掉這個元件不影響動畫和 Boss 邏輯。
 /// </summary>
 [DisallowMultipleComponent]
@@ -56,6 +57,14 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
     public float lightDashBurstScale = 0.35f;
     public string tailBaseBone = "bone_4";
 
+    [Header("骨灰墨風格")]
+    [Tooltip("開：骨灰墨＋暗紅（參考技能 2~4）；關：原本的 Hovl 刀光、塵土")]
+    public bool inkStyle = true;
+    [Tooltip("墨特效整體大小倍率")]
+    [Range(.3f, 3f)] public float inkScale = 1f;
+    [Tooltip("刀光墨幕從鐮刀骨頭的哪裡開始 / 結束（鐮刀骨頭長度的倍數，負的 = 往手臂那邊）")]
+    public float inkBladeStart = -.2f, inkBladeEnd = .8f;
+
     [Header("骨頭（Tripo 骨架編號）")]
     public string armBoneA = "bone_85";
     public string armBoneB = "bone_87";
@@ -66,7 +75,15 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
         public TrailRenderer trail;
         public float emitUntil;
         public float length;
+        public SkeletonCentipedeAshInk.Edge edge;
+        public Vector3 lastPos, velocity;
     }
+
+    SkeletonCentipedeAshInk ink;
+    float dashCarried;
+    Vector3 lastBodyPos;
+    /// <summary>墨特效的大小（以鐮刀長度為準，玩家技能是用 1.2 公尺左右的刀設計的）</summary>
+    float K => (right != null ? right.length : 1.2f) / 1.2f * inkScale;
 
     SkeletonCentipedeAnimationDriver driver;
     Blade right, left, tail;
@@ -94,6 +111,33 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
 
         if (bones.TryGetValue(tailTipBone, out var tailTip) && bones.TryGetValue(tailBaseBone, out var tailBase))
             tail = CreateTail(tailTip, tailBase);
+
+        if (inkStyle)
+        {
+            ink = SkeletonCentipedeAshInk.For(this);
+            ink.BodyScale = K;
+            foreach (var blade in new[] { right, left })
+            {
+                var bone = blade.arm.GetChild(0);
+                Vector3 dir = bone.position - blade.arm.position;
+                blade.edge = ink.Track(Anchor(bone, "InkBladeRoot", bone.position + dir * inkBladeStart),
+                    Anchor(bone, "InkBladeTip", bone.position + dir * inkBladeEnd), K);
+            }
+            if (tail != null)
+            {
+                var near = tail.tip.parent != null ? tail.tip.parent : tail.arm;
+                tail.edge = ink.Track(near, tail.tip, K * .8f, silk: true, scrape: true);
+            }
+            lastBodyPos = transform.position;
+        }
+    }
+
+    static Transform Anchor(Transform parent, string name, Vector3 world)
+    {
+        var t = new GameObject(name).transform;
+        t.SetParent(parent, false);
+        t.position = world;
+        return t;
     }
 
     void OnEnable()
@@ -125,6 +169,21 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
         UpdateTrail(right);
         UpdateTrail(left);
         UpdateTrail(tail);
+
+        if (ink != null)
+        {
+            float dt = Mathf.Max(Time.deltaTime, .0001f);
+            foreach (var blade in new[] { right, left, tail })
+            {
+                if (blade == null) continue;
+                blade.velocity = (blade.tip.position - blade.lastPos) / dt;
+                blade.lastPos = blade.tip.position;
+            }
+            Vector3 bodyVelocity = (transform.position - lastBodyPos) / dt;
+            lastBodyPos = transform.position;
+            if (dashing) ink.Trail(ref dashCarried, Ground(transform.position), bodyVelocity, K * .7f, false);
+            return;
+        }
 
         if (dashing && !heavyDashDust)
         {
@@ -184,7 +243,7 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
     void UpdateTrail(Blade blade)
     {
         if (blade == null) return;
-        bool emit = Time.time < blade.emitUntil;
+        bool emit = ink == null && Time.time < blade.emitUntil;
         if (blade.trail.emitting != emit) blade.trail.emitting = emit;
     }
 
@@ -198,6 +257,7 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
     void OnTailSwing(string side)
     {
         if (tail == null) return;
+        if (ink != null) ink.Emit(tail.edge, tailSwingWindow + .1f, .8f);
         tail.trail.Clear();
         tail.emitUntil = Time.time + tailSwingWindow;
         tail.trail.emitting = true;
@@ -218,6 +278,13 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
     void OnDashCharge()
     {
         if (tail == null) return;
+        if (ink != null)
+        {
+            // 蓄力：骨灰和暗紅墨往身體吸進來，腳下一圈淡墨痕
+            ink.Gather(transform.position + Vector3.up * K * .8f, tail.length * .3f, K, 2.5f);
+            ink.Mark(Ground(transform.position), tail.length * .22f, .9f);
+            return;
+        }
         Spawn(tailDustPrefab, Ground(transform.position), Burst(1.3f));
     }
 
@@ -225,6 +292,14 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
     {
         dashing = true;
         nextDashDust = 0f;
+        if (ink != null)
+        {
+            dashCarried = 0f;
+            foreach (var blade in new[] { right, left, tail })
+                if (blade != null) ink.Emit(blade.edge, float.MaxValue, blade == tail ? .25f : .35f);
+            if (tail != null) ink.Slam(tail.tip.position, -transform.forward, K * .55f, tail.length * .15f);
+            return;
+        }
         // 衝刺全程拖光：時間設長一點，直到 DashEnd 才關
         foreach (var blade in new[] { right, left, tail })
         {
@@ -239,6 +314,14 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
     void OnDashEnd()
     {
         dashing = false;
+        if (ink != null)
+        {
+            foreach (var blade in new[] { right, left, tail })
+                if (blade != null) ink.Emit(blade.edge, .05f, .35f);
+            Vector3 front = (right.tip.position + left.tip.position) * 0.5f;
+            ink.Slam(front, transform.forward, K * .6f, (tail != null ? tail.length : right.length * 4f) * .15f);
+            return;
+        }
         if (dashTrail != null) dashTrail.Emit(false, dashTrail.transform.position);
         foreach (var blade in new[] { right, left, tail })
             if (blade != null) blade.emitUntil = Time.time + 0.05f;
@@ -251,6 +334,7 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
 
     void StartSwing(Blade blade)
     {
+        if (ink != null) { ink.Emit(blade.edge, swingWindow + .06f); return; }
         blade.trail.Clear();
         blade.emitUntil = Time.time + swingWindow;
         blade.trail.emitting = true;
@@ -258,6 +342,7 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
 
     void OnImpact(string attack)
     {
+        if (ink != null) { InkImpact(attack); return; }
         if (attack == "TailWhip")
         {
             if (tail == null) return;
@@ -288,6 +373,42 @@ public class SkeletonCentipedeSweepVfx : MonoBehaviour
         {
             var blade = attack == "Slash" ? right : lastSwung;
             Spawn(sweepImpactPrefab, blade.tip.position, blade.length * impactScale);
+        }
+    }
+
+    /// <summary>骨灰墨版本的命中 / 落地</summary>
+    void InkImpact(string attack)
+    {
+        float k = K;
+        Vector3 face = transform.forward;
+        if (attack == "TailWhip")
+        {
+            if (tail == null) return;
+            ink.Slam(tail.tip.position, tail.velocity.sqrMagnitude > .01f ? tail.velocity : face, k * .8f, tail.length * .22f);
+            return;
+        }
+        if (attack == "Dash")
+        {
+            // 收尾上撈：兩把鐮刀往上甩出墨，前方地面炸開
+            Vector3 mid = (right.tip.position + left.tip.position) * 0.5f;
+            ink.Slash(right.tip.position, right.velocity + Vector3.up * 5f, face, k, true);
+            ink.Slash(left.tip.position, left.velocity + Vector3.up * 5f, face, k, true);
+            ink.Slam(mid, face, k, right.length * 1.1f);
+            return;
+        }
+        if (attack == "Sweep4")
+        {
+            // 雙鐮重砍：兩邊刀尖都砍出墨，中間地面一圈大墨環 + 骨片
+            Vector3 mid = (right.tip.position + left.tip.position) * 0.5f;
+            ink.Slash(right.tip.position, right.velocity, face, k, true);
+            ink.Slash(left.tip.position, left.velocity, face, k, true);
+            ink.Slam(mid, face, k * 1.15f, right.length * 1.4f);
+            return;
+        }
+        if (attack == "Slash" || attack.StartsWith("Sweep"))
+        {
+            var blade = attack == "Slash" ? right : lastSwung;
+            ink.Slash(blade.tip.position, blade.velocity, face, k, false);
         }
     }
 
