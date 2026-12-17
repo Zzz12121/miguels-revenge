@@ -5,6 +5,7 @@ using UnityEngine;
 /// 鐵匠鋪的武器升級（用打跑雙尾虎掉的虎皮、虎牙）：
 ///   - 升級過 = 背包裡 WeaponForged = 1（PlayerInventory，所以跟著換關卡、存檔）
 ///   - 傷害：大刀、小刀、長槍、弓箭都多 DamageBonus（PlayerLoadout.Apply 乘上 DamageScale）
+///   - DamageScale 也帶著全部武器的基本倍率 BaseWeaponDamage（×1.1，沒升級也有）：大刀、小刀、長槍的普攻與招式、弓箭
 ///   - 外觀：手上的武器微微發橘光（WeaponForgeGlow：武器表面多畫一層淡淡的橘色、外面一圈更淡的光暈，加一盞小小的橘色點光，慢慢呼吸）
 /// </summary>
 public static class WeaponForge
@@ -15,7 +16,9 @@ public static class WeaponForge
     public const int PeltCost = 1, FangCost = 2;
 
     public static bool Forged => VillageWallet.Get(ForgedKey) > 0;
-    public static float DamageScale => Forged ? 1f + DamageBonus : 1f;
+    /// <summary>全部武器（大刀、小刀、長槍、弓箭）的基本傷害倍率</summary>
+    public const float BaseWeaponDamage = 1.1f;
+    public static float DamageScale => BaseWeaponDamage * (Forged ? 1f + DamageBonus : 1f);
     public static bool HasMaterials => VillageWallet.Get(TigerLoot.PeltKey) >= PeltCost && VillageWallet.Get(TigerLoot.FangKey) >= FangCost;
 
     /// <summary>扣材料、升級，套到現在的武器上；材料不夠或已經升級過回傳 false</summary>

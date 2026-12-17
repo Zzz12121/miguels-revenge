@@ -22,3 +22,7 @@
 - Consider URP transparency, overdraw, particle count, shader variants, and target-platform performance while preserving the intended look.
 - Do not commit, push, install, or remove packages unless the user explicitly requests it for the current task.
 
+
+## HUD and item UI style
+
+- Any new item, item slot, skill slot or on-screen prompt must follow `Docs/UI_STYLE_RULES.md`: paper cloth panel (`GameUI.PaperPanel`), ink text, `GameUI.Key` key caps, one brush stroke for the item colour, drawn inside `GameUI.Hud()` without overlapping existing HUD. The bottom centre of the screen is reserved for the boss bar and dialogue.

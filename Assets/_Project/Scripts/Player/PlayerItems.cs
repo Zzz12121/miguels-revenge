@@ -352,31 +352,42 @@ public class PlayerItems : MonoBehaviour
             float keyWidth = Mathf.Max(26f,GameUI.KeyCap.CalcSize(new GUIContent(key)).x + 10f);
             float boxWidth = Mathf.Max(w, keyWidth + 160f);
             var r = new Rect(x+w-boxWidth,y,boxWidth,h);
-            if (responding)
-            {
-                GUI.color = new Color(1f,.72f,.24f,.09f + .24f * pulse);
-                GUI.DrawTexture(new Rect(r.x-3f,y-3f,r.width+6f,h+6f),Texture2D.whiteTexture);
-                GUI.color = Color.white;
-            }
-            GameUI.Panel(r,ink);
-            GameUI.Key(new Rect(r.x + 8 - pulse,y + 8 - pulse,keyWidth + 2*pulse,24f + 2*pulse),key);
+            // 跟上面的藥水格、技能 2~4 同一套破紙：按鍵框 + 卷軸圖 + 墨色的字；有感應時名字底下一筆金色的墨跟著心跳亮起來、圖輕顫
             if (!scrollIcon) scrollIcon = Resources.Load<Texture2D>("FinalChapter/ScrollIcon");
-            GUI.color = ink;
             float jolt = pulse * Mathf.Sin(phase * 56f) * 2.2f;
-            if (scrollIcon) GUI.DrawTexture(new Rect(r.x + keyWidth + 14f + jolt - 2*pulse,y + 2f - 4*pulse,
-                36 + 4*pulse,36 + 4*pulse),scrollIcon,ScaleMode.ScaleToFit);
-            GUI.Label(new Rect(r.x + keyWidth + 54f,y,r.width - keyWidth - 54f,h),responding ? "展開卷軸" : UnknownScrollPickup.Title,GameUI.Small);
+            using (GameUI.PaperPanel(r))
+            {
+                bool paper = GameUI.OnPaperNow;
+                if (paper) GUI.contentColor = Color.white;   // 顏色自己給
+                var brush = MenuSkin.BrushStroke;
+                if (paper && responding && brush != null)
+                {
+                    GUI.color = new Color(.86f,.55f,.12f,.3f + .45f * pulse);
+                    GUI.DrawTexture(new Rect(r.x + keyWidth + 50f,y + h * .5f,r.width - keyWidth - 62f,13f),brush,ScaleMode.StretchToFill);
+                }
+                GameUI.Key(new Rect(r.x + 10f - pulse,y + 8f - pulse,keyWidth + 2*pulse,24f + 2*pulse),key);
+                GUI.color = paper ? Color.white : ink;
+                if (scrollIcon) GUI.DrawTexture(new Rect(r.x + keyWidth + 14f + jolt - 2*pulse,y + 2f - 4*pulse,
+                    36 + 4*pulse,36 + 4*pulse),scrollIcon,ScaleMode.ScaleToFit);
+                Color word = paper ? (responding ? MenuSkin.Cinnabar : MenuSkin.Ink) : ink;
+                GUI.color = word;
+                GameUI.HudLabel(new Rect(r.x + keyWidth + 54f,y,r.width - keyWidth - 60f,h),responding ? "展開卷軸" : UnknownScrollPickup.Title,GameUI.Small);
+            }
             GUI.color = Color.white;
             y -= h + gap;
             if (responding)
             {
                 string call = key == "—" ? "請到設定綁定「使用卷軸」" :
                     PractisingScroll ? $"卷軸有了感應，按【{key}】試著展卷" : $"卷軸感應到一縷劍意，按【{key}】展卷";
-                float span = Mathf.Max(boxWidth,GameUI.SmallRight.CalcSize(new GUIContent(call)).x + 22f);
+                float span = Mathf.Max(boxWidth,GameUI.SmallRight.CalcSize(new GUIContent(call)).x + 30f);
                 var messageBox = new Rect(x+w-span,y+3,span,h-6);
-                GameUI.Panel(messageBox,ink);
-                messageBox.width -= 11f;
-                GameUI.Shadowed(messageBox,call,GameUI.SmallRight,ink);
+                using (GameUI.PaperPanel(messageBox))
+                {
+                    bool paper = GameUI.OnPaperNow;
+                    if (paper) GUI.contentColor = Color.white;
+                    messageBox.width -= 14f;
+                    GameUI.Shadowed(messageBox,call,GameUI.SmallRight,paper ? MenuSkin.Cinnabar : ink);
+                }
                 y -= h + gap;
             }
         }
