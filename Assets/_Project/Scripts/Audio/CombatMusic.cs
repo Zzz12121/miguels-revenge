@@ -6,6 +6,7 @@ using UnityEngine;
 ///     道場、霧海孤島、畫中河鎮換成那一關的日式戰鬥曲，WafuBattleMusic），
 ///     打完（對手都倒下，或 7 秒沒再交手）過 1.5 秒換回這一關的背景音樂
 ///   - 練習（木人、跟僧侶過招）不換；Boss 戰自己有音樂，已經在播別的戰鬥曲 / Boss 曲時不搶
+///   - 強敵的血條亮起來（BossHealth.ShowBar，80 m 內、還沒倒下）或一般敵人追過來（EnemyHealth.ForceShowBar，40 m 內）就算開打：不用等到打中或被打，自己不放音樂的 Boss（畫中河鎮的老者、書法戰…）也有戰鬥曲
 /// </summary>
 public sealed class CombatMusic : MonoBehaviour
 {
@@ -17,6 +18,30 @@ public sealed class CombatMusic : MonoBehaviour
     float quietSince = -1f;
     AudioClip track;
     PlayerHealth player;
+    float nextBossScan;
+    bool bossEngaged;
+
+    /// <summary>附近有亮著血條、還沒倒下的強敵（練習用的不算；萬劍歸宗、片尾、僧侶修行的過場不算）</summary>
+    bool BossEngaged(PlayerHealth hp)
+    {
+        if (Time.unscaledTime < nextBossScan) return bossEngaged;
+        nextBossScan = Time.unscaledTime + .5f;
+        bossEngaged = false;
+        if (hp == null || TutorialDirector.Active || InkboundFinale.InSequence || MonkLessonCutscene.Running) return false;
+        Vector3 at = hp.transform.position;
+        foreach (var b in FindObjectsByType<BossHealth>(FindObjectsSortMode.None))
+        {
+            if (b == null || !b.ShowBar || b.IsDead || (b.transform.position - at).sqrMagnitude > 80f * 80f) continue;
+            if (b.GetComponent("TrainingDummy") || b.GetComponent("MonkSparring") || b.GetComponent("CalligraphyPracticeTarget")) continue;
+            bossEngaged = true;
+            break;
+        }
+        // 一般敵人追過來（EnemyAI 交戰中，頭上的血條亮起來）也算開打
+        if (!bossEngaged)
+            foreach (var e in FindObjectsByType<EnemyHealth>(FindObjectsSortMode.None))
+                if (e != null && e.ForceShowBar && !e.IsDead && (e.transform.position - at).sqrMagnitude < 40f * 40f) { bossEngaged = true; break; }
+        return bossEngaged;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => host = null;
@@ -35,7 +60,7 @@ public sealed class CombatMusic : MonoBehaviour
     {
         if (player == null && Time.frameCount % 30 == 0) player = PlayerHealth.Find();
         var hp = player;
-        bool fighting = hp != null && !hp.IsDead && CombatLog.InFight;
+        bool fighting = hp != null && !hp.IsDead && (CombatLog.InFight || BossEngaged(hp));
         var current = GameAudio.CurrentMusic;
 
         if (ours)

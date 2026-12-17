@@ -756,12 +756,14 @@ public class PlayerLoadout : MonoBehaviour
     }
 
     /// <summary>
-    /// 小刀、長槍一直拿在手上：沒拿著就直接放到手上（不播聚合的特效），
-    /// 並且一直延後 PlayerWeaponPresenter 收刀的時間（不會散成霧收起來）。大刀、拿弓的時候照原本的。
+    /// 大刀、小刀、長槍一直拿在手上：沒拿著就直接放到手上（不播聚合的特效），
+    /// 並且一直延後 PlayerWeaponPresenter 收刀的時間（不會散成霧收起來）。拿弓的時候照原本的。
+    /// 大刀在過場（萬劍歸宗、僧侶修行）裡照過場收起來。
     /// </summary>
     void KeepWeaponInHand(Melee melee)
     {
-        if (presenter == null || melee == Melee.Greatsword || combat.bowMode || Dead) return;
+        if (presenter == null || combat.bowMode || Dead) return;
+        if (melee == Melee.Greatsword && (InkboundFinale.InSequence || MonkLessonCutscene.Running)) return;
         if (!presenter.IsDrawn) presenter.SetDrawnImmediate(true);
         drawUntilField ??= typeof(PlayerWeaponPresenter).GetField("drawUntilUnscaledTime", Private);
         if (drawUntilField != null && (float)drawUntilField.GetValue(presenter) < Time.unscaledTime + 1f)

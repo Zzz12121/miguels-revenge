@@ -26,12 +26,22 @@ public class CentipedeCredits : MonoBehaviour
         return false;
     }
 
-    /// <summary>GitHub repo（Zzz12121/miguels-revenge）的成員帳號</summary>
-    static readonly string[] Team = { "LinLeo109", "Zzz12121", "isc777", "kevin2-111110" };
+    /// <summary>製作團隊：負責項目 → GitHub repo（Zzz12121/miguels-revenge）的成員帳號</summary>
+    const string Lyc = "LinLeo109", Zeki = "Zzz12121", Iscole = "isc777", Kevin = "kevin2-111110";
+    static readonly (string role, string[] names)[] Team =
+    {
+        ("戰鬥操作", new[] { Iscole, Kevin }),
+        ("劇情設計", new[] { Lyc, Zeki }),
+        ("敵人設計", new[] { Iscole, Zeki }),
+        ("玩家設計", new[] { Zeki, Kevin }),
+        ("NPC 設計", new[] { Lyc }),
+        ("技能與特效", new[] { Iscole, Zeki, Kevin }),
+        ("UI / UX", new[] { Lyc }),
+    };
     const string Repo = "github.com/Zzz12121/miguels-revenge";
 
     const float AfterDefeat = 6f;      // 河鎮老者死亡演出結束後再進片尾
-    const float ScrollSeconds = 16f;   // 名單從下面捲到停住
+    const float ScrollSeconds = 22f;   // 名單從下面捲到停住（加上負責項目後變長，捲慢一點）
     const float HoldSeconds = 5f;      // 完整片尾與通關資訊留足閱讀時間
 
     static bool hooked;
@@ -93,7 +103,7 @@ public class CentipedeCredits : MonoBehaviour
     CreditsBurn burn;
     public const string SeenFlag = "ink.farewell.seen";
     ThirdPersonController lockedCtrl;
-    GUIStyle titleStyle, headStyle, nameStyle, smallStyle;
+    GUIStyle titleStyle, headStyle, roleStyle, nameStyle, smallStyle;
     static Texture2D pixel;
 
     void Update()
@@ -309,7 +319,11 @@ public class CentipedeCredits : MonoBehaviour
             ("神使之復仇", headStyle, red, 0.12f),
             ("製作團隊", headStyle, red, 0.08f),
         };
-        foreach (var n in Team) lines.Add((n, nameStyle, ink, 0.065f));
+        foreach (var (role, names) in Team)
+        {
+            lines.Add((role, roleStyle, red, 0.055f));
+            lines.Add((string.Join("　　", names), nameStyle, ink, 0.07f));
+        }
         lines.Add(("", nameStyle, ink, 0.06f));
         lines.Add((Repo, smallStyle, soft, 0.12f));
         if(GameManager.Instance)
@@ -364,11 +378,13 @@ public class CentipedeCredits : MonoBehaviour
             }
             titleStyle = Make(FontStyle.Bold);
             headStyle = Make(FontStyle.Bold);
+            roleStyle = Make(FontStyle.Bold);
             nameStyle = Make(FontStyle.Normal);
             smallStyle = Make(FontStyle.Normal);
         }
         titleStyle.fontSize = Mathf.RoundToInt(h * 0.065f);
         headStyle.fontSize = Mathf.RoundToInt(h * 0.042f);
+        roleStyle.fontSize = Mathf.RoundToInt(h * 0.03f);
         nameStyle.fontSize = Mathf.RoundToInt(h * 0.04f);
         smallStyle.fontSize = Mathf.RoundToInt(h * 0.024f);
     }

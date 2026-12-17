@@ -18,6 +18,8 @@ public class Checkpoint : MonoBehaviour
     [Tooltip("走到多近會觸發 (m)")]
     public float activateRadius = 2.5f;
     public bool healOnTouch = true;
+    [Tooltip("只觸發一次：啟用過之後再走近不再跳訊息、不再補血（重生點照樣設在這裡）")]
+    public bool triggerOnce = false;
 
     [Header("外觀（可留空）")]
     public Renderer glow;
@@ -83,12 +85,23 @@ public class Checkpoint : MonoBehaviour
         d.y = 0f;
         bool inside = d.magnitude <= activateRadius && !playerHealth.IsDead;
 
-        if (inside && !playerInside) // 剛走進範圍
+        if (inside && !playerInside && !(triggerOnce && activated)) // 剛走進範圍
         {
             if (healOnTouch) playerHealth.HealFull();
-            Activate(activated ? "生命已回復" : "抵達檢查點");
+            Activate(activated ? (healOnTouch ? "生命已回復" : null) : "抵達檢查點");
         }
         playerInside = inside;
+    }
+
+    /// <summary>已經摸過了（例如這一輪之前就到過）：直接亮著、設好重生點，不跳訊息、不放音效、不補血</summary>
+    public void MarkReached()
+    {
+        if (playerHealth == null) playerHealth = PlayerHealth.Find();
+        if (playerHealth != null) { player = playerHealth.transform; playerHealth.respawnPoint = respawnPoint != null ? respawnPoint : transform; }
+        activated = true;
+        activatedTime = float.NegativeInfinity;   // 紋路直接全亮
+        if (!IsStele) SetGlow(activeColor);
+        if (glowLight != null) glowLight.enabled = true;
     }
 
     /// <summary>把玩家的重生點設在這裡（第一次會亮起來並顯示訊息）</summary>
