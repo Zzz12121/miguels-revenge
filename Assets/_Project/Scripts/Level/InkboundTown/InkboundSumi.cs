@@ -103,6 +103,7 @@ public sealed class InkboundSumi : MonoBehaviour
     float force,splashUntil;
     InkStripBatch strips;
     InkSeepage stone;
+    internal InkSeepage GroundInk=>stone;
     Camera eye;
     CalligraphyBossCombat actor;
     PlayerHealth player;

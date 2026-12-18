@@ -174,6 +174,7 @@ public sealed partial class InkboundFinale : MonoBehaviour
             InteractPrompt.Block(this);
             VitalsHud.Hidden=true;
             Time.timeScale=1;
+            if(!practice)fight.FinishApproach();
             performer.HoldForFinale();
             if(!practice)
             {

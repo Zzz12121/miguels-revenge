@@ -151,11 +151,21 @@ public class PlayerLoadout : MonoBehaviour
     /// <summary>開新遊戲：大刀、沒有弓、箭補滿</summary>
     public static void ResetForNewGame() => RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, false, MaxArrows);
 
-    /// <summary>近戰武器 ↔ 弓（不補箭；箭射完了換過去是小刀，撿回箭會自動換回弓）</summary>
+    /// <summary>正式遊戲切換近戰和弓，快速遊戲可直接輪替三種武裝。切換不補箭。</summary>
     public static bool ToggleBow()
     {
         if (!BowUnlocked) return false;
-        if (Current == WeaponLoadout.BowKnife) Current = lastMelee;
+        if (SaveSystem.IsQuickGame)
+        {
+            Current = Current switch
+            {
+                WeaponLoadout.Greatsword => WeaponLoadout.BowKnife,
+                WeaponLoadout.BowKnife => WeaponLoadout.Spear,
+                _ => WeaponLoadout.Greatsword
+            };
+            lastMelee = Current == WeaponLoadout.Spear ? WeaponLoadout.Spear : WeaponLoadout.Greatsword;
+        }
+        else if (Current == WeaponLoadout.BowKnife) Current = lastMelee;
         else { lastMelee = Current; Current = WeaponLoadout.BowKnife; }
         if (Instance != null) { Instance.Apply(); Instance.switchNotice = Time.unscaledTime; }
         Changed?.Invoke();

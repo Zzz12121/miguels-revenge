@@ -106,6 +106,21 @@ public class CentipedeCredits : MonoBehaviour
     GUIStyle titleStyle, headStyle, roleStyle, nameStyle, smallStyle;
     static Texture2D pixel;
 
+    void OnEnable()
+    {
+        if (!hooked) Bootstrap();
+        if (boss)
+        {
+            boss.OnDefeated -= OnDefeated;
+            boss.OnDefeated += OnDefeated;
+        }
+        if (townHealth)
+        {
+            townHealth.OnDied -= OnTownDefeated;
+            townHealth.OnDied += OnTownDefeated;
+        }
+    }
+
     void Update()
     {
         if (!started && gameObject.scene.name == InkboundTownJourney.Scene && townHealth == null)

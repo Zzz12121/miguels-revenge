@@ -63,9 +63,7 @@ public static class BossRematch
     static void ResetStatics()
     {
         hooked = false;
-        spoken.Clear();
-        PreviousScene = currentScene = null;
-        WakeAtResidence = WakeCycleCounted = ArriveAtPier = false;
+        ResetRun();
         PlayerHealth.IncomingDamageScale = 1f;
         // 「居然是用毛筆嗎？」只在第一次看到道士拿毛筆時說（看過就記在存檔；舊存檔打過道士也算看過）
         DojoOpeningCutscene.SkipBrushReaction = () =>
@@ -78,6 +76,14 @@ public static class BossRematch
 
     const string BrushSeenFlag = "dojo.brush.seen";
 
+    internal static void ResetRun()
+    {
+        spoken.Clear();
+        WakeAtResidence = WakeCycleCounted = ArriveAtPier = false;
+        // 從暫停選單讀另一個存檔，不應當成從目前所在的村子坐船過來。
+        PreviousScene = currentScene = null;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Bootstrap()
     {
@@ -87,6 +93,13 @@ public static class BossRematch
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         OnScene(SceneManager.GetActiveScene());
+    }
+
+    internal static void ResumeScene(string scene)
+    {
+        if (hooked) return;
+        currentScene = scene;
+        Bootstrap();
     }
 
     static void OnSceneLoaded(Scene s, LoadSceneMode m) { if (m == LoadSceneMode.Single) OnScene(s); }
@@ -280,6 +293,8 @@ public static class BossRematch
 /// <summary>BossRematch 在各場景要做的事：這一輪往下走、Boss 變強、道士講的故事、村子裡換門的目的地、醒來的位置和僧侶的修行</summary>
 public sealed class BossRematchScene : MonoBehaviour
 {
+    void OnEnable() => BossRematch.ResumeScene(gameObject.scene.name);
+
     string scene;
     int cycles;
     BossHealth townHealth;

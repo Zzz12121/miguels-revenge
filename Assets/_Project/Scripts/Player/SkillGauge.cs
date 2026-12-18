@@ -159,7 +159,14 @@ public sealed class SkillGauge : MonoBehaviour
         mat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
     }
 
-    void OnDestroy() { Unhook(); if (mat != null) Destroy(mat); }
+    void OnEnable()
+    {
+        instance = this;
+        Hook();
+    }
+
+    void OnDisable() => Unhook();
+    void OnDestroy() { if (mat != null) Destroy(mat); }
 
     void Update()
     {

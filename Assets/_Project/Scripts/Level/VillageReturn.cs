@@ -42,6 +42,11 @@ public class VillageReturn : MonoBehaviour
     static void ResetStatics()
     {
         host = null;
+        ResetRun();
+    }
+
+    internal static void ResetRun()
+    {
         Defeats = 0;
         wakePending = comfortPending = bridgeRestartPending = false;
         comforted.Clear();
@@ -65,8 +70,17 @@ public class VillageReturn : MonoBehaviour
     /// <summary>倒下後要換場景（抬回村子 / 孤島從吊橋重來）：DeathScreen 等換場景的載入畫面，不自己開</summary>
     public static bool Carrying => host != null && host.carrying;
 
-    void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
-    void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
+    void OnEnable()
+    {
+        if (!host) host = this;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        if (player) Hook();
+    }
+    void OnDisable()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (player) { player.OnDied -= OnPlayerDied; player.OnRespawned -= OnPlayerRespawned; }
+    }
     void Start() => Hook();
 
     void OnSceneLoaded(Scene s, LoadSceneMode m)
@@ -168,20 +182,25 @@ public class VillageReturn : MonoBehaviour
         else SceneManager.LoadScene(BridgeRestartScene);
     }
 
-    /// <summary>重新載入之後：血量補滿、畫面亮回來</summary>
+    // 只在死亡重試時補給。從其他場景搭船或手動讀檔時保留原數量。
+    internal static void RestoreIslandResources(PlayerHealth p)
+    {
+        if (!bridgeRestartPending || !p || p.IsDead) return;
+        bridgeRestartPending = false;
+        p.HealFull();
+        p.GetComponent<PlayerStamina>()?.Refill();
+        p.GetComponent<PlayerItems>()?.RefillAll();
+        GameManager.Instance?.RestoreLives();
+    }
+
     IEnumerator WakeOnBridge()
     {
-        bridgeRestartPending = false;
         if (GameManager.Instance == null) overlay = overlayTarget = 1f;   // 有 GameManager 時載入畫面蓋著
         yield return null;
         yield return null;   // 等新場景的 Start 跑完（玩家狀態套用完）
         while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
         var p = PlayerHealth.Find();
-        if (p != null && !p.IsDead) p.HealFull();
-        // 重新載入用的是進孤島時的狀態（藥水是那時候的數量）：藥水也補滿
-        var items = p != null ? p.GetComponent<PlayerItems>() : null;
-        if (items != null) items.RefillAll();
-        GameManager.Instance?.RestoreLives();
+        RestoreIslandResources(p); // 直接從場景測試，沒有 GameManager 時的備援
         yield return new WaitForSecondsRealtime(0.4f);
         overlayTitle = overlaySub = null;
         overlayTarget = 0f;

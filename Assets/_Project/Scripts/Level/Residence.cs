@@ -53,9 +53,10 @@ public class Residence : MonoBehaviour
         inside = now;
 
         if (bed == null || resting || player.IsDead || StoryDialogue.Active || CombatHistoryBook.AnyOpen) return;
+        if (inside) Checkpoint.RecoverNear(player, bed);
         Vector3 d = player.transform.position - bed.position;
         float dist = new Vector2(d.x, d.z).magnitude;
-        if (dist > bedRadius || Mathf.Abs(d.y) > 2f) return;
+        if (dist > bedRadius || Mathf.Abs(d.y) > 2f || BossHealth.FightingIn(gameObject.scene)) return;
         InteractPrompt.Offer(this, dist, "在被褥上休息（體力補滿，倒下後在這裡醒來）");
         if (InteractPrompt.Pressed(this)) StartCoroutine(Rest());
     }
@@ -72,18 +73,21 @@ public class Residence : MonoBehaviour
         GameAudio.Play("SFX/RPG/cloth4", bed.position, 0.7f, 0.8f, 0.05f, 0.5f, 20f);
         fadeTarget = 1f;
         while (fade < 0.999f) yield return null;
-        player.HealFull();
-        var stamina = player.GetComponent<PlayerStamina>();
-        if (stamina != null) stamina.Refill();
-        if (wakePoint != null)
+        bool rested = !player.IsDead && !BossHealth.FightingIn(gameObject.scene);
+        if (rested)
         {
-            player.respawnPoint = wakePoint;
-            MovePlayer(player, wakePoint);
+            player.HealFull();
+            player.GetComponent<PlayerStamina>()?.Refill();
+            if (wakePoint != null)
+            {
+                player.respawnPoint = wakePoint;
+                MovePlayer(player, wakePoint);
+            }
+            yield return new WaitForSecondsRealtime(0.8f);
         }
-        yield return new WaitForSecondsRealtime(0.8f);
         fadeTarget = 0f;
         // 跟拿到物品、選單同一個風格（破布 + 墨字，ItemToast）
-        ItemToast.Show("休息了一會兒", 0, "體力全滿　倒下的話會在這裡醒來");
+        if (rested) ItemToast.Show("休息了一會兒", 0, "體力全滿　倒下的話會在這裡醒來");
         if (controller != null)
         {
             controller.UnlockActions();

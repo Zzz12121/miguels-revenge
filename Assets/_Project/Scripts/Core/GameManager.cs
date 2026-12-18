@@ -155,6 +155,34 @@ public class GameManager : MonoBehaviour
         Lives = maxLives;
     }
 
+#if UNITY_EDITOR
+    // Play 中編譯會清空靜態資料。把目前這一局暫存在仍存活的元件，不碰硬碟存檔。
+    int reloadSlot;
+    string reloadProgress;
+    PlayerState reloadPlayer;
+    void OnEnable()
+    {
+        if (!Instance) Instance = this;
+        if (Instance != this) return;
+        UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += BeforeReload;
+        if (string.IsNullOrEmpty(reloadProgress)) return;
+        SaveSystem.ActiveSlot = reloadSlot;
+        StoryProgress.Apply(JsonUtility.FromJson<StoryProgress>(reloadProgress));
+        reloadPlayer?.ApplyInventory(PlayerState.FindPlayer());
+        reloadPlayer = null;
+        reloadProgress = null;
+    }
+
+    void BeforeReload()
+    {
+        reloadSlot = SaveSystem.ActiveSlot;
+        reloadProgress = JsonUtility.ToJson(StoryProgress.Capture());
+        reloadPlayer = PlayerState.Capture(PlayerState.FindPlayer());
+    }
+
+    void OnDisable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= BeforeReload;
+#endif
+
     void Start()
     {
         // 直接從某一關按 Play 也顯示關卡標題、播音樂，並記下進關時的狀態（重新開始本關用）
@@ -178,13 +206,28 @@ public class GameManager : MonoBehaviour
 
     // ================= 遊戲流程：開始 / 重新開始 / 主選單 =================
 
+    // 新的一局或切換存檔才清除。一般換場照常保留四招各自的蓄能。
+    void ResetRun()
+    {
+        Lives = maxLives;
+        PlayTime = 0f;
+        levelEntryState = storyStartState = null;
+        savedSpotScene = NextArrivalEvent = null;
+        VillageOpening.Pending = false;
+        DojoGateArrival.Pending = false;
+        ApothecaryPotionGift.Pending = false;
+        VillageReturn.ResetRun();
+        BossRematch.ResetRun();
+        SkillGauge.Clear();
+    }
+
     /// <summary>開新遊戲（主選單的「開始遊戲」、Game Over / 通關的「重新開始」）：命和時間重設，從第一關開始</summary>
     public void StartNewGame()
     {
         if (IsLoading || levels.Length == 0) return;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null; // 新遊戲：用場景裡玩家原本的數值
+        if (SaveSystem.IsQuickGame) SaveSystem.ActiveSlot = -1;
+        ResetRun();
+        StoryProgress.ResetForNewGame();
         LoadScene(levels[0].sceneName, false);
     }
 
@@ -229,6 +272,7 @@ public class GameManager : MonoBehaviour
         var cc = p.GetComponent<CharacterController>();
         if (cc != null) cc.enabled = false;
         p.transform.SetPositionAndRotation(savedSpot + Vector3.up * 0.05f, Quaternion.Euler(0f, savedYaw, 0f));
+        SaveSpot.Remember(savedSpot, savedYaw);
         if (cc != null) cc.enabled = true;
         p.GetComponent<ThirdPersonController>()?.ResetMotion();
         var cam = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : null;
@@ -260,11 +304,11 @@ public class GameManager : MonoBehaviour
         if (IsLoading) return false;
         var data = SaveSystem.Load();
         if (data == null || FindLevel(data.sceneName) == null) return false;
+        ResetRun();
         Lives = Mathf.Max(1, data.lives);
         PlayTime = data.playTime;
         levelEntryState = data.player;
         StoryProgress.Apply(data.story);
-        VillageOpening.Pending = false;
         savedSpotScene = data.hasPosition ? data.sceneName : null;
         savedSpot = data.position;
         savedYaw = data.yaw;
@@ -451,9 +495,22 @@ public class GameManager : MonoBehaviour
         {
             var player = PlayerState.FindPlayer();
             if (levelEntryState != null) levelEntryState.Apply(player);
-            else levelEntryState = PlayerState.Capture(player);
+            // 新局先發起始裝備再拍下重試狀態。舊的快速存檔只補尚未解鎖的項目。
+            if (SaveSystem.IsQuickGame && player)
+            {
+                if (!PlayerLoadout.BowUnlocked)
+                    PlayerLoadout.RestoreSaved(PlayerLoadout.Current, PlayerLoadout.LastMelee, true, PlayerLoadout.MaxArrows);
+                player.GetComponent<PlayerItems>()?.EnsureQuickSupplies();
+            }
+            if (levelEntryState == null) levelEntryState = PlayerState.Capture(player);
             UnknownScrollPickup.RestoreCheckpoint(player);
             if (sceneName == StoryStartScene) storyStartState = PlayerState.Capture(player);
+            // 先落在真正的重生點、補好死亡重試資源，再寫入這次進關的存檔。
+            if (sceneName == BossRematch.IslandScene)
+            {
+                FindAnyObjectByType<IslandCycle>()?.PrepareArrival(savedSpotScene == sceneName);
+                VillageReturn.RestoreIslandResources(PlayerHealth.Find());
+            }
             // 讀檔：回到存檔時站的地方（只有這一次；之後重新挑戰、換場景照原本的出生點）
             if (savedSpotScene == sceneName) PlaceAtSavedSpot();
             savedSpotScene = null;
@@ -534,10 +591,8 @@ public class GameManager : MonoBehaviour
     public void StartStoryGame()
     {
         if (IsLoading || string.IsNullOrEmpty(StoryStartScene)) return;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null;
-        storyStartState = null;
+        if (SaveSystem.IsQuickGame) SaveSystem.ActiveSlot = -1;
+        ResetRun();
         StoryProgress.ResetForNewGame();
         VillageOpening.Pending = true;   // 第一次進漁村：漁村的景 → 閃過以前的回憶 → 在行商面前醒來
         LoadScene(StoryStartScene, false);
@@ -548,9 +603,8 @@ public class GameManager : MonoBehaviour
     {
         if (IsLoading) return;
         SaveSystem.ActiveSlot = -1;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null;
+        ResetRun();
+        StoryProgress.ResetForNewGame();
         LoadScene(TutorialDirector.SceneName, false);
     }
 
@@ -564,12 +618,7 @@ public class GameManager : MonoBehaviour
         SaveSystem.DeleteSlot(SaveSystem.QuickSlot);
         CombatLog.Reload();
         SaveSystem.ActiveSlot = SaveSystem.QuickSlot;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null;
-        storyStartState = null;
-        savedSpotScene = null;
-        NextArrivalEvent = null;
+        ResetRun();
         StoryProgress.ResetForNewGame();
         StoryProgress.Current.openingSeen = true;
         VillageProgress.GateUnlocked = true;

@@ -20,6 +20,33 @@ public class BossHealth : MonoBehaviour, IDamageable
     public bool IsDead { get; private set; }
     /// <summary>要不要顯示畫面下方的血條（戰鬥開始才顯示）</summary>
     public bool ShowBar { get; set; }
+    // 戰鬥範圍是整張地圖。退到石碑旁、離開鏡頭或暫時打暈 Boss 都不算脫戰。
+    static readonly HashSet<BossHealth> present = new();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPresent() => present.Clear();
+
+    void OnEnable()
+    {
+        mpb ??= new MaterialPropertyBlock();
+        present.Add(this);
+    }
+
+    void OnDisable() => present.Remove(this);
+
+    internal static bool FightingIn(UnityEngine.SceneManagement.Scene scene)
+    {
+        foreach (var boss in present)
+        {
+            if (!boss || boss.gameObject.scene != scene || boss.IsDead) continue;
+            if (boss.ShowBar) return true;
+            // 演出可以暫時隱藏血條，仍須尊重實際交戰狀態。
+            if (boss.TryGetComponent(out SkeletonCentipedeBossAI centipede) && centipede.FightActive) return true;
+            if (boss.TryGetComponent(out DojoMasterBoss master) && master.FightActive) return true;
+            if (boss.TryGetComponent(out VillageBlackDragon dragon) && dragon.InAssault) return true;
+        }
+        return false;
+    }
     /// <summary>被打倒時在畫面上顯示「強敵已擊敗」的小標題。有過關大標題（VictoryBanner）時 BossController 會把它關掉，兩個才不會疊在一起</summary>
     public bool ShowDefeatLabel { get; set; } = true;
     /// <summary>無敵（例如進入二階段的怒吼時）</summary>
@@ -34,7 +61,12 @@ public class BossHealth : MonoBehaviour, IDamageable
     /// <summary>受到的傷害倍率（1 = 原本）。例：墨中故城對戰老頭時設成 1.2，玩家的普攻、技能、箭、毒全部 1.2 倍</summary>
     public float DamageTakenMultiplier { get; set; } = 1f;
     /// <summary>這個目標現在是不是完全不能攻擊</summary>
-    public static bool IsUntouchable(IDamageable target) => target is BossHealth boss && boss != null && boss.Untouchable;
+    public static bool IsUntouchable(IDamageable target)
+    {
+        // 故城老者的碰撞器先找到戰鬥元件。牽引與追擊也須遵守同一份劇情保護。
+        if (target is CalligraphyBossCombat elder && elder) target = elder.encounterHealth;
+        return target is BossHealth boss && boss != null && boss.Untouchable;
+    }
     public event System.Action OnDied;
     public event System.Action<float> OnDamaged;
 

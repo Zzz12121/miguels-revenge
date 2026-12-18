@@ -17,7 +17,7 @@ public sealed class IslandCycle : MonoBehaviour
     const float CheckpointInland = 11f;
 
     int cycles;
-    bool centipedeGone, emblemLine;
+    bool centipedeGone, emblemLine, arrivalPrepared;
     SkeletonCentipedeBossAI centipede;
     Transform arrival, boat;
     Checkpoint checkpoint;
@@ -35,7 +35,7 @@ public sealed class IslandCycle : MonoBehaviour
             centipedeGone = true;
             return;
         }
-        centipede.OnDefeated += Defeated;
+        BindCentipede();
         PlayerHealth.IncomingDamageScale = BossRematch.DamageScale(cycles);
         if (cycles > 0)
         {
@@ -45,22 +45,45 @@ public sealed class IslandCycle : MonoBehaviour
         }
     }
 
+    void OnEnable() => BindCentipede();
+
+    void BindCentipede()
+    {
+        if (!centipede || centipedeGone) return;
+        centipede.OnDefeated -= Defeated;
+        centipede.OnDefeated += Defeated;
+    }
+
+    void OnDisable()
+    {
+        if (centipede) centipede.OnDefeated -= Defeated;
+    }
+
     void Defeated() => BossRematch.CentipedeBeaten();
+
+    internal void PrepareArrival(bool hasSavedPosition)
+    {
+        if (arrivalPrepared || BossRematch.Step < 1) return;
+        arrivalPrepared = true;
+        Build();
+        bool reached = StoryProgress.Has(BossRematch.IslandCheckpointFlag);
+        bool fromVillage = BossRematch.PreviousScene == VillageReturn.VillageScene;
+        var p = PlayerHealth.Find();
+        if (!hasSavedPosition && arrival && p && (fromVillage || reached))
+        {
+            Residence.MovePlayer(p, arrival);
+            SaveSpot.Remember(arrival.position, arrival.eulerAngles.y);
+        }
+        if (checkpoint && reached) checkpoint.MarkReached();
+    }
 
     IEnumerator Start()
     {
         yield return null;
-        yield return null;   // 等場景的 Start（玩家放到吊橋上的出生點、套用帶過來的狀態）
-        if (BossRematch.Step >= 1) Build();
-
-        // 從村子的門過來、或在島上倒下重來（摸過檢查點）：從檢查點開始
-        string from = BossRematch.PreviousScene;
-        bool fromVillage = from == VillageReturn.VillageScene;
-        bool restart = from == BossRematch.IslandScene && StoryProgress.Has(BossRematch.IslandCheckpointFlag);
-        var p = PlayerHealth.Find();
-        if (arrival != null && p != null && (fromVillage || restart)) Residence.MovePlayer(p, arrival);
-        // 這一輪已經摸過檢查點（重來、從村子過來、存檔讀回來）：石碑直接亮著，走過去不再觸發
-        if (checkpoint != null && StoryProgress.Has(BossRematch.IslandCheckpointFlag)) checkpoint.MarkReached();
+        yield return null;
+        // 從編輯器直接進場時沒有 GameManager 的載入流程。
+        while (!arrivalPrepared && GameManager.Instance && GameManager.Instance.IsLoading) yield return null;
+        PrepareArrival(false);
 
         if (centipedeGone)
         {
@@ -104,13 +127,15 @@ public sealed class IslandCycle : MonoBehaviour
             checkpoint = go.AddComponent<Checkpoint>();
             checkpoint.buildStoneStele = true;
             checkpoint.snapToGround = true;
-            checkpoint.healOnTouch = false;   // 不補血
-            checkpoint.triggerOnce = true;    // 只觸發一次
+            checkpoint.activateRadius = Checkpoint.RestRadius;
+            checkpoint.healOnTouch = true;
+            checkpoint.triggerOnce = true;
         }
         if (Ground(rim + dir * (CheckpointInland + 1f), out var stand))
         {
             arrival = new GameObject("IslandCheckpoint Arrival").transform;
             arrival.SetPositionAndRotation(stand + Vector3.up * 1.1f, Quaternion.LookRotation(dir));
+            if (checkpoint) checkpoint.respawnPoint = arrival;
         }
 
         // 船：橋頭左邊，停在島的邊緣（船身跟島的邊緣平行）
@@ -155,9 +180,11 @@ public sealed class IslandCycle : MonoBehaviour
         var p = PlayerHealth.Find();
         if (p == null || p.IsDead || Time.timeScale <= 0f) return;
 
-        if (checkpoint != null && !StoryProgress.Has(BossRematch.IslandCheckpointFlag)
-            && Flat(p.transform.position - checkpoint.transform.position) < 3.5f)
+        if (checkpoint != null && checkpoint.Activated && !StoryProgress.Has(BossRematch.IslandCheckpointFlag))
+        {
             StoryProgress.Set(BossRematch.IslandCheckpointFlag);
+            AutoSave.Request("抵達霧海孤島石碑");
+        }
 
         // 坐船回漁村：打百足的時候不行
         bool fighting = centipede != null && centipede.isActiveAndEnabled && centipede.FightActive;

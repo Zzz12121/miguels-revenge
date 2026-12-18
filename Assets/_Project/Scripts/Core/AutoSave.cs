@@ -44,6 +44,7 @@ public class AutoSave : MonoBehaviour
 
     void OnEnable()
     {
+        if (!host) host = this;
         SceneManager.sceneLoaded += OnSceneLoaded;
         CombatLog.Recorded += OnFightRecorded;
     }

@@ -5,7 +5,7 @@ using UnityEngine.Serialization;
 /// <summary>
 /// 檢查點（類似篝火 / 賜福）：玩家走近就會
 ///   - 把重生點設在這裡
-///   - 補滿血
+///   - 沒有 Boss 戰時，站在附近持續回復生命
 /// 發光部分會從暗變亮，表示已啟用。
 /// 勾選 Build Stone Stele 會在執行時自動用基本形狀蓋一塊石碑（不用另外擺模型）：
 /// 平常石碑上的紋路是暗的，啟用後紅色紋路由下往上慢慢顯現並發光。
@@ -18,8 +18,11 @@ public class Checkpoint : MonoBehaviour
     [Tooltip("走到多近會觸發 (m)")]
     public float activateRadius = 2.5f;
     public bool healOnTouch = true;
-    [Tooltip("只觸發一次：啟用過之後再走近不再跳訊息、不再補血（重生點照樣設在這裡）")]
+    [Tooltip("只在首次抵達時亮起並顯示訊息。之後仍能回復生命和設定重生點。")]
     public bool triggerOnce = false;
+    public bool Activated => activated;
+    internal const float RestRadius = 4f;
+    const float RecoveryPerSecond = 0.2f;
 
     [Header("外觀（可留空）")]
     public Renderer glow;
@@ -72,25 +75,44 @@ public class Checkpoint : MonoBehaviour
             respawnPoint.SetParent(transform, false);
             respawnPoint.localPosition = new Vector3(0f, 1.1f, respawnDistance);
         }
-        if (IsStele) SetRunes(0f);
+        // 動態建立的石碑可能在 Start 前就由讀檔流程標為抵達。
+        if (activated) MarkReached();
+        else if (IsStele) SetRunes(0f);
         else SetGlow(inactiveColor);
+    }
+
+    internal static void RecoverNear(PlayerHealth hp, Transform point)
+    {
+        if (!hp || hp.IsDead || hp.Health >= hp.maxHealth || Time.deltaTime <= 0f) return;
+        Vector3 offset = hp.transform.position - point.position;
+        if (Mathf.Abs(offset.y) > 2.5f || offset.x * offset.x + offset.z * offset.z > RestRadius * RestRadius) return;
+        if ((GameManager.Instance && GameManager.Instance.IsLoading) || GameUI.OverlayOpen ||
+            StoryDialogue.Active || BossHealth.FightingIn(point.gameObject.scene)) return;
+        hp.Heal(hp.maxHealth * RecoveryPerSecond * Time.deltaTime);
     }
 
     void Update()
     {
         if (IsStele && activated) UpdateRunes();
-        if (player == null || playerHealth == null) return;
+        if (playerHealth == null)
+        {
+            playerHealth = PlayerHealth.Find();
+            if (!playerHealth) return;
+            player = playerHealth.transform;
+            playerInside = false;
+        }
 
         Vector3 d = player.position - transform.position;
-        d.y = 0f;
-        bool inside = d.magnitude <= activateRadius && !playerHealth.IsDead;
+        bool inside = !playerHealth.IsDead && Mathf.Abs(d.y) <= 2.5f &&
+            d.x * d.x + d.z * d.z <= activateRadius * activateRadius;
 
-        if (inside && !playerInside && !(triggerOnce && activated)) // 剛走進範圍
+        if (inside && !playerInside)
         {
-            if (healOnTouch) playerHealth.HealFull();
-            Activate(activated ? (healOnTouch ? "生命已回復" : null) : "抵達檢查點");
+            if (!activated || !triggerOnce) Activate("抵達檢查點");
+            else playerHealth.respawnPoint = respawnPoint != null ? respawnPoint : transform;
         }
         playerInside = inside;
+        if (healOnTouch) RecoverNear(playerHealth, transform);
     }
 
     /// <summary>已經摸過了（例如這一輪之前就到過）：直接亮著、設好重生點，不跳訊息、不放音效、不補血</summary>
