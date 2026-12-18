@@ -45,6 +45,7 @@ public sealed class TutorialDirector : MonoBehaviour
 
     readonly List<Step> steps = new List<Step>();
     int index = -1;
+    int counterStepIndex;
     bool completed, finished, unreachable;
     float completedAt, begunAt, progress;
     float suspendedAt = -1f;
@@ -64,7 +65,7 @@ public sealed class TutorialDirector : MonoBehaviour
 
     // 這一項裡發生的事（每一項開始時清掉）
     int hits;
-    bool rolled, airDashed, blocked, shot, read, wasPlaying, castThis;
+    bool rolled, airDashed, blocked, countered, shot, read, wasPlaying, castThis;
     GameAction lastSkill = GameAction.Skill1;
     Vector3 lastPos;
     float lastYaw;
@@ -79,6 +80,16 @@ public sealed class TutorialDirector : MonoBehaviour
     public bool Finished => finished;
     public bool CanResume => finished && suspendedAt >= 0f;
     public string StepTitle => index >= 0 && index < steps.Count ? steps[index].title : "";
+    // 盾反是格擋的加練項目，保留後續課程原本的編號。
+    string StepProgress
+    {
+        get
+        {
+            int number = index < counterStepIndex ? index + 1 : index;
+            string label = index == counterStepIndex ? $"{number}-2" : number.ToString();
+            return $"{label} / {steps.Count - 1}";
+        }
+    }
 
     // ---------------- 開始 / 結束 ----------------
 
@@ -124,6 +135,7 @@ public sealed class TutorialDirector : MonoBehaviour
         motor.OnRollStarted += OnRolled;
         motor.OnAirDashStarted += OnAirDashed;
         combat.OnBlockedHit += OnBlocked;
+        combat.OnShieldCounter += OnCounter;
         combat.OnBowShot += OnShot;
         PlayerCombat.OnHitLanded += OnHit;
         VoidRendSkillDemo.BowVolleyFired += OnBowVolley;
@@ -141,7 +153,7 @@ public sealed class TutorialDirector : MonoBehaviour
         PlayerCombat.OnHitLanded -= OnHit;
         VoidRendSkillDemo.BowVolleyFired -= OnBowVolley;
         if (motor != null) { motor.OnRollStarted -= OnRolled; motor.OnAirDashStarted -= OnAirDashed; }
-        if (combat != null) { combat.OnBlockedHit -= OnBlocked; combat.OnBowShot -= OnShot; }
+        if (combat != null) { combat.OnBlockedHit -= OnBlocked; combat.OnShieldCounter -= OnCounter; combat.OnBowShot -= OnShot; }
         if (player != null) player.SetPracticeProtection(this, false);
         var gm = GameManager.Instance;
         if (gm != null && registration != null) gm.storyLevels = gm.storyLevels.Where(l => l != registration).ToArray();
@@ -163,6 +175,7 @@ public sealed class TutorialDirector : MonoBehaviour
     void OnRolled() => rolled = true;
     void OnAirDashed() => airDashed = true;
     void OnBlocked(bool broke) { if (!broke) blocked = true; }
+    void OnCounter(float duration) => countered = true;
     void OnShot() => shot = true;
     void OnBowVolley() => castThis = true;
     void OnHit(IDamageable target, Vector3 point, float damage, bool heavy) { if (ReferenceEquals(target, enemyHealth)) hits++; }
@@ -235,8 +248,15 @@ public sealed class TutorialDirector : MonoBehaviour
         Add("切換鎖定目標", () => K(GameAction.SwitchTarget), "鎖定中有多個敵人時用來換目標（這裡按一下就好）",
             () => InputBindings.Pressed(GameAction.SwitchTarget), needs: GameAction.SwitchTarget);
         Add("攻擊", () => K(GameAction.Attack), "連按接成連擊，打中骷髏騎士 4 下。\n普攻每命中一個敵人累積 1 格，技能條最多 10 格。", () => hits >= 4, needs: GameAction.Attack);
-        Add("格擋 / 盾反", () => $"按住 {K(GameAction.Block)}", "面向敵人，按住格擋可減傷。攻擊快碰到你時才按，能彈反。\n試著擋下骷髏騎士的一擊。", () => blocked,
+        Add("格擋", () => $"按住 {K(GameAction.Block)}", "面向骷髏騎士，按住格擋來減少傷害。\n試著擋下它的一擊。", () => blocked,
             begin: EnemyAggressive, end: EnemyPassive, needs: GameAction.Block);
+        counterStepIndex = steps.Count;
+        Add("盾反", () => combat.CounterReady
+                ? $"彈反成功！馬上按 {K(GameAction.Attack)} 反擊"
+                : $"快被擊中時按 {K(GameAction.Block)} → 馬上按 {K(GameAction.Attack)}",
+            "先放開格擋，面向骷髏騎士，等它的劍快碰到你時再按格擋。\n看到火花就立刻按攻擊，接上雙倍傷害的反擊。",
+            () => countered, begin: EnemyAggressive, end: EnemyPassive,
+            needs: new[] { GameAction.Block, GameAction.Attack });
         Add("滑剷繞背斬", () => $"{K(GameAction.Roll)} → {K(GameAction.Attack)} → {K(GameAction.Roll)}", "靠近敵人後快速連按三鍵，滑到背後連斬四刀。全程無敵。\n不用技能條，命中最多累積 2 格，收招後冷卻 5 秒。",
             () => Playing<ShieldSlideStrike>(s => s.Playing), needs: new[] { GameAction.Roll, GameAction.Attack });
         Add("跳躍劈擊", () => $"按住 {K(GameAction.Sprint)}，{K(GameAction.Jump)} → {K(GameAction.Attack)}", "靠近敵人，衝刺起跳後按攻擊，自動蓄勢再往下劈。\n不用技能條，命中能累積格數，收招後冷卻 5 秒。",
@@ -451,7 +471,7 @@ public sealed class TutorialDirector : MonoBehaviour
         completed = false;
         progress = 0f;
         hits = 0;
-        rolled = airDashed = blocked = shot = read = castThis = false;
+        rolled = airDashed = blocked = countered = shot = read = castThis = false;
         wasPlaying = skill != null && skill.IsPlaying;
         lastPos = player.transform.position;
         lastYaw = cam != null ? cam.transform.eulerAngles.y : 0f;
@@ -595,7 +615,7 @@ public sealed class TutorialDirector : MonoBehaviour
         }
         var s = steps[index];
         GameUI.Panel(panel, completed ? GameUI.Good : GameUI.Accent);
-        GUI.Label(new Rect(x + 16f, y + 8f, w - 32f, 22f), $"{index + 1} / {steps.Count}", Left(Text(14, GameUI.MutedColor, false)));
+        GUI.Label(new Rect(x + 16f, y + 8f, w - 32f, 22f), StepProgress, Left(Text(14, GameUI.MutedColor, false)));
         GUI.Label(new Rect(x, y + 8f, w, 22f), s.title, Text(18, completed ? GameUI.Good : GameUI.Accent, true));
         Fit(new Rect(x + 10f, y + 32f, w - 20f, 36f), completed && !unreachable ? "完成！" : s.keys(), Text(22, completed ? GameUI.Good : Color.white, true));
         Fit(new Rect(x + 10f, y + 68f, w - 20f, 22f + extra), unreachable ? "目前的操作方式沒有這個按鍵，可以到「設定」綁定" : s.hint, Text(15, GameUI.TextColor, false));
@@ -636,7 +656,7 @@ public sealed class TutorialDirector : MonoBehaviour
             return;
         }
         var s = steps[index];
-        GUI.Label(new Rect(x + 40f, y + 22f, w - 80f, 22f), $"{index + 1} / {steps.Count}", InkLeft(15, faint));
+        GUI.Label(new Rect(x + 40f, y + 22f, w - 80f, 22f), StepProgress, InkLeft(15, faint));
         Stroke(new Rect(x + w * .5f - 70f, y + 30f, 140f, 12f));
         GUI.Label(new Rect(x, y + 20f, w, 24f), s.title, Ink(20, done ? ink : MenuSkin.Cinnabar, true));
         Fit(new Rect(x + 30f, y + 45f, w - 60f, 36f), completed && !unreachable ? "完成！" : s.keys(), Ink(24, ink, true));
