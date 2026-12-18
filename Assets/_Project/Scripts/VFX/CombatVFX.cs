@@ -13,6 +13,8 @@ using UnityEngine;
 public static class CombatVFX
 {
     static Material additive, alpha;
+    /// <summary>開著的時候新放的特效不受 timeScale 影響（畫面暫停的過場用，用完要關）</summary>
+    public static bool UnscaledTime;
 
     static Material Additive
     {
@@ -167,6 +169,7 @@ public static class CombatVFX
         main.duration = duration;
         main.loop = false;
         main.playOnAwake = false;
+        main.useUnscaledTime = UnscaledTime;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.stopAction = ParticleSystemStopAction.Destroy; // 播完自己刪掉
         go.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
