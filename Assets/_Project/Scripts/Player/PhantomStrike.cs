@@ -288,7 +288,8 @@ public sealed class PhantomStrike : MonoBehaviour
 
     // ---------------- 工具 ----------------
 
-    float BaseDamage() => (combat.comboDamage != null && combat.comboDamage.Length > 0 ? combat.comboDamage[0] * combat.damageMultiplier : 10f) * WeaponSkillBalance.Sword;
+    // 角色與武器的傷害倍率由 StrikeArea 打中時乘（PlayerCombat.TryDamage），這裡不能先乘，不然會乘兩次
+    float BaseDamage() => (combat.comboDamage != null && combat.comboDamage.Length > 0 ? combat.comboDamage[0] : 10f) * WeaponSkillBalance.Sword;
 
     Vector3 CameraForward()
     {

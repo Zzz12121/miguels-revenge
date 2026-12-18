@@ -13,12 +13,12 @@ public sealed partial class SpearArts
 {
     [Header("釘槍亂拳（攻擊 → 格擋 → 攻擊）")]
     [Tooltip("槍釘下去：baseDamage × 這個")]
-    public float pinMultiplier = 1.5f;
+    public float pinMultiplier = 2.07f;   // 整招合計約 500（沒升級、含 WeaponSkillBalance.SpearSkill）
     [Tooltip("每一拳：baseDamage × 這個（最後一拳 4 倍）")]
-    public float punchMultiplier = .2f;
+    public float punchMultiplier = .276f;
     public int pinPunches = 6;
     [Tooltip("最後一刺：baseDamage × 這個")]
-    public float finishMultiplier = 3.5f;
+    public float finishMultiplier = 4.84f;
     [Tooltip("揍的時候鏡頭拉到多近（公尺；原本比這個近就不動）")]
     public float pinZoomDistance = 3.4f;
     [Tooltip("最後一刺之後往後跳多遠")]

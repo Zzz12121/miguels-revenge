@@ -113,6 +113,7 @@ public partial class ThirdPersonCamera
         for (int i = 0; i < count; i++)
         {
             var hit = lockSightHits[i];
+            if (ArrowPassThrough.On(hit.collider)) continue;   // 看不見的牆（漁村岸邊、吊橋扶手）不擋視線
             if (hit.transform.IsChildOf(target) || hit.transform.IsChildOf(owner.transform) ||
                 hit.collider.GetComponentInParent<IDamageable>() != null || !CalligraphyWorldIsolation.Allows(hit.transform)) continue;
             return false;

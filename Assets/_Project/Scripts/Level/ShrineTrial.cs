@@ -91,7 +91,7 @@ public class ShrineTrial : MonoBehaviour
         // 之前已經打開過後院的大門（例如在道場倒下、被抬回村子）：不用重新試煉，門直接是解鎖的
         if (VillageProgress.GateUnlocked && finalGate != null)
         {
-            Accepted = PortalOpened = true;
+            Accepted = PortalOpened = gateWasOpen = true;
             metMaster = metElder = true;
             finalGate.Unlock(true);
         }
@@ -429,6 +429,13 @@ public class ShrineTrial : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetOverride() => Override = null;
 
+    /// <summary>
+    /// 祠堂的試煉已經過去了，左上不再顯示：後院的大門之前就打開過（進村子時已經是開的），
+    /// 或故事已經往後走（去過道場、搭船回來、海邊一戰、打贏黑龍之後）
+    /// </summary>
+    bool Retired => gateWasOpen || FinalGathering.Running || FinalGathering.Won || BossRematch.BothDown || BossRematch.Step > 0;
+    bool gateWasOpen;
+
     /// <summary>左上這一格現在畫多高（沒在畫 = 0）：跑腿的任務框排在它下面</summary>
     public float SlotHeight
     {
@@ -436,6 +443,7 @@ public class ShrineTrial : MonoBehaviour
         {
             var q = Override?.Invoke();
             if (q != null) return q.Height;
+            if (Retired) return 0f;
             return Accepted || ReadingsDone > 0 ? (PortalOpened ? 50f : 132f) : 0f;
         }
     }
@@ -444,7 +452,7 @@ public class ShrineTrial : MonoBehaviour
     {
         if (GameUI.OverlayOpen) return;
         var quest = Override?.Invoke();
-        if (quest == null && !Accepted && ReadingsDone == 0) return;
+        if (quest == null && (Retired || (!Accepted && ReadingsDone == 0))) return;
 
         // GUI 的文字顏色是全域的：別的腳本改了沒改回來（文字整個變黑）也不受影響，畫完再還原
         Color prevContent = GUI.contentColor, prevBackground = GUI.backgroundColor;

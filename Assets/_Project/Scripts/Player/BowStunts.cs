@@ -553,7 +553,7 @@ public static class BowCombatRules
     /// <summary>弓箭一倍攻擊是大刀揮砍的幾倍</summary>
     public static float ArrowOfSlash = .8f;
     /// <summary>普通箭（普攻）額外的倍率；連擊技和大招不乘這個</summary>
-    public static float NormalArrowScale = 1.1f;
+    public static float NormalArrowScale = 1.2626f;   // 沒拉弓的一支 = 80（沒升級：63.36 × 1.2626），拉到一半 160、拉滿 240
     /// <summary>連擊技每支箭是一倍攻擊的幾倍</summary>
     public static float SkillScale = 1.6f;   // 一次三支合計 = 一倍攻擊 ×4.8：遠高於拉滿的普通箭（3 倍，還要蓄力 1.5 秒），但低於繞背斬（揮砍 ×7.2）
 

@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 /// - 滑鼠左鍵：近戰揮劍連擊（三段連擊），攻擊方向 = 鏡頭朝向
 /// - 滑鼠右鍵（隻狼式）：按住 = 普通防禦（正面攻擊只減傷，不噴火花、不慢動作、不會被打出硬直）；
 ///   剛按下的 perfectParryWindow 秒內擋到 = 彈反：0 傷害、刀身火花、慢動作、側身、敵人後仰硬直。
-///   彈反後 parryCounterWindow 秒內按攻擊 = 反擊（第一刀斜斬、兩倍傷害）；不按就沒有反擊。
+///   彈反後 parryCounterWindow 秒內按攻擊 = 反擊（第一刀斜斬，拿長槍是往前一刺，傷害 counterDamage）；不按就沒有反擊。
 ///   連點右鍵：放下後 parryRepressLockout 秒內又按下，這次沒有彈反判定（不能亂按）。格擋本身不會傷到敵人（盾擊衝撞預設關閉：shieldBashEnabled）。
 ///   swordParry 關掉：彈反時改成原本的舉盾彈開（反擊是往前突刺）。
 ///   blockHitsBeforeBreak > 0 時連續擋到那一下會破防（預設 0 = 不限次數）
@@ -54,7 +54,7 @@ public partial class PlayerCombat : MeleeCombat
     [Range(0f, 1f)] public float guardDamageTaken = 0.3f;
     [Tooltip("普通防禦擋到時被往後推的力道倍率")]
     [Range(0f, 1f)] public float guardPushback = 0.35f;
-    [Tooltip("彈反之後多久內按攻擊 = 反擊（兩倍傷害的斜斬）(秒)")]
+    [Tooltip("彈反之後多久內按攻擊 = 反擊 (秒)")]
     public float parryCounterWindow = 0.9f;
     [Tooltip("連續擋幾下會破防：第幾下的攻擊會穿過盾牌扣血（3 = 擋兩下，第三下扣血）。0 = 不限次數，永遠不會破防")]
     public int blockHitsBeforeBreak = 0;
@@ -83,7 +83,9 @@ public partial class PlayerCombat : MeleeCombat
     public float counterActive = 0.16f, counterRecovery = 0.32f;
     [Tooltip("突刺判定：離角色多遠 / 半徑")]
     public float counterReach = 1.7f, counterRadius = 0.9f;
-    [Tooltip("突刺傷害 = 第一段揮砍傷害 × 這個倍率（固定被打幾下就死的敵人：算這麼多下）")]
+    [Tooltip("反擊的傷害：不管拿哪一種武器都一樣（武器沒升級時；再乘鐵匠鋪升級、精熟度、攻擊力加成）")]
+    public float counterDamage = 500f;
+    [Tooltip("固定被打幾下就死的敵人：反擊算這麼多下")]
     public float counterDamageMultiplier = 2f;
 
     [Header("刀劍格擋（取代盾牌）")]
@@ -278,7 +280,7 @@ public partial class PlayerCombat : MeleeCombat
             return;
         }
 
-        // 彈反之後按攻擊：反擊（第一刀斜斬、兩倍傷害）
+        // 彈反之後按攻擊：反擊（第一刀斜斬）
         if (leftClick && CounterReady && !IsAttacking)
         {
             var target = parryCounterTarget;
@@ -550,10 +552,23 @@ public partial class PlayerCombat : MeleeCombat
         if (d.sqrMagnitude > 0.01f) controller.FaceDirection(d.normalized);
     }
 
+    /// <summary>counterDamage 是玩家平常的攻擊力（PlayerRig 的 damageMultiplier = 10）打出來的數字，攻擊力變高時照比例變多</summary>
+    const float NormalDamageMultiplier = 10f;
+
+    /// <summary>反擊的傷害：每種武器一樣；鐵匠鋪升級、精熟度、壯力藥、能力植物照乘</summary>
+    float CounterDamage(IDamageable target)
+    {
+        if (perks == null) perks = GetComponent<PlayerPerks>();
+        return counterDamage * damageMultiplier / NormalDamageMultiplier * WeaponForge.DamageScale / WeaponForge.BaseWeaponDamage
+               * (perks != null ? perks.DamageScaleFor(target) : 1f);
+    }
+
     void CounterHitCheck(HashSet<object> alreadyHit, float radius)
     {
         Vector3 center = transform.position + Vector3.up * 1.1f + transform.forward * counterReach;
-        int n = Physics.OverlapSphereNonAlloc(center, radius, parryOverlap, ~0, QueryTriggerInteraction.Collide);
+        // 長槍刺得比刀遠：判定一路延伸到普攻戳得到的距離（刀和小刀不變）
+        Vector3 far = center + transform.forward * Mathf.Max(0f, hitForwardOffset - counterReach);
+        int n = Physics.OverlapCapsuleNonAlloc(center, far, radius, parryOverlap, ~0, QueryTriggerInteraction.Collide);
         for (int i = 0; i < n; i++)
         {
             var c = parryOverlap[i];
@@ -565,8 +580,7 @@ public partial class PlayerCombat : MeleeCombat
 
             bool supportsClosest = c is BoxCollider || c is SphereCollider || c is CapsuleCollider || (c is MeshCollider mc && mc.convex);
             Vector3 point = supportsClosest ? c.ClosestPoint(center) : c.bounds.ClosestPoint(center);
-            float baseDamage = comboDamage.Length > 0 ? comboDamage[0] : 12f;
-            float dealt = baseDamage * counterDamageMultiplier * DamageScale(false, target);
+            float dealt = CounterDamage(target);
             if (target is EnemyHealth eh) eh.TakeDamage(dealt, point, counterDamageMultiplier);
             else target.TakeDamage(dealt, point);
             AfterHit(dealt, target);
@@ -576,6 +590,17 @@ public partial class PlayerCombat : MeleeCombat
             PlayerInkSpatter.Impact(this, point, new Color(1f, 0.75f, 0.3f));
             ThirdPersonCamera.ShakeMain(0.18f, 0.14f);
         }
+    }
+
+    /// <summary>反擊進行到哪（給長槍擺姿勢）：pull 抬手往後收、extend 往前刺、fade 快結束時淡出，都是 0 ~ 1</summary>
+    public void CounterPhase(out float pull, out float extend, out float fade)
+    {
+        float delay = Mathf.Max(counterDelay, WindupFor(0)), active = SwingFor(0), recovery = RecoveryFor(0, false) * 0.7f;
+        float t = CounterProgress * (delay + active + recovery);
+        float back = Mathf.Clamp01((t - delay - active) / Mathf.Max(0.01f, recovery));
+        extend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - delay) / Mathf.Max(0.01f, active * 0.6f))) * (1f - Mathf.SmoothStep(0f, 1f, back / 0.6f));
+        pull = t < delay ? Mathf.SmoothStep(0f, 1f, t / delay) : t < delay + active ? 1f - extend : 0f;
+        fade = 1f - Mathf.SmoothStep(0f, 1f, (back - 0.5f) / 0.5f);
     }
 
     void EndCounter()
@@ -932,6 +957,8 @@ public partial class PlayerCombat : MeleeCombat
             DrawShieldHud();
             return;
         }
+
+        if (CinematicView.Playing) return;   // 播動畫時不畫準心
 
         // 準心：瞄準時比較小、比較亮
         float cx = Screen.width * 0.5f, cy = Screen.height * 0.5f;

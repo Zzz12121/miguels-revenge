@@ -81,6 +81,41 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable, ISwordArtTarge
         return z;
     }
 
+    bool meal;
+
+    /// <summary>黑龍變大之前吃的殭屍：只是演出（打不到、不打人、不算在場上的數量），時間由 MealTick 推（畫面暫停中也會動）</summary>
+    public static ZombieFisherman SpawnMeal(Vector3 point, Vector3 face)
+    {
+        var prefab = Resources.Load<GameObject>(PrefabPath);
+        if (prefab == null) return null;
+        LoadShared();
+        var go = new GameObject("ZombieFisherman（黑龍的點心）");
+        face.y = 0f;
+        go.transform.SetPositionAndRotation(point, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face.normalized : Vector3.forward));
+        var z = go.AddComponent<ZombieFisherman>();
+        z.meal = true;
+        z.Build(prefab, point);
+        z.IsDead = true;   // 誰都不會拿牠當目標
+        All.Remove(z);
+        z.graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+        return z;
+    }
+
+    /// <summary>從沙裡冒出來（rise 0~1）、吼，接著站著；held = 被咬在嘴裡掙扎，位置由黑龍擺</summary>
+    public void MealTick(float dt, float rise, bool held)
+    {
+        if (held) Play(Clip.Damage, 0.06f, false);
+        else
+        {
+            if (rise >= 1f && ClipTime(Clip.Scream) > ClipLength(Clip.Scream) * 0.9f) Play(Clip.Idle, 0.25f, false);
+            transform.position = Vector3.Lerp(riseTo - Vector3.up * (height + 0.2f), riseTo, 1f - (1f - rise) * (1f - rise));
+            if (rise < 1f && Random.value < dt * 10f) CombatVFX.Puff(riseTo + Random.insideUnitSphere * 0.5f, Vector3.up, new Color(0.72f, 0.66f, 0.55f));
+        }
+        if (dt <= 0f) return;
+        Animate(dt);
+        graph.Evaluate(dt);
+    }
+
     static void LoadShared()
     {
         if (clips == null)
@@ -240,6 +275,7 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable, ISwordArtTarge
 
     void Update()
     {
+        if (meal) return;
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
         stateTime += dt;

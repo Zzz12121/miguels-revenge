@@ -280,7 +280,7 @@ public sealed class TutorialDirector : MonoBehaviour
         Add("盾反", () => combat.CounterReady
                 ? $"彈反成功！馬上按 {K(GameAction.Attack)} 反擊"
                 : $"快被擊中時按 {K(GameAction.Block)} → 馬上按 {K(GameAction.Attack)}",
-            "先放開格擋，面向骷髏騎士，等它的劍快碰到你時再按格擋。\n看到火花就立刻按攻擊，接上雙倍傷害的反擊。",
+            "先放開格擋，面向骷髏騎士，等它的劍快碰到你時再按格擋。\n看到火花就立刻按攻擊，接上高傷害的反擊。",
             () => countered, begin: EnemyAggressive, end: EnemyPassive,
             needs: new[] { GameAction.Block, GameAction.Attack });
 

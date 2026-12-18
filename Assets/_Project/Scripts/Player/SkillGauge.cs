@@ -26,8 +26,8 @@ public sealed class SkillGauge : MonoBehaviour
     // 鍛造、精熟度、壯力藥讓傷害變高，累積也跟著變快
     /// <summary>刀劍（大刀、小刀）打出多少傷害加一格：大刀三段連擊平均一下 123 = 半格，大約 20 下集滿</summary>
     public static float SwordDamagePerPip = 246f;
-    /// <summary>弓箭打出多少傷害加一格：拉到一半的普通箭一支 139，大約 10 支集滿</summary>
-    public static float BowDamagePerPip = 139f;
+    /// <summary>弓箭打出多少傷害加一格：拉到一半的普通箭一支 160，大約 10 支集滿</summary>
+    public static float BowDamagePerPip = 160f;
     /// <summary>長槍打出多少傷害加一格：前兩下各 90 = 0.6 格，第三下 359 到 MaxGain，大約 10 下集滿</summary>
     public static float SpearDamagePerPip = 150f;
     /// <summary>一下最多加幾格（刀劍的跳劈、繞背斬很重，上限低一點）</summary>

@@ -36,10 +36,11 @@ public sealed class FinalGathering : MonoBehaviour
     static FinalGathering current;
 
     static readonly int[] Waves = { 4, 6, 8 };
-    /// <summary>黑龍的血量：原本跟道場的道士一樣（15000），2026-12 改成六成（9000），後來 ×1.2 兩次（12960），最後照打完幾輪加成</summary>
-    const float DragonBaseHealth = 9000f * 1.2f * 1.2f;
+    /// <summary>黑龍的血量：原本跟道場的道士一樣（15000），2026-12 改成六成（9000），後來 ×1.2 兩次（12960），10500，現在 8400，最後照打完幾輪加成</summary>
+    const float DragonBaseHealth = 8400f;
     /// <summary>
-    /// 黑龍剩兩成血時回彈一次：整個畫面暫停，只有牠在動——前腳抬起來重重砸到地上，接著噴火，
+    /// 黑龍剩兩成血時回彈一次：整個畫面暫停，只有牠在動——前腳抬起來重重砸到地上，
+    /// 把沙裡的殭屍震出來、一隻一隻咬起來吞掉，接著噴火，
     /// 邊噴邊變大到 1.2 倍，血條跟著補回最大血量的三成（動作在 VillageBlackDragon.BeginRage）。之後傷害再 ×1.2。
     /// 補完停一下才打得到（回彈的這段時間打不到）。一場只有一次，倒下重來會再有
     /// </summary>
@@ -1273,28 +1274,36 @@ public sealed class FinalGathering : MonoBehaviour
         Vector3 at = dragon.RageAt, fwd = dragon.RageFacing, right = Vector3.Cross(Vector3.up, fwd);
         float size = dragon.size;
         // 左右兩邊挑一邊：鏡頭到龍之間沒有房子、石頭擋著
+        int first = 0;   // 三個鏡頭盡量在同一邊
         Vector3 Side(float ahead, float aside, float up, float lookUp)
         {
             Vector3 look = at + Vector3.up * lookUp, best = look;
             for (int i = 0; i < 2; i++)
             {
-                Vector3 p = at + fwd * ahead + right * (i == 0 ? aside : -aside);
+                int s = (i + first) % 2;
+                Vector3 p = at + fwd * ahead + right * (s == 0 ? aside : -aside);
                 p.y = Mathf.Max(Ground(p).y, at.y) + up;
                 if (i == 0) best = p;
-                if (ClearView(p, look)) return p;
+                if (ClearView(p, look)) { first = s; return p; }
             }
             return best;
         }
-        Vector3 low = Side(size * 0.72f, size * 0.36f, 1.5f, size * 0.25f), wide = Side(size * 0.6f, size * 0.72f, size * 0.16f, size * 0.25f);
-        bool far = false;
+        Vector3 wide = Side(size * 0.6f, size * 0.72f, size * 0.16f, size * 0.25f), low = Side(size * 0.72f, size * 0.36f, 1.5f, size * 0.25f);
+        // 身體稍微轉向鏡頭（看得到臉），不要整個側面
+        dragon.RageTurn = 20f * Mathf.Sign(Vector3.Dot(wide - at, right));
+        Vector3 face = Quaternion.AngleAxis(dragon.RageTurn, Vector3.up) * fwd;
+        Vector3 bite = Side(size * 0.66f, size * 0.4f, size * 0.1f, size * 0.12f);
+        bool far = false, eating = false;
         shot = () =>
         {
             if (dragon == null) return (low, at);
+            if (dragon.RageEating != eating) { eating = dragon.RageEating; vcamSnap = true; }   // 吃殭屍：切到頭旁邊
             if (dragon.RageFiring && !far) { far = true; vcamSnap = true; }   // 開始噴火：切到拍全身的鏡頭
             Vector3 shake = Random.insideUnitSphere * dragon.RageShake;
-            return far ? (wide + shake, at + fwd * size * 0.22f + Vector3.up * size * 0.22f + shake * 0.5f)
+            if (eating && !far) return (bite + shake, at + face * size * 0.34f + Vector3.up * size * 0.11f + shake * 0.5f);
+            return far ? (wide + shake, at + face * size * 0.22f + Vector3.up * size * 0.22f + shake * 0.5f)
                        // 從天上落下來：鏡頭跟著牠往下看
-                       : (low + shake, at + fwd * size * 0.12f + Vector3.up * Mathf.Max(size * 0.26f, dragon.AimPoint.y - at.y) + shake * 0.5f);
+                       : (low + shake, at + face * size * 0.12f + Vector3.up * Mathf.Max(size * 0.26f, dragon.AimPoint.y - at.y) + shake * 0.5f);
         };
     }
 
