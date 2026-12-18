@@ -356,6 +356,29 @@ public sealed class VillageBlackDragon : MonoBehaviour
         poseFade = fade;
     }
 
+    bool roarFrozen;
+    Anim poseBeforeRoar;
+
+    /// <summary>畫面暫停（timeScale = 0）時怒吼：動畫改用不受暫停影響的時間播，位置不動。一定要配 EndFrozenRoar</summary>
+    public void BeginFrozenRoar()
+    {
+        if (roarFrozen || Dead) return;
+        roarFrozen = true;
+        poseBeforeRoar = pose;
+        if (graph.IsValid()) graph.SetTimeUpdateMode(DirectorUpdateMode.UnscaledGameTime);
+        Play(Anim.Roar, 0.25f, true);
+        Roar(0.6f, 1f);
+    }
+
+    /// <summary>畫面恢復：動畫改回平常的時間、接回怒吼之前的動作</summary>
+    public void EndFrozenRoar()
+    {
+        if (!roarFrozen) return;
+        roarFrozen = false;
+        if (graph.IsValid()) graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+        if (!Dead) Play(poseBeforeRoar, 0.35f);
+    }
+
     void Animate(float dt)
     {
         if (!mixer.IsValid()) return;
@@ -380,7 +403,8 @@ public sealed class VillageBlackDragon : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
-        if (dt > 0f) Animate(dt);
+        float anim = roarFrozen ? Time.unscaledDeltaTime : dt;
+        if (anim > 0f) Animate(anim);
         if (dt <= 0f || scripted) return;
         float prev = theta;
         // 橢圓上每一段的長度不一樣：照弧長前進，速度才固定

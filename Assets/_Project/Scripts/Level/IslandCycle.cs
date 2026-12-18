@@ -188,7 +188,7 @@ public sealed class IslandCycle : MonoBehaviour
 
         // 坐船回漁村：打百足的時候不行
         bool fighting = centipede != null && centipede.isActiveAndEnabled && centipede.FightActive;
-        if (boat != null && !fighting && !(GameManager.Instance != null && GameManager.Instance.IsLoading))
+        if (boat != null && !fighting && !SaveSystem.IsStageMode && !(GameManager.Instance != null && GameManager.Instance.IsLoading))
         {
             float d = Flat(p.transform.position - boat.position);
             if (d < 5.5f)

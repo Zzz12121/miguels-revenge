@@ -122,6 +122,8 @@ public class GameManager : MonoBehaviour
     int closedStageMenuAt = -1;
     internal bool StageMenuClosedThisFrame => closedStageMenuAt == Time.frameCount;
     string selectedStage;
+    /// <summary>關卡模式選的那一關（場景名字）</summary>
+    internal string SelectedStage => selectedStage;
     float overlayPrevTimeScale = 1f;
     ThirdPersonCamera disabledCamera;
     Coroutine pendingEnding;
@@ -609,13 +611,14 @@ public class GameManager : MonoBehaviour
     }
 
     static bool SelectableStage(string scene) => scene == DojoGateArrival.DojoScene ||
-        scene == BossRematch.IslandScene || scene == InkboundTownJourney.Scene;
+        scene == BossRematch.IslandScene || scene == InkboundTownJourney.Scene || scene == VillageReturn.VillageScene;
 
     string StageName(string scene) => scene switch
     {
         DojoGateArrival.DojoScene => "道場",
         BossRematch.IslandScene => "橋上　霧海孤島",
         InkboundTownJourney.Scene => "墨中故城",
+        VillageReturn.VillageScene => "海邊　黑龍終戰",
         _ => FindLevel(scene)?.title ?? scene
     };
 
@@ -629,6 +632,7 @@ public class GameManager : MonoBehaviour
             (StageName(DojoGateArrival.DojoScene), () => StartStageGame(DojoGateArrival.DojoScene)),
             (StageName(BossRematch.IslandScene), () => StartStageGame(BossRematch.IslandScene)),
             (StageName(InkboundTownJourney.Scene), () => StartStageGame(InkboundTownJourney.Scene)),
+            (StageName(VillageReturn.VillageScene), () => StartStageGame(VillageReturn.VillageScene)),
             ("返回", CloseStageMenu));
         if (ConfirmHeld()) StartCoroutine(ArmMenu(stageMenu));
     }
@@ -656,6 +660,8 @@ public class GameManager : MonoBehaviour
         selectedStage = scene;
         if (scene == DojoGateArrival.DojoScene)
             DojoGateArrival.Prepare(openGate: false);
+        else if (scene == VillageReturn.VillageScene)
+            FinalGathering.PrepareStage();
         else
         {
             // 從吊橋起點進島，石碑尚未啟用。直接進故城時，百足已經倒下。
@@ -765,9 +771,9 @@ public class GameManager : MonoBehaviour
         if (SaveSystem.IsStageMode)
         {
             string scene = SceneManager.GetActiveScene().name;
-            string retry = SelectableStage(scene) ? scene : selectedStage;
+            string retry = selectedStage ?? scene;
             UIKit.Washi = true;
-            OpenOverlay("暫　停", MenuSkin.Ink, "關卡模式　" + StageName(scene),
+            OpenOverlay("暫　停", MenuSkin.Ink, "關卡模式　" + StageName(retry),
                 ("繼續遊戲", Resume),
                 ("重新挑戰", () => StartStageGame(retry)),
                 ("重新選關", ShowStageSelection),

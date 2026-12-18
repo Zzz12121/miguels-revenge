@@ -109,6 +109,7 @@ public class VillageReturn : MonoBehaviour
             StartCoroutine(RetryDojoStage(player));
             return;
         }
+        if (SaveSystem.IsStageMode && scene == VillageScene) return;   // 黑龍終戰：直接在海邊重來（FinalGathering），沒有被抬回村子的劇情
         if (scene == BridgeRestartScene)
         {
             // 霧海孤島：從吊橋上重新來過（不抬回村子）

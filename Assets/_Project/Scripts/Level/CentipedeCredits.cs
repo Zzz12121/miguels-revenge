@@ -196,6 +196,7 @@ public class CentipedeCredits : MonoBehaviour
             while (ending && !ending.ReadyForVillage) yield return null;
         }
         else yield return new WaitForSeconds(AfterDefeat);
+        if (StageClear.Finish()) yield break;   // 關卡模式：打完這一關就回主畫面，不播片尾、不回漁村
         var before = BeforeTownCredits;
         BeforeTownCredits = null;
         if (before != null) { var e=before(); if(e!=null) yield return e; }

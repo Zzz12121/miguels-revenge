@@ -36,13 +36,16 @@ public sealed class FinalGathering : MonoBehaviour
     static FinalGathering current;
 
     static readonly int[] Waves = { 4, 6, 8 };
-    /// <summary>黑龍的血量：原本跟道場的道士一樣（15000），2026-12 改成六成（9000），再照打完幾輪加成</summary>
-    const float DragonBaseHealth = 9000f;
+    /// <summary>黑龍的血量：原本跟道場的道士一樣（15000），2026-12 改成六成（9000），後來再 ×1.2，最後照打完幾輪加成</summary>
+    const float DragonBaseHealth = 9000f * 1.2f;
     /// <summary>
-    /// 黑龍剩兩成血時回彈一次：像載入條倒退的那一下（很快、先快後慢），血條一口氣補回最大血量的三成，
+    /// 黑龍剩兩成血時回彈一次：整個畫面暫停，鏡頭轉到龍頭前面，牠怒吼，血條先快後慢補回最大血量的三成，
     /// 補完停一下才打得到（回彈的這段時間打不到）。一場只有一次，倒下重來會再有
     /// </summary>
-    const float ReboundAt = 0.2f, ReboundAmount = 0.3f, ReboundTime = 0.45f, ReboundStall = 0.7f;
+    const float ReboundAt = 0.2f, ReboundAmount = 0.3f, ReboundTime = 1.1f, ReboundStall = 0.7f;
+    /// <summary>怒吼時畫面暫停多久、暫停之後多久血條才開始往上補（實際秒數）</summary>
+    const float RoarFreeze = 2.4f, RoarHealDelay = 0.5f;
+    bool roarFreeze;
     bool reboundDone, rebounding;
     /// <summary>黑龍剩這麼多血以下（一半）：殭屍退走、不再上岸，大家全力打龍</summary>
     const float FinalPhaseRatio = 0.5f;
@@ -110,6 +113,34 @@ public sealed class FinalGathering : MonoBehaviour
         new GameObject("FinalGathering").AddComponent<FinalGathering>();
     }
 
+    /// <summary>關卡模式的「黑龍終戰」：劇情進度直接設成打完第 3 輪、五個人都答應了（短版開場，走到畫前面就開打）</summary>
+    public static void PrepareStage()
+    {
+        var p = StoryProgress.Current;
+        p.cycles = p.elderWins = p.centipedeWins = BossRematch.FinalCycles;
+        p.cycleStep = 0;
+        p.centipedeDefeated = true;
+        foreach (var name in Partners) StoryProgress.Set(MetFlag(name));
+        StoryProgress.Set(ToldFlag);
+        StoryProgress.Set(GatheredFlag);
+    }
+
+    /// <summary>關卡模式：從海灘邊開始（離畫 11 m，還不會馬上開打），倒下也從這裡重來</summary>
+    IEnumerator EnterStage()
+    {
+        Vector3 feet = Ground(gather - sea * 11f);
+        PlacePlayer(feet, sea);
+        var spot = new GameObject("Dragon stage start").transform;
+        spot.SetParent(transform, false);
+        spot.SetPositionAndRotation(player.transform.position, player.transform.rotation);
+        player.respawnPoint = spot;
+        while (GameManager.Instance != null && GameManager.Instance.IsLoading) yield return null;
+        // 載入完可能又被放回別的地方
+        if (player == null || Running) yield break;
+        player.respawnPoint = spot;
+        if (Vector3.Distance(player.transform.position, spot.position) > 3f) Residence.MovePlayer(player, spot);
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { Running = false; current = null; }
 
@@ -122,6 +153,7 @@ public sealed class FinalGathering : MonoBehaviour
         ShrineTrial.Override = Quest;
         // 最後一戰有自己的結尾（勝利對話、討伐黑龍的大標題）：不要跳「Congratulations!!」把過場停住
         VictoryCongratulations.Skip = SkipCongratulations;
+        if (SaveSystem.IsStageMode && player != null) StartCoroutine(EnterStage());
     }
 
     bool SkipCongratulations(BossHealth h) =>
@@ -392,6 +424,8 @@ public sealed class FinalGathering : MonoBehaviour
         }
     }
 
+    bool stageTried;
+
     IEnumerator ShortIntro()
     {
         PlacePlayer(gather, sea);
@@ -400,7 +434,11 @@ public sealed class FinalGathering : MonoBehaviour
         StartCoroutine(VanishPainting());
         shot = () => (gather + sea * 5.5f + Vector3.up * 1.6f + east * 1f, gather + Vector3.up * 1.4f);
         yield return FadeTo(0f);
-        yield return Say(BossCycleStory.Gather.retry, taoist);
+        // 關卡模式第一次開打還沒輸過：不說「再來一次」
+        var again = BossCycleStory.Gather.retry;
+        bool firstTry = SaveSystem.IsStageMode && !stageTried;
+        stageTried = true;
+        yield return Say(firstTry ? new[] { again[again.Length - 1] } : again, taoist);
     }
 
     // ---------------------------------------------------------------- 一起作戰的人
@@ -643,7 +681,7 @@ public sealed class FinalGathering : MonoBehaviour
             yield break;
         }
 
-        dragon.ArmForBattle(DragonBaseHealth * BossRematch.HealthScale(BossRematch.Cycles));
+        dragon.ArmForBattle(DragonBaseHealth * BossRematch.HealthScale(SaveSystem.IsStageMode ? 0 : BossRematch.Cycles));
         dragon.TailSwept += OnTailSwept;
         dragon.Landed += OnDragonLanded;
         dragon.Health.OnDamaged += OnDragonDamaged;
@@ -1190,32 +1228,79 @@ public sealed class FinalGathering : MonoBehaviour
         finisherPending = true;
     }
 
-    /// <summary>剩兩成血時的回彈：怒吼、身上冒黑煙，血條像載入條倒退那樣很快地往回跳三成（先快後慢），停一下才又打得到</summary>
+    /// <summary>剩兩成血時的回彈：畫面暫停、鏡頭拍龍頭，怒吼的同時血條補回三成（先快後慢）；畫面恢復時身上冒黑煙，停一下才又打得到</summary>
     IEnumerator Rebound()
     {
         var h = dragon != null ? dragon.Health : null;
         if (h == null) yield break;
         rebounding = true;
         h.Invulnerable = true;
+        // 玩家正在放技能、對話中、慢動作：等那個做完再暫停（最多 8 秒），不會把招式切掉
+        yield return null;
+        for (float w = 0f; w < 8f && RoarMustWait(); w += Time.unscaledDeltaTime) yield return null;
+        if (aborted || h == null || h.IsDead || dragon == null) { rebounding = false; yield break; }
         float from = h.Health, to = Mathf.Min(h.maxHealth, from + h.maxHealth * ReboundAmount);
+        BeginRoarFreeze();
+        GameAudio.Play("SFX/RPG/cloth2", dragon.transform.position, 0.5f, 0.55f, 0f, 0.5f, 120f);   // 載入條倒退那一下的聲音，低一點
+        VictoryBanner.ShowSmall("黑龍怒吼", "傷口冒出黑煙，又癒合了一大截", BannerColor);
+        for (float t = 0f; t < RoarFreeze;)
+        {
+            yield return null;
+            if (h == null || h.IsDead || aborted) { EndRoarFreeze(); rebounding = false; yield break; }
+            if (GameUI.OverlayOpen) continue;   // 暫停選單開著：等它關掉再繼續
+            Time.timeScale = 0f;
+            t += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float k = Mathf.Clamp01((t - RoarHealDelay) / ReboundTime);
+            h.SetHealth(Mathf.Lerp(from, to, 1f - (1f - k) * (1f - k)));
+        }
+        h.SetHealth(to);
+        EndRoarFreeze();
         Vector3 body = dragon.transform.position + Vector3.up * 3f;
         Vector3 head = dragon.HeadBone != null ? dragon.HeadBone.position : body + Vector3.up * 2f;
-        GameAudio.Play("SFX/dragon_roar", head, 0.85f, 0.75f, 0.03f, 0.6f, 200f);
-        GameAudio.Play("SFX/RPG/cloth2", head, 0.5f, 0.55f, 0f, 0.5f, 120f);   // 載入條倒退那一下的聲音，低一點
         for (int i = 0; i < 10; i++)
             CombatVFX.Puff(Vector3.Lerp(body, head, i / 9f) + Random.insideUnitSphere * 1.5f, Vector3.up + Random.insideUnitSphere * 0.6f, new Color(0.05f, 0.04f, 0.06f));
-        VictoryBanner.ShowSmall("黑龍怒吼", "傷口冒出黑煙，又癒合了一大截", BannerColor);
-        for (float t = 0f; t < ReboundTime; t += Time.deltaTime)
-        {
-            if (h == null || h.IsDead || aborted) { rebounding = false; yield break; }
-            float k = Mathf.Clamp01(t / ReboundTime);
-            h.SetHealth(Mathf.Lerp(from, to, 1f - (1f - k) * (1f - k)));
-            yield return null;
-        }
-        if (h != null && !h.IsDead) h.SetHealth(to);
         yield return new WaitForSeconds(ReboundStall);   // 跟載入條一樣：跳完停一下
         if (h != null && !h.IsDead && !aborted && !finisherPending && dragon != null && !dragon.Dead) h.Invulnerable = false;
         rebounding = false;
+    }
+
+    bool RoarMustWait() => inCutscene || StoryDialogue.Active || GameUI.OverlayOpen || (motor != null && (motor.ActionsLocked || !motor.inputEnabled))
+        || (Time.timeScale < 0.99f && !CombatHitStop.Active);
+
+    /// <summary>整個世界停下來（timeScale = 0），鏡頭停在玩家和龍之間、看著龍頭</summary>
+    void BeginRoarFreeze()
+    {
+        if (roarFreeze) return;
+        roarFreeze = true;
+        CombatHitStop.CaptureTimeScale();
+        LockPlayer(true);
+        Time.timeScale = 0f;
+        BeginCamera();
+        float began = Time.unscaledTime;
+        Vector3 Head() => dragon.HeadBone != null ? dragon.HeadBone.position : dragon.AimPoint;
+        Vector3 first = Head();
+        Vector3 away = player.transform.position + Vector3.up * 1.5f - first;
+        float dist = Mathf.Clamp(away.magnitude, 9f, 16f);
+        Vector3 cam = first + (away.sqrMagnitude > 0.01f ? away.normalized : -sea) * dist;
+        cam.y = Mathf.Max(cam.y, Ground(cam).y + 1.3f, gather.y + 1f);
+        shot = () =>
+        {
+            if (dragon == null) return (cam, first);
+            // 吼的時候鏡頭跟著抖，慢慢停下來
+            float age = Time.unscaledTime - began, shake = 0.35f * Mathf.Clamp01(age / 0.3f) * Mathf.Clamp01((1.9f - age) / 1.2f);
+            return (cam + Random.insideUnitSphere * shake, Head());
+        };
+        dragon.BeginFrozenRoar();
+    }
+
+    void EndRoarFreeze()
+    {
+        if (!roarFreeze) return;
+        roarFreeze = false;
+        Time.timeScale = 1f;
+        if (dragon != null) dragon.EndFrozenRoar();
+        EndCamera();
+        LockPlayer(false);
     }
 
     /// <summary>
@@ -1403,6 +1488,7 @@ public sealed class FinalGathering : MonoBehaviour
         aborted = true;
         battle = false;
         StopAllCoroutines();
+        EndRoarFreeze();
         foreach (var z in ZombieFisherman.All.ToArray()) if (z != null) z.Retreat();
         ZombieFisherman.Decoys.Clear();
         finalPhase = false;
@@ -1458,6 +1544,7 @@ public sealed class FinalGathering : MonoBehaviour
         if (ShrineTrial.Override == (System.Func<ShrineTrial.Quest>)Quest) ShrineTrial.Override = null;
         if (VictoryCongratulations.Skip == (System.Func<BossHealth, bool>)SkipCongratulations) VictoryCongratulations.Skip = null;
         if (player != null) player.OnDied -= OnPlayerDied;
+        if (roarFreeze) { roarFreeze = false; Time.timeScale = 1f; }
         if (Running)
         {
             foreach (var a in allies) if (a.t != null && a != taoist) foreach (var r in a.t.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = false;

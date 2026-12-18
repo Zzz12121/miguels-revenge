@@ -502,13 +502,13 @@ public class InteractPrompt : MonoBehaviour
     public static void Block(object owner) { if (owner != null) blockers.Add(owner); }
     public static void Unblock(object owner) { if (owner != null) blockers.Remove(owner); }
 
-    /// <summary>現在不能互動：有演出擋著、劇情對話中，或玩家被演出鎖住（不能移動）</summary>
+    /// <summary>現在不能互動：有演出擋著、劇情對話中、在畫中世界裡，或玩家被演出鎖住（不能移動）</summary>
     public static bool Blocked
     {
         get
         {
             blockers.RemoveWhere(o => o == null || (o is Object uo && uo == null));
-            if (blockers.Count > 0 || StoryDialogue.Active) return true;
+            if (blockers.Count > 0 || StoryDialogue.Active || CalligraphyPaintingWorld.BlocksTether) return true;   // 畫中世界裡：外面的東西看不到，也不能互動
             if (player == null) player = FindAnyObjectByType<ThirdPersonController>();
             return player != null && player.isActiveAndEnabled && !player.inputEnabled;
         }
