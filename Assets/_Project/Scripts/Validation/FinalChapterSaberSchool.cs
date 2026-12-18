@@ -44,7 +44,7 @@ public sealed partial class FinalChapterProbe
             at.y=P.FeetY+.08f;
             Move(P,at,yaw,9);
             yield return new WaitForSeconds(.522f);
-            yield return Until(()=>FreeToUse&&SkillGauge.Ready,4,"lesson ready");
+            yield return Until(()=>FreeToUse&&SkillGauge.AllFull,4,"lesson ready");
             Note($"lesson {i} {classRoom.StepTitle} hp={enemy.Health} hero={P.transform.position} head={enemy.transform.position}");
             if(take==null)yield return Shot($"training-{i}-0");
             int before=events;

@@ -15,7 +15,11 @@ public sealed partial class PlayerInkArts
     static readonly Color[] paper={
         new(.66f,.956f,.955f),new(.871f,.785f,1),new(1,.868f,.613f)
     };
-    void Denied(Form form){refused=form;refusedAt=Time.unscaledTime;}
+    void Denied(Form form)
+    {
+        if(!SkillGauge.CanAfford(form)&&Time.unscaledTime-refusedAt>.25f)PadRumble.Pulse(.15f,.25f,.08f);
+        refused=form;refusedAt=Time.unscaledTime;
+    }
     float keyWidth;
     void OnGUI()
     {
@@ -61,7 +65,8 @@ public sealed partial class PlayerInkArts
             var form=Forms[(int)which];
             bool again=i==0&&Returning;
             float cd=again||range?0:Remaining(which);
-            bool lit=again||cd==0&&(range||SkillGauge.Value+.001f>=form.cost*.1f);
+            int stored=range?SkillGauge.HitsToFill:SkillGauge.Pips(which);
+            bool lit=again||cd==0&&stored>=form.cost;
             bool flashing=refused==which&&Time.unscaledTime-refusedAt<.38f;
             Color col=flashing?new(1,.51f,.33f):lit?paper[i]:new(.743f,.767f,.785f,.82f);
             float x=16+i*(width+2);
@@ -88,13 +93,17 @@ public sealed partial class PlayerInkArts
             }
             Letter(x+9,keyWidth,keys[i],symbol,col);
             Letter(x+36+keyWidth,44,text,caption,col);
+            // Keep all ten reserves visible through recovery. The gold divider marks one cast.
+            float pitch=(width-24)/SkillGauge.HitsToFill;
+            for(int j=0;j<SkillGauge.HitsToFill;j++)
+                Box(x+12+j*pitch,y+27,pitch-1.5f,3,j<stored?paper[i]:new(.57f,.6f,.64f,.41f));
+            if(form.cost<SkillGauge.HitsToFill)
+                Box(x+12+form.cost*pitch-1.5f,y+25,1.5f,6,new(1,.84f,.48f));
             if(again||cd>0)
             {
                 float fraction=again?Mathf.InverseLerp(53,31,Frame):1-cd/form.cooldown;
-                Box(x+12,y+27,(width-24)*fraction,2,paper[i]);
+                Box(x+12,y+32,(width-24)*fraction,1.5f,paper[i]);
             }
-            else for(int j=0;j<form.cost;j++)
-                Box(x+12+j*(width-24)*.1f,y+27,(width-24)*.1f-1.5f,2,range||SkillGauge.Value*10+.01f>=j+1?paper[i]:new(.57f,.6f,.64f,.41f));
         }
         GUI.depth=depth;GUI.color=old;
     }

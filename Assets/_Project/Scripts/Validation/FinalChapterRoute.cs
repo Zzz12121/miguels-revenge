@@ -357,7 +357,7 @@ public sealed partial class FinalChapterProbe
             Press(nearest>2.04f||around?forward:empty);
             if(Time.time>pulse)
             {
-                if(!arts.Playing&&SkillGauge.Ready&&nearest<6.72f&&arts.Remaining(PlayerInkArts.Form.Cascade)<=0)
+                if(!arts.Playing&&SkillGauge.CanAfford(PlayerInkArts.Form.Cascade)&&nearest<6.72f&&arts.Remaining(PlayerInkArts.Form.Cascade)<=0)
                 {
                     Press(cascade);pulse=Time.time+.23f;
                 }
@@ -365,11 +365,11 @@ public sealed partial class FinalChapterProbe
                 {
                     Press(Key.W,dash);pulse=Time.time+.31f;
                 }
-                else if(!arts.Playing&&near>1&&nearest<3.08f&&SkillGauge.Value>=.599f&&arts.Remaining(PlayerInkArts.Form.Lotus)<=0)
+                else if(!arts.Playing&&near>1&&nearest<3.08f&&SkillGauge.CanAfford(PlayerInkArts.Form.Lotus)&&arts.Remaining(PlayerInkArts.Form.Lotus)<=0)
                 {
                     Press(Key.W,lotus);pulse=Time.time+.17f;
                 }
-                else if(!arts.Playing&&nearest<4.61f&&SkillGauge.Value>=.299f&&arts.Remaining(PlayerInkArts.Form.Dash)<=0)
+                else if(!arts.Playing&&nearest<4.61f&&SkillGauge.CanAfford(PlayerInkArts.Form.Dash)&&arts.Remaining(PlayerInkArts.Form.Dash)<=0)
                 {
                     Press(Key.W,dash);pulse=Time.time+.16f;
                 }

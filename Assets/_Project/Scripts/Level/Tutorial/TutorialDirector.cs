@@ -166,7 +166,7 @@ public sealed class TutorialDirector : MonoBehaviour
         if (loadoutRestored) return;
         loadoutRestored = true;
         PlayerLoadout.RestoreSaved(savedWeapon, savedMelee, savedBow, savedArrows);
-        if (gaugeTouched) SkillGauge.Consume(null);
+        if (gaugeTouched) SkillGauge.Clear();
     }
 
     /// <summary>真正離開教學前才清理臨時武器與技能條，返回練習則保留原狀。</summary>
@@ -247,7 +247,7 @@ public sealed class TutorialDirector : MonoBehaviour
         Add("鎖定目標", () => K(GameAction.LockOn), "面向骷髏騎士鎖定它；再按一次解除", () => cam != null && cam.LockedTarget != null, needs: GameAction.LockOn);
         Add("切換鎖定目標", () => K(GameAction.SwitchTarget), "鎖定中有多個敵人時用來換目標（這裡按一下就好）",
             () => InputBindings.Pressed(GameAction.SwitchTarget), needs: GameAction.SwitchTarget);
-        Add("攻擊", () => K(GameAction.Attack), "連按接成連擊，打中骷髏騎士 4 下。\n普攻每命中一個敵人累積 1 格，技能條最多 10 格。", () => hits >= 4, needs: GameAction.Attack);
+        Add("攻擊", () => K(GameAction.Attack), "連按接成連擊，打中骷髏騎士 4 下。\n普攻每命中一個敵人，所有技能各加 1 格，各自最多存 10 格。", () => hits >= 4, needs: GameAction.Attack);
         Add("格擋", () => $"按住 {K(GameAction.Block)}", "面向骷髏騎士，按住格擋來減少傷害。\n試著擋下它的一擊。", () => blocked,
             begin: EnemyAggressive, end: EnemyPassive, needs: GameAction.Block);
         counterStepIndex = steps.Count;
@@ -376,14 +376,14 @@ public sealed class TutorialDirector : MonoBehaviour
     void AddSkill(string title, GameAction action, Func<string> keys) =>
         Add(title, keys, action switch
         {
-            GameAction.Skill2 => "消耗 3 格，回斬免費。普攻每次命中加 1 格，教學自動補滿。\n踏風和回斬期間都無敵、免控，能打散沿途飛來的攻擊。\n斬中前方敵人就能擊飛，趁敵人起手時命中還能打斷出招。",
-            GameAction.Skill3 => "消耗 6 格。普攻每次命中加 1 格，教學自動補滿。\n施放時無敵、免控。五瓣旋轉護身，打散碰到的飛行攻擊與追擊蝙蝠。\n花瓣命中能打斷起手，最後向前合擊才會把敵人拉近。",
-            GameAction.Skill4 => "消耗 10 格。普攻每次命中加 1 格，教學自動補滿。\n先重劈，再放出一道向前推進的劍氣。趁敵人收招時出手。\n全程免控，仍會受傷。留足血量，收招前可翻滾離開。",
+            GameAction.Skill2 => "普攻命中各招加 1 格，教學自動補滿。只扣踏風 3 格，回斬免費。\n踏風和回斬期間都無敵、免控，能打散沿途飛來的攻擊。\n斬中前方敵人就能擊飛，趁敵人起手時命中還能打斷出招。",
+            GameAction.Skill3 => "普攻命中各招加 1 格，教學自動補滿。只扣墨蓮 6 格。\n施放時無敵、免控。五瓣旋轉護身，打散碰到的飛行攻擊與追擊蝙蝠。\n花瓣命中能打斷起手，最後向前合擊才會把敵人拉近。",
+            GameAction.Skill4 => "普攻命中各招加 1 格，教學自動補滿。只扣斷嶽 10 格。\n先重劈，再放出一道向前推進的劍氣。趁敵人收招時出手。\n全程免控，仍會受傷。留足血量，收招前可翻滾離開。",
             _ => "消耗 10 格。普攻每次命中加 1 格，教學自動補滿。\n蓄滿後讓準心對準敵人再出招，瞬身連斬選中的目標。\n提前放開蓄力鍵會取消，不扣格。技能命中不會回格。"
         }, () => SkillDone(action),
             tick: () =>
             {
-                if (!SkillGauge.Ready && !motor.SwordFootwork && (!skill || !skill.IsPlaying)) { SkillGauge.Fill(); gaugeTouched = true; }
+                if (!SkillGauge.AllFull && !motor.SwordFootwork && (!skill || !skill.IsPlaying)) { SkillGauge.Fill(); gaugeTouched = true; }
             },
             needs: action == GameAction.Skill1 ? Array.Empty<GameAction>() : new[] { action });
 

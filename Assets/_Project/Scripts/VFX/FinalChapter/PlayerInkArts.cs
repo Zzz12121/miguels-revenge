@@ -207,7 +207,7 @@ public sealed partial class PlayerInkArts : MonoBehaviour
         {
             Denied(requested);return;
         }
-        if(!SkillGauge.SpendPips(this,Forms[(int)requested].cost)){Denied(requested);return;}
+        if(!SkillGauge.SpendPips(this,requested)){Denied(requested);return;}
         cast=CalligraphyAttackContext.NewCast();
         SkillDamageCap.BeginCast(this);
         melee.CancelTransientActions();motor.StopHorizontalMotion();
