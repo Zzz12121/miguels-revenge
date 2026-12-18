@@ -57,6 +57,18 @@ public class MainMenu : MonoBehaviour
     readonly List<(RawImage img, Vector2 pos, float alpha, float phase)> paintings = new List<(RawImage, Vector2, float, float)>();
     readonly List<Particle> particles = new List<Particle>();
     Item[] items;
+    // 畫面最下方的提示：現在選到（滑鼠移上去）的選項是做什麼的
+    static readonly string[] Hints =
+    {
+        "開始遊戲：進入完整遊戲",
+        "新手教學：學習基礎技能",
+        "關卡模式：體驗單獨關卡",
+        "選項：自定義操作與設定",
+        "",   // 離開遊戲：不用說明
+    };
+    Image hintCloth;
+    Text hintText;
+    float hintAlpha;
 
     class Item
     {
@@ -245,6 +257,14 @@ public class MainMenu : MonoBehaviour
             items[i] = new Item { label = label, stroke = stroke, rect = label.rectTransform, home = Px(330f, y), action = actions[i] };
         }
 
+        // 提示：最下方中間一條破布，字跟其他選單一樣
+        var hintRect = UIKit.Rect("ItemHint", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Px(960f, 1034f), new Vector2(560f, 62f));
+        hintCloth = hintRect.gameObject.AddComponent<Image>();
+        hintCloth.raycastTarget = false;
+        if (MenuSkin.Cloth != null) { hintCloth.sprite = MenuSkin.Cloth; hintCloth.type = Image.Type.Sliced; }
+        hintText = SlotText("Label", hintRect, "", 28, Vector2.zero, new Vector2(540f, 50f), TextAnchor.MiddleCenter);
+        ShowHint(0f);
+
         BuildSlotPanel();
 
         // 開始遊戲時潑滿整個畫面的墨（平常看不到）
@@ -342,6 +362,7 @@ public class MainMenu : MonoBehaviour
 
         UpdateParticles(dt, Window(t, 0.6f, 2f));
         UpdateItems(t, dt);
+        UpdateHint(t, dt);
         UpdatePanel(dt);
         HandleInput(t);
 
@@ -383,6 +404,23 @@ public class MainMenu : MonoBehaviour
             it.label.color = new Color(1f, 1f, 1f, appear * (on ? 1f : 0.72f));
             it.stroke.fillAmount = on && appear > 0.9f ? Ease(strokeFill) : Mathf.MoveTowards(it.stroke.fillAmount, 0f, dt * 6f);
         }
+    }
+
+    /// <summary>最下方的提示：換選項時換字；離開遊戲沒有提示</summary>
+    void UpdateHint(float t, float dt)
+    {
+        string want = selected >= 0 && selected < Hints.Length ? Hints[selected] : "";
+        if (want != hintText.text && want.Length > 0) { hintText.text = want; hintAlpha = Mathf.Min(hintAlpha, 0.35f); }
+        hintAlpha = Mathf.MoveTowards(hintAlpha, want.Length > 0 ? 1f : 0f, dt * 5f);
+        ShowHint(hintAlpha * Window(t, 2.2f, 2.9f));
+    }
+
+    void ShowHint(float a)
+    {
+        Color cloth = hintCloth.sprite != null ? MenuSkin.ClothNormal : new Color(0.9f, 0.85f, 0.74f, 0.9f);
+        cloth.a *= a;
+        hintCloth.color = cloth;
+        hintText.color = new Color(SlotInk.r, SlotInk.g, SlotInk.b, a);
     }
 
     // ---------------- 選擇存檔（按「開始遊戲」後跳出來的面板） ----------------

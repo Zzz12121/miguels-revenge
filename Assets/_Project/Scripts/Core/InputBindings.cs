@@ -263,11 +263,36 @@ public static class InputBindings
         return result;
     }
 
+    /// <summary>
+    /// 畫中世界（道士的墨龍領域）裡只能移動、衝刺、跳躍、翻滾：其他動作一律當成沒按
+    /// （攻擊、格擋、技能、互動、喝藥、換武器、地圖、卷軸……）
+    /// </summary>
+    static bool Muted(GameAction a) => !probingMuted && a != GameAction.Jump && a != GameAction.Sprint && a != GameAction.Roll
+        && CalligraphyPaintingWorld.BlocksTether;
+    static bool probingMuted;
+
+    /// <summary>這一幀按了在畫中世界裡不能用的動作（用來顯示提示）</summary>
+    public static bool MutedActionPressed
+    {
+        get
+        {
+            if (!CalligraphyPaintingWorld.BlocksTether) return false;
+            probingMuted = true;
+            try
+            {
+                foreach (var a in All)
+                    if (a != GameAction.Jump && a != GameAction.Sprint && a != GameAction.Roll && Pressed(a)) return true;
+                return false;
+            }
+            finally { probingMuted = false; }
+        }
+    }
+
     // 暫時拿掉的動作（Retired）：當成沒有綁任何按鍵，Pressed / Held / Released 全部回報「沒按」
-    static ButtonControl KeyboardControl(GameAction a) => KeyboardEnabled && !Retired(a) ? Resolve(KeyboardPath(a)) : null;
+    static ButtonControl KeyboardControl(GameAction a) => KeyboardEnabled && !Retired(a) && !Muted(a) ? Resolve(KeyboardPath(a)) : null;
     static ButtonControl PadControl(GameAction a)
     {
-        if (!PadEnabled || Retired(a)) return null;
+        if (!PadEnabled || Retired(a) || Muted(a)) return null;
         string path = PadPath(a);
         if (IsChord(path)) return null;               // 組合鍵另外判斷（PadState）
         if (HeldAsChordButton(path)) return null;     // 修飾鍵按住時，這顆鍵算組合鍵的一部分（例如 L2 + □ 不會順便攻擊）
@@ -323,7 +348,7 @@ public static class InputBindings
     /// <summary>手把的狀態：0 = 剛按下、1 = 按住、2 = 剛放開（組合鍵 = 修飾鍵按住時的那顆鍵）</summary>
     static bool PadState(GameAction a, int kind)
     {
-        if (!PadEnabled || Retired(a)) return false;
+        if (!PadEnabled || Retired(a) || Muted(a)) return false;
         string path = PadPath(a);
         if (IsChord(path))
         {

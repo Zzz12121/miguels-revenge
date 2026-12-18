@@ -1,11 +1,11 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>Shared player skill boundary and feedback; movement/ordinary attacks are unaffected.</summary>
+/// <summary>Shared player skill boundary and feedback. Inside the painting only movement and dodging work (InputBindings.Muted).</summary>
 [DefaultExecutionOrder(-11000)]
 public sealed class PlayerSkillAvailability : MonoBehaviour
 {
-    public const string PaintingMessage="畫中世界無法使用技能";
+    public const string PaintingMessage="畫中世界裡只能移動和閃避";
     static PlayerSkillAvailability instance;
     float noticeUntil;
     public bool NoticeVisible=>CalligraphyPaintingWorld.BlocksTether && Time.unscaledTime<noticeUntil;
@@ -54,8 +54,7 @@ public sealed class PlayerSkillAvailability : MonoBehaviour
     void Update()
     {
         if(!CalligraphyPaintingWorld.BlocksTether || RangeInputSettings.InputBlocked || GameUI.OverlayOpen || Time.timeScale<=0)return;
-        if(InputBindings.Pressed(GameAction.Skill1) || InputBindings.Pressed(GameAction.Skill2) || InputBindings.Pressed(GameAction.Skill3) ||
-            InputBindings.Pressed(GameAction.Skill4) || InputBindings.Pressed(GameAction.Tether))TryUse();
+        if(InputBindings.MutedActionPressed)TryUse();
     }
     void OnGUI()
     {

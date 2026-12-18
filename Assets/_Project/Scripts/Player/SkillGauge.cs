@@ -4,8 +4,8 @@ using Form = PlayerInkArts.Form;
 
 /// <summary>
 /// 技能條（遊戲平衡）：技能要靠普攻累積，不能一直放。
-///   - 普攻打中就累積，打得越重累積越多：傷害等於 ReferenceHit（沒升級的大刀三段連擊平均一下）時加 GainPerHit 格（預設半格，
-///     所以大約 20 下集滿），一下最多加 MaxGain 格；一刀砍中好幾隻每隻都算。技能自己造成的傷害不算。
+///   - 普攻打中就累積，打得越重累積越多（GainFor，每種武器各有「加一格要多少傷害」）：刀劍大約 20 下集滿（大刀三段連擊平均一下半格），
+///     弓箭拉到一半的箭一支一格（沒拉弓半格、拉滿一格半），長槍大約 10 下集滿（戳兩下各半格多，第三下單手戳兩格）；一刀砍中好幾隻每隻都算。技能自己造成的傷害不算。
 ///   - 大招與踏風、墨蓮、斷嶽各自最多存 10 格，同時累積，施放只扣該招。踏風 3 格（含回斬）、墨蓮 6 格、斷嶽 10 格。
 ///   - 大招使用精力條下方的長條，長槍大招只用 7 格，其餘大招用 10 格。
 ///     × □ × 的滑剷繞背斬、R2 + △ □ 的跳躍劈擊是一般招式：不需要技能條，打中也跟普攻一樣累積；
@@ -22,12 +22,26 @@ public sealed class SkillGauge : MonoBehaviour
 {
     public const int HitsToFill = 10;
 
-    /// <summary>一下「標準的普攻」是多少傷害：大刀三段連擊 (12 + 12 + 32) / 3，乘大刀的 0.6 和全部武器的基本 1.1 倍。鍛造、精熟度、壯力藥讓傷害變高，累積也跟著變快</summary>
-    public static float ReferenceHit = 12.3f;
-    /// <summary>打出 ReferenceHit 的傷害時加幾格（原本不管傷害每下 1 格）</summary>
-    public static float GainPerHit = .5f;
-    /// <summary>一下最多加幾格</summary>
-    public static float MaxGain = 2f;
+    // 玩家的基本攻擊力是 10 倍（PlayerRig 的 PlayerCombat.damageMultiplier），下面都是乘過之後、畫面上實際打出的傷害。
+    // 鍛造、精熟度、壯力藥讓傷害變高，累積也跟著變快
+    /// <summary>刀劍（大刀、小刀）打出多少傷害加一格：大刀三段連擊平均一下 123 = 半格，大約 20 下集滿</summary>
+    public static float SwordDamagePerPip = 246f;
+    /// <summary>弓箭打出多少傷害加一格：拉到一半的普通箭一支 139，大約 10 支集滿</summary>
+    public static float BowDamagePerPip = 139f;
+    /// <summary>長槍打出多少傷害加一格：前兩下各 90 = 0.6 格，第三下 359 到 MaxGain，大約 10 下集滿</summary>
+    public static float SpearDamagePerPip = 150f;
+    /// <summary>一下最多加幾格（刀劍的跳劈、繞背斬很重，上限低一點）</summary>
+    public static float MaxGain = 2f, SwordMaxGain = 1f;
+    /// <summary>沒有傷害數字的命中（船戰的箭一箭射倒一個人）加幾格</summary>
+    const float PlainHitGain = .5f;
+
+    /// <summary>現在手上的武器打出這麼多傷害，累積幾格</summary>
+    static float GainFor(float damage)
+    {
+        if (PlayerLoadout.Current == WeaponLoadout.Spear) return Mathf.Min(MaxGain, damage / SpearDamagePerPip);
+        if (PlayerLoadout.Current == WeaponLoadout.BowKnife && !PlayerLoadout.UsingKnife) return Mathf.Min(MaxGain, damage / BowDamagePerPip);
+        return Mathf.Min(SwordMaxGain, damage / SwordDamagePerPip);
+    }
 
     /// <summary>技能 1 的大招條，0 ~ 1。戰技 2～4 各自記錄（有小數，滿一格才算一格）。</summary>
     public static float Value { get; private set; }
@@ -255,9 +269,7 @@ public sealed class SkillGauge : MonoBehaviour
         if (PlayerCombat.ReportingSkillHit) return;   // 技能打中的不算
         if (PlayerCombat.ReportingNoGauge) return;    // 一般招式超過這次可以累積的格數（繞背斬、弓的連擊技最多兩格）
         if (target != null && (target.IsDead && damage <= 0f)) return;
-        // 船戰的箭沒有傷害數字（一箭射倒一個人）：當成一下標準的普攻
-        float hit = damage <= 0f && target == null ? ReferenceHit : damage;
-        Gain(Mathf.Min(MaxGain, GainPerHit * hit / Mathf.Max(.01f, ReferenceHit)));
+        Gain(damage <= 0f && target == null ? PlainHitGain : GainFor(damage));
     }
 
     // ---------------- 畫面 ----------------
@@ -323,7 +335,7 @@ public sealed class SkillGauge : MonoBehaviour
         float level = Mathf.Clamp01(shown);
         if (level > .002f) InkFill(level, t, ready, pulse);
 
-        // 竹節：九道淡淡的刻線（十下集滿）
+        // 竹節：九道淡淡的刻線（十格集滿）
         for (int i = 1; i < HitsToFill; i++)
         {
             float x = W * i / HitsToFill;
