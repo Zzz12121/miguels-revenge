@@ -288,12 +288,13 @@ public class MerchantNPC : MonoBehaviour
     static bool IsPlayerLine(string line) => !string.IsNullOrEmpty(line) && line[0] == '@';
     static string LineText(string line) => IsPlayerLine(line) ? line.Substring(1) : line;
 
-    /// <summary>英文配音：唸現在這句（沒有配音就不出聲）</summary>
+    /// <summary>村民共用的台詞依當前說話者選擇日文聲線。</summary>
     void SpeakLine()
     {
         if (lines == null || lineIndex >= lines.Length) return;
         bool p = IsPlayerLine(lines[lineIndex]);
-        DialogueVoice.Speak(lines[lineIndex], p && player != null ? player.position : transform.position);
+        DialogueVoice.Speak(lines[lineIndex], p && player != null ? player.position : transform.position,
+                            p ? playerSpeakerName : speakerName);
     }
 
     /// <summary>選項變成玩家說的話：去掉括號裡的說明（「弓與小刀（箭 6 支）」→「弓與小刀」）</summary>
@@ -327,7 +328,7 @@ public class MerchantNPC : MonoBehaviour
         if (line == null) return;
         shopLine = line;
         lineStartTime = Time.unscaledTime;
-        DialogueVoice.Speak(shopLine, transform.position);
+        DialogueVoice.Speak(shopLine, transform.position, speakerName);
     }
 
     void ShopSelect(int index)
@@ -373,7 +374,7 @@ public class MerchantNPC : MonoBehaviour
         cursor = 0;
         mode = Mode.Shopping;
         shopLine = "想要什麼？";
-        DialogueVoice.Speak(shopLine, transform.position);
+        DialogueVoice.Speak(shopLine, transform.position, speakerName);
         lineStartTime = Time.unscaledTime;
         UnlockPointer();
     }
@@ -383,7 +384,7 @@ public class MerchantNPC : MonoBehaviour
         cursor = 0;
         mode = Mode.Choosing;
         lineStartTime = Time.unscaledTime;
-        if (choice != null) DialogueVoice.Speak(choice.question, transform.position);
+        if (choice != null) DialogueVoice.Speak(choice.question, transform.position, speakerName);
         UnlockPointer();
     }
 
@@ -444,7 +445,6 @@ public class MerchantNPC : MonoBehaviour
         if (inventory == null || items == null || !inventory.ConsumeResource(resourceName, cost))
         {
             shopLine = $"{resourceDisplayName}不夠喔，{itemName}要 {cost} 株{resourceDisplayName}。";
-            DialogueVoice.Speak(shopLine, transform.position);
             GameAudio.Play("SFX/RPG/metalClick", transform.position, 0.6f, 0.7f, 0f, 0.3f);
         }
         else
@@ -455,8 +455,8 @@ public class MerchantNPC : MonoBehaviour
                 ? $"成交！治癒藥水一瓶。受傷時按 {items.potionKey} 喝下去，喝的時候會走得比較慢。倒下之後藥水會補回來。"
                 : $"成交！精力藥水一瓶。跑不動的時候按 {items.staminaPotionKey} 喝下去，精力馬上全滿。";
             GameAudio.Play("SFX/RPG/handleCoins", transform.position, 0.9f, 1f, 0.05f, 0.3f);
-            DialogueVoice.Speak(potion ? "成交！治癒藥水一瓶。" : "成交！精力藥水一瓶。", transform.position);
         }
+        DialogueVoice.Speak(shopLine, transform.position, speakerName);
         lineStartTime = Time.unscaledTime;
     }
 

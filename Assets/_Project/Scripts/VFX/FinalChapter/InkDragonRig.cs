@@ -28,6 +28,11 @@ public sealed class InkDragonRig : IDisposable
     public float Shoulder {get;set;}=1;
     public float Shine {set=>paint.SetFloat(InkCraft.Glow,value);}
     public void Protect(Vector4 focus)=>paint.SetVector(InkCraft.Sight,focus);
+    public void SetInk(Color pigment,Color reflection)
+    {
+        paint.SetColor(InkCraft.Body,pigment);
+        paint.SetColor(InkCraft.Light,reflection);
+    }
     public bool Visible=>model&&model.gameObject.activeSelf;
 
     public InkDragonRig(Transform parent)

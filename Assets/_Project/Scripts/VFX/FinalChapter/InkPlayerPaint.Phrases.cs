@@ -49,6 +49,18 @@ public sealed partial class InkPlayerPaint
     {
         float h=back?-1:1;
         Vector3 run=back?-face*.816f+side*.578f:face;
+        if(back&&t>=15&&t<=32)
+        {
+            var centre=player.ReturnSpray(t);
+            for(int i=0;i<7;i++)
+            {
+                float lateral=Signed();
+                var p=centre+side*lateral+up*(lateral*.46f+Signed()*.15f)-face*(lateral*lateral*.31f);
+                var v=face*(2.7f+3.8f*R())+side*(lateral*3-1.7f)+up*Signed()*2.3f;
+                if(i==0)Flake(Kind.Willow,p,v,.11f+R()*.078f,.26f,sole.y);
+                else Drop(p,v,i%3==0?jade:Soot(.88f),.019f+R()*.043f,.13f+.12f*R(),7);
+            }
+        }
         if(t==7||t==32)
         {
             bool land=t==32;
@@ -305,16 +317,16 @@ public sealed partial class InkPlayerPaint
         var color=bloom?pink:frost;
         if(Time.time>=nextScatter)
         {
-            Play(bloom?Key.Silk:Key.Hit,point,.362f,bloom?1.24f:1.145f);
+            Play(bloom?Key.Silk:Key.Hit,point,.51f,bloom?1.24f:1.145f);
             nextScatter=Time.time+.071f;
         }
         var fan=player.Side;
-        for(int i=0;i<26;i++)
+        for(int i=0;i<40;i++)
         {
-            var flow=fan*(Signed()*8.3f)+up*(1+Signed()*3.8f)+Scatter()*3.42f;
+            var flow=fan*(Signed()*10f)+up*(1.6f+Signed()*4.6f)+Scatter()*3.42f;
             var p=point+Scatter()*.121f;
             if(i<3)Cloud(p,flow*.62f,Soot(.71f),.28f+.22f*R(),.171f+.116f*R(),i==1);
-            else if(i%3==0)Spark(p,flow,color,.035f+.061f*R(),.112f+.107f*R());
+            else if(i%3==0)Spark(p,flow,color,.046f+.069f*R(),.13f+.127f*R());
             else if(bloom&&i%5==0)Flake(Bloom(),p,flow,.133f,.31f,player.Floor.y);
             else Drop(p,flow,Soot(),.028f+.049f*R(),.21f+.155f*R(),9,4.3f);
         }
@@ -332,6 +344,25 @@ public sealed partial class InkPlayerPaint
         Color hue=down?ember:lotus?mulberry:jade;
         float strength=heavy?1.211f:.932f;
         var centre=point-face*.147f;
+        if(lotus&&reverse)
+        {
+            // Petals follow the same inward direction as the finishing hit.
+            var draw=Vector3.ProjectOnPlane(player.Floor-point,up).normalized;
+            for(int i=0;i<23;i++)
+            {
+                var origin=point+Scatter()*.37f;
+                var flow=draw*(11.7f+R()*6.4f)+up*1.2f+Scatter()*2.45f;
+                Flake(Bloom(),origin,flow,.086f+.12f*R(),.26f+.12f*R(),floor.y);
+            }
+        }
+        else if(!lotus&&!down)
+        {
+            for(int i=0;i<30;i++)
+            {
+                var flow=face*(7.7f+R()*5.6f)+up*(3.3f+R()*5.2f)+Scatter()*3.1f;
+                Drop(point+Scatter()*.19f,flow,i%4==0?jade:Soot(),.023f+R()*.04f,.24f+.14f*R(),20,2.6f);
+            }
+        }
         Air(centre,heavy?2.38f:1.86f,axis*6.237f+face*1.731f,4.86f);
         for(int j=0;j<(heavy?13:8);j++)
         {

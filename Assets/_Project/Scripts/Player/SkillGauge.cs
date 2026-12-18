@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Form = PlayerInkArts.Form;
 
 /// <summary>
 /// 技能條（遊戲平衡）：技能要靠普攻累積，不能一直放。
 ///   - 普攻打中一下 +1/HitsToFill（預設 10 下集滿；一刀砍中好幾隻每隻都算）。技能自己造成的傷害不算。
-///   - 集滿才能放技能（虛空連斬、斷嶽），放出去就整條用掉；踏風三格（含回斬），劍環六格；拿長槍時的長槍大招只要 7 成、用掉 7 成（Cost，刻一道金線）；
+///   - 大招與踏風、墨蓮、斷嶽各自最多存 10 格，同時累積，施放只扣該招。踏風 3 格（含回斬）、墨蓮 6 格、斷嶽 10 格。
+///   - 大招使用精力條下方的長條，長槍大招只用 7 格，其餘大招用 10 格。
 ///     × □ × 的滑剷繞背斬、R2 + △ □ 的跳躍劈擊是一般招式：不需要技能條，打中也跟普攻一樣累積；
 ///     格數不足時按技能：技能條外框閃紅、輕震一下，技能不會出來。蓄力 / 瞄準到一半取消不會扣。
 ///   - 牽引（拉索）不受限制：它也是過關卡用的移動手段。靶場（VFX_VoidRend_Bocchi）也不受限制，方便測特效。
@@ -19,14 +21,24 @@ public sealed class SkillGauge : MonoBehaviour
 {
     public const int HitsToFill = 10;
 
-    /// <summary>0 ~ 1</summary>
+    /// <summary>技能 1 的大招條，0 ~ 1。戰技 2～4 各自記錄整數格數。</summary>
     public static float Value { get; private set; }
     public static bool Ready => Value >= Cost - .001f;
     /// <summary>放一次大招要用掉多少（0 ~ 1）：拿長槍時的長槍大招只要 7 成（SpearCost），其他整條</summary>
     public static float Cost => PlayerLoadout.Current == WeaponLoadout.Spear ? SpearCost : 1f;
     public const float SpearCost = .7f;
-    /// <summary>整條集滿了（集滿就不再累積）</summary>
-    static bool Full => Value >= .999f;
+    static readonly int[] artPips = new int[3];
+    static int Slot(Form form) => form switch
+    {
+        Form.Dash or Form.Return => 0,
+        Form.Lotus => 1,
+        Form.Cascade => 2,
+        _ => throw new System.ArgumentOutOfRangeException(nameof(form))
+    };
+    internal static int Pips(Form form) => artPips[Slot(form)];
+    internal static bool CanAfford(Form form) => Pips(form) >= PlayerInkArts.Forms[(int)form].cost;
+    internal static bool AllFull => Value >= .999f && Pips(Form.Dash) == HitsToFill &&
+        Pips(Form.Lotus) == HitsToFill && Pips(Form.Cascade) == HitsToFill;
 
     static SkillGauge instance;
     static float deniedAt = float.NegativeInfinity, filledAt = float.NegativeInfinity, gainedAt = float.NegativeInfinity;
@@ -44,7 +56,14 @@ public sealed class SkillGauge : MonoBehaviour
     static readonly Color Gold = new Color(1f, 0.84f, 0.48f);             // 集滿：跟護盾（SweetShield）同一個金色
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { instance = null; Value = 0f; deniedAt = filledAt = gainedAt = float.NegativeInfinity; }
+    static void ResetStatics() { instance = null; Clear(); }
+
+    internal static void Clear()
+    {
+        Value = 0f;
+        System.Array.Clear(artPips, 0, artPips.Length);
+        deniedAt = filledAt = gainedAt = float.NegativeInfinity;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
@@ -73,13 +92,11 @@ public sealed class SkillGauge : MonoBehaviour
         if (Value < .001f) Value = 0f;
     }
 
-    // Separate transaction. Charge and release retain the full-bar TryBegin/Consume path.
-    internal static bool SpendPips(Component caster,int pips)
+    internal static bool SpendPips(Component caster, Form form)
     {
-        if(Exempt(caster))return true;
-        float remaining=Value-pips/(float)HitsToFill;
-        if(remaining<-.001f){Deny();return false;}
-        Value=Mathf.Max(0,remaining);
+        if (Exempt(caster)) return true;
+        if (!CanAfford(form)) return false;
+        artPips[Slot(form)] -= PlayerInkArts.Forms[(int)form].cost;
         return true;
     }
 
@@ -91,7 +108,7 @@ public sealed class SkillGauge : MonoBehaviour
     }
 
     /// <summary>直接補滿（新手教學用）</summary>
-    public static void Fill() => Gain(1f);
+    public static void Fill() => Gain(HitsToFill);
 
     public static void Deny()
     {
@@ -102,11 +119,14 @@ public sealed class SkillGauge : MonoBehaviour
     /// <summary>靶場（特效測試場景）不受技能條限制</summary>
     static bool Exempt(Component caster) => caster != null && RangeInputSettings.IsRange(caster);
 
-    static void Gain(float amount)
+    static void Gain(int pips)
     {
-        if (amount <= 0f || Full) return;
+        // 即使大招已滿，其他戰技也要繼續蓄能。
+        for (int i = 0; i < artPips.Length; i++)
+            artPips[i] = Mathf.Min(HitsToFill, artPips[i] + pips);
+        if (Value >= .999f) return;
         bool was = Ready;
-        Value = Mathf.Clamp01(Value + amount);
+        Value = Mathf.Clamp01(Value + pips / (float)HitsToFill);
         gainedAt = Time.unscaledTime;
         if (!was && Ready) { filledAt = Time.unscaledTime; PadRumble.Pulse(.3f, .5f, .18f); }
     }
@@ -219,7 +239,7 @@ public sealed class SkillGauge : MonoBehaviour
         if (PlayerCombat.ReportingSkillHit) return;   // 技能打中的不算
         if (PlayerCombat.ReportingNoGauge) return;    // 一般招式超過這次可以累積的格數（繞背斬、弓的連擊技最多兩格）
         if (target != null && (target.IsDead && damage <= 0f)) return;
-        Gain(1f / HitsToFill);
+        Gain(1);
     }
 
     // ---------------- 畫面 ----------------

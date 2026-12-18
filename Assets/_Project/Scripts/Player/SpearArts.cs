@@ -181,7 +181,7 @@ public sealed partial class SpearArts : MonoBehaviour
     bool CanStart()
     {
         if (health == null || health.IsDead || combat == null) return false;
-        if (!motor.inputEnabled || motor.IsStunned || combat.bowMode || SkillAimCancellation.IsAiming) return false;
+        if (combat.bowMode || !PlayerSkillAvailability.CanStartWeaponMove(motor, visualDriver)) return false;
         if (slide != null && slide.Playing) return false;
         if (leap != null && leap.Playing) return false;
         return !SkillBusy();

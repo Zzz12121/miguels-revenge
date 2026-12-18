@@ -3,29 +3,17 @@ using static InkGesture;
 
 public sealed partial class CalligraphyInkDragon
 {
-    // Visual-only domain extension. ChargeStep, aim, coil, speed, charge ownership,
-    // swept head hit volume and grace period all remain in CalligraphyInkDragon.
+    // The skin follows the swimming tangent. It never changes the movement or contact window.
     InkDragonRig spirit;
     InkStripBatch mist;
     internal float Silhouette=>spirit?.Girth??1;
-    int lastVisual=-1;
-    float accent,whoosh=-100;
+    float accent,whoosh=-100,crossedAt=-20,roll,wakeTime;
     Camera eye;
-    Vector3 ripplePoint;
-    float crossedAt=-20,launchHeight;
-    bool passedMark;
+    Vector3 ripplePoint,rippleDirection,lastHeading;
     public bool Articulated=>spirit!=null;
     public Vector3 CrownPosition=>centers[0];
     public Vector3 FlightHeading=>pursuitDirection;
-    public int ChargePhase=>chargeState;
-    public float ChargeAge=>chargeT;
     public int TrailOverflow {get;private set;}
-    public static void ClearPainting(CalligraphyPaintingWorld owner)
-    {
-        if(owner==null)return;
-        chargeSlot.Remove(owner);
-        lunging.Remove(owner);
-    }
     bool MakeRiverSpirit(Vector3 from)
     {
         if(!InkFolio.Read("Dragon"))return false;
@@ -35,52 +23,42 @@ public sealed partial class CalligraphyInkDragon
             Stretch=.713f, // match original ~18 m body even for the larger head
             Girth=.701f, Shoulder=1.108f
         };
+        // Each dragon has its own material. Keep the painting opaque through the hero
+        // and leave the separate town dragon's sight mask and colours untouched.
+        spirit.SetInk(new Color(.39f,.41f,.45f),new Color(.26f,.29f,.33f));
         spirit.Begin(from,pursuitDirection);
+        lastHeading=pursuitDirection;
         mist=new InkStripBatch(transform,"畫中世界 • 龍鬚、雲氣、飛白",7072,3);
         mist.PrepareDrift();
         eye=Camera.main;
         accent=Mathf.Repeat(transform.GetSiblingIndex()*.387631f,1);
-        lastVisual=-1;
         return true;
     }
 
     void DrawRiverSpirit()
     {
-        if(!paintingWorld)return;
-        if(Time.deltaTime<=0&&lastVisual>=0)return;
+        if(!paintingWorld || Time.deltaTime<=0)return;
         if(!eye)eye=Camera.main;
         float fade=Gate(age,0,.841f)*Gate(paintingWorld.RemainingSeconds,.238f,2.47f);
-        bool preparing=chargeState==1||chargeState==3;
-        bool cutting=chargeState==2;
-        bool lead=preparing||cutting;
-        if(lastVisual!=chargeState)
-        {
-            if(cutting){whoosh=age;passedMark=false;}
-            if(chargeState==3)launchHeight=player.FeetY;
-            lastVisual=chargeState;
-        }
-        float call=chargeState switch
-        {
-            1=>Gate(chargeT,0,AimSeconds),
-            3=>1,
-            2=>1-Gate(chargeT,0,.47f),
-            _=>0
-        };
         var front=centers[0];
         Vector3 d=pursuitDirection;
-        float opening=preparing?.48f+.52f*call:cutting?1:.143f;
+        float proximity=1-Gate(Vector3.Distance(front,target),2,18);
+        bool lead=proximity>.06f;
+        float opening=Mathf.Lerp(.143f,1,proximity);
+        float dt=Time.deltaTime;
+        wakeTime+=dt*Mathf.Lerp(1.07f,1.98f,proximity);
+        float turn=Vector3.Cross(lastHeading,d).y;
+        float bank=Mathf.Clamp(-turn/Mathf.Max(.001f,dt)*22,-37,37);
+        roll=Mathf.Lerp(roll,bank,1-Mathf.Exp(-dt*4.3f));
+        lastHeading=d;
         spirit.Bank=roll;
-        spirit.Shine=.013f+call*.206f;
-        Vector3 watch=player.transform.position;
-        Vector4 guard=new(watch.x,watch.y,watch.z,.903f);
-        spirit.Protect(guard);
-        mist.Protect(guard);
+        spirit.Shine=.009f+proximity*.042f;
         spirit.Pose(front,d,age,fade,opening);
         if(!eye)return;
         var batch=mist;
         batch.Begin(eye);
         bool distant=(front-eye.transform.position).sqrMagnitude>31*31;
-        float darkness=lead?1:distant?.32f:.525f;
+        float darkness=Mathf.Lerp(distant?.45f:.69f,1,proximity);
         float dim=darkness*fade;
         float bodySize=spirit.Size*spirit.Girth;
         spirit.Fringe(batch,age,dim,distant?4:lead?13:8);
@@ -116,9 +94,8 @@ public sealed partial class CalligraphyInkDragon
             Vector3 outward=Rotate(normal,Vector3.Cross(along,normal),arc);
             float size=(.291f+Mathf.Abs(Mathf.Sin(f*24))*.603f)*bodySize;
             var p=at+outward*(size*(.46f+.66f*u));
-            w*=Mathf.Lerp(.29f,1,Gate((p-watch).magnitude,1.36f,4.29f));
             batch.Drift(p,size*(.76f+.43f*w),size*1.121f,arc,
-                j%7==0?Chalk(w*dim*.359f):Soot(w*dim*.546f),
+                j%7==0?Chalk(w*dim*.205f):Soot(w*dim*.62f),
                 Mathf.Repeat(f,1),u,age,j%3!=1);
             if(!distant&&j%2==0)
                 batch.Card(p+outward*u,normal*(size*.032f),along*(.141f+u*.143f),
@@ -126,21 +103,14 @@ public sealed partial class CalligraphyInkDragon
         }
         if(lead)
         {
-            Vector3 targetNow=chargeState==1?target:chargeTarget;
-            if(cutting&&!passedMark&&Vector3.Dot(front-targetNow,chargeDir)>=0)
-            {
-                passedMark=true;
-                crossedAt=age;
-                ripplePoint=new Vector3(targetNow.x,launchHeight+.054f,targetNow.z);
-            }
             for(int k=0;k<17;k++)
             {
-                float f=Mathf.Repeat(age*(cutting?1.98f:1.07f)+k*.381f,1);
+                float f=Mathf.Repeat(wakeTime+k*.381f,1);
                 float theta=k*2.39996f+age*.72f;
                 var radial=Rotate(left,high,theta);
-                var p=front+bodySize*(radial*(.55f+.78f*f)-d*(.55f+f*(cutting?3.65f:1.52f)));
+                var p=front+bodySize*(radial*(.55f+.78f*f)-d*(.55f+f*Mathf.Lerp(1.52f,3.65f,proximity)));
                 float r=(.062f+.117f*Mathf.Abs(Mathf.Sin(k*2.13f)))*bodySize;
-                batch.Drift(p,r,r*1.31f,theta,Soot(dim*Mathf.Sin(f*Mathf.PI)*.84f),
+                batch.Drift(p,r,r*1.31f,theta,Soot(dim*proximity*Mathf.Sin(f*Mathf.PI)*.84f),
                     Mathf.Repeat(k*.784f,1),f,age,true);
             }
         }
@@ -153,7 +123,7 @@ public sealed partial class CalligraphyInkDragon
                 float theta=k*2.4f+accent;
                 var drift=Rotate(left,high,theta);
                 float seed=Mathf.Repeat(k*.4271f,1);
-                var p=front+bodySize*(drift*(.51f+hit*(1.64f+seed))-chargeDir*(hit*(5.41f+seed*6)));
+                var p=front+bodySize*(drift*(.51f+hit*(1.64f+seed))-d*(hit*(5.41f+seed*6)));
                 float r=bodySize*(.065f+.27f*seed);
                 batch.Drift(p,r,r*.76f,theta,Soot(echo*.65f),seed,hit*1.52f,age,true);
             }
@@ -163,12 +133,12 @@ public sealed partial class CalligraphyInkDragon
         {
             float alpha=fade*(1-Gate(time,.16f,1.19f));
 
-            // Non-damaging fragments continue along the locked line even if the hero rolls clear.
+            // Spray follows the actual crossing even if the player dodged.
             for(int i=0;i<21;i++)
             {
                 float theta=i*2.4f;
                 float speed=3.7f+2.186f*Mathf.Sin(theta);
-                var sweep=Rotate(Vector3.forward,Vector3.right,theta)+Vector3.ProjectOnPlane(chargeDir,Vector3.up);
+                var sweep=Rotate(Vector3.forward,Vector3.right,theta)+Vector3.ProjectOnPlane(rippleDirection,Vector3.up);
                 float height=time*(speed-6*time);
                 if(height<0)continue;
                 var p=ripplePoint+sweep*(.62f+3.78f*time)+Vector3.up*height;

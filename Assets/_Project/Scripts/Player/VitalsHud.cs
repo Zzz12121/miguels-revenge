@@ -22,8 +22,8 @@ public class VitalsHud : MonoBehaviour
     // ---- 版面（像素，螢幕左上角起算，跟原本的血條同一個位置） ----
     const float HpX = 20f, HpY = 18f, HpH = 14f, HpSlant = 6f;
     const float StX = 20f, StY = 38f, StH = 8f, StSlant = 4f;
-    // 長度跟著上限走：最大生命 / 精力是 100（一開始）時是原本的長度，升級多了條子就往右伸長（慢慢長出來）
-    const float BaseHpW = 196f, BaseStW = 176f, BaseMaxHealth = 100f, BaseMaxStamina = 100f;
+    // 初始生命與精力使用原本的長度，升級後條子才往右伸長。
+    const float BaseHpW = 196f, BaseStW = 176f, BaseMaxHealth = PlayerHealth.BaseMaxHealth, BaseMaxStamina = 100f;
     const float MinLengthScale = 0.4f, MaxLengthScale = 2.4f;   // 惡魔型態（上限 ×0.3）也看得出變短；最長不超過螢幕寬的 45%
     float HpW = BaseHpW, StW = BaseStW;
 

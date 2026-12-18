@@ -2,6 +2,51 @@ using System.Collections.Generic;
 using UnityEngine;
 using static InkGesture;
 
+internal interface ISwordArtTarget
+{
+    void ReceiveSwordArt(Vector3 delta,float lift);
+}
+
+// Actors with authored movement keep their own ground, wall and arena constraints.
+// Sample the same displacement curve regardless of frame rate or hit stop.
+internal struct SwordArtRecoil
+{
+    Vector3 travel;
+    float elapsed, duration, peak, initialHeight;
+    public bool Active=>elapsed<duration;
+    public float Height {get;private set;}
+    public Vector3 Travel=>travel;
+    public float Peak=>peak;
+
+    public void Begin(Vector3 delta,float lift)
+    {
+        travel=delta;
+        initialHeight=Height;
+        elapsed=0;
+        peak=lift;
+        duration=lift>0?.38f:.265f;
+    }
+
+    public Vector3 Advance(float dt)
+    {
+        if(!Active)return Vector3.zero;
+        float a=elapsed/duration;
+        elapsed=Mathf.Min(duration,elapsed+dt);
+        float b=elapsed/duration;
+        Height=initialHeight*(1-b)+4*peak*b*(1-b);
+        // A slash throws immediately. The flower accelerates inward before settling.
+        float fraction=peak>0?(b-a)*(2-a-b):Ease(b)-Ease(a);
+        return travel*fraction;
+    }
+
+    public Vector3 AdvanceWithLift(float dt)
+    {
+        float oldHeight=Height;
+        Vector3 step=Advance(dt);
+        return step+Vector3.up*(Height-oldHeight);
+    }
+}
+
 public sealed partial class PlayerInkArts
 {
     readonly RaycastHit[] tests=new RaycastHit[40];
@@ -16,6 +61,10 @@ public sealed partial class PlayerInkArts
     public int Impacts {get;private set;}
     public int Contacts {get;private set;}
     public const int Petals=5;
+    const float CutGuardReach=1.55f;
+    const float CutGuardRadius=1.25f;
+    const float LotusPullDistance=3.1f;
+    const float LotusStopDistance=1.35f;
     public int Dispersed {get;private set;}
     Vector3 previousWard;
 
@@ -37,10 +86,18 @@ public sealed partial class PlayerInkArts
     // the five real petal positions against that geometry, never the whole ring.
     internal static PlayerInkArts Ward=>ward&&ward.Playing&&Time.deltaTime>0?ward:null;
     internal int GuardPoints=>Motion==Form.Lotus?(Frame>=3&&Frame<=57.2f?Petals:0):
-        Frame>=9&&Frame<=37?2:1;
+        Motion==Form.Return&&Frame>=15&&Frame<=32?3:Frame>=9&&Frame<=37?2:1;
     internal Vector3 GuardPoint(int index)=>Motion==Form.Lotus?Petal(index,Frame):
-        Floor+up*1.02f+Face*(1.24f*index);
-    internal float GuardSize=>Motion==Form.Lotus?.813f:.937f;
+        index==2?ReturnSpray(Frame):Floor+up*1.02f+Face*(CutGuardReach*index);
+    internal float GuardSize=>Motion==Form.Lotus?.813f:CutGuardRadius;
+
+    // The swordsman steps back on the second cut. Carry the ink forward from the turn
+    // so the follow-up can still catch the target thrown by the first slash.
+    internal Vector3 ReturnSpray(float frame)
+    {
+        float t=Gate(frame,15,32);
+        return Birth+up*(1.42f-.55f*t)+Face*Mathf.Min(Reach,Mathf.Lerp(.86f,3.95f,t));
+    }
     bool TryScatter(Vector3 a,Vector3 b,float radius)
     {
         if(Motion==Form.Lotus)
@@ -63,9 +120,11 @@ public sealed partial class PlayerInkArts
         // The leading cut extends ahead of the body only while the blade is out.
         var from=previousWard+up*1.02f;
         var to=Floor+up*1.02f;
-        if(Crosses(a,b,from,to,radius+1.035f,out var p))return Scatter(p);
-        var lead=Face*1.24f;
-        return Frame>=9&&Prior<=37&&Crosses(a,b,from+lead,to+lead,radius+.937f,out p)&&Scatter(p);
+        if(Crosses(a,b,from,to,radius+CutGuardRadius,out var p))return Scatter(p);
+        if(Motion==Form.Return && Frame>=15 && Prior<=32 &&
+           Crosses(a,b,ReturnSpray(Prior),ReturnSpray(Frame),radius+CutGuardRadius,out p))return Scatter(p);
+        var lead=Face*CutGuardReach;
+        return Frame>=9&&Prior<=37&&Crosses(a,b,from+lead,to+lead,radius+CutGuardRadius,out p)&&Scatter(p);
     }
     internal bool Scatter(Vector3 point)
     {
@@ -122,6 +181,7 @@ public sealed partial class PlayerInkArts
         first.Clear();second.Clear();rang=answered=false;
         oldFloor=Birth;
         Reach=Motion==Form.Cascade?8.19f:Motion==Form.Lotus?6.45f:2.34f;
+        if(Motion==Form.Return)Reach=Space(Birth+up*1.02f,Face,3.95f);
     }
     // Both the display and the sweep ask for the same point, including the unequal height and phase.
     public Vector3 Petal(int i,float f)
@@ -161,6 +221,7 @@ public sealed partial class PlayerInkArts
                 Vector3 dest=Vector3.Lerp(oldFloor,floor,b)+up*1.02f;
                 float extension=returning?.69f:.64f;
                 Sweep(src,dest+Face*extension,.681f,Current.power);
+                if(returning)Sweep(ReturnSpray(Prior),ReturnSpray(Frame),.98f,Current.power);
                 int steps=Mathf.Clamp(Mathf.CeilToInt(Vector3.Distance(edge,oldEdge)*3),1,24);
                 for(int k=0;k<=steps&&Playing;k++)
                 {
@@ -180,6 +241,7 @@ public sealed partial class PlayerInkArts
                 {
                     float b=Mathf.Min(end,a+1.9f);
                     if(a<32)b=Mathf.Min(32,b);
+                    else if(a<34)b=Mathf.Min(34,b);
                     var u=Petal(i,a);var v=Petal(i,b);
                     if(town)InkPerforations.Current?.Trace(u,v,.229f,Vector3.Distance(u,v)*60/((b-a)*Current.duration),flower:true);
                     if(a<32||a>=34)Sweep(u,v,a<32?.81f:.91f,Current.power,a>=34,town);
@@ -237,32 +299,22 @@ public sealed partial class PlayerInkArts
             int number=Motion==Form.Lotus?3:Motion==Form.Cascade?4:2;
             if(elder&&elder.TryEvade(cast,number))continue;
             float before=Life(victim);
+            int previousHits=HitCount(victim);
             using var attack=CalligraphyAttackContext.Enter(cast,number,++serial,voiced:true);
             float dealt=SkillDamageCap.Deal(this,victim,damage,point);
-            if(dealt<=0||!Playing)continue;
+            if(dealt<=0||!Playing||(previousHits>=0 && owner && previousHits==HitCount(victim)))continue;
             if(before>=0&&owner)dealt=before-Life(victim);
             if(dealt<.0001f)continue;
             Contacts++;Connects++;Inflicted+=dealt;
             if(Motion!=Form.Cascade&&owner&&!victim.IsDead&&(!health||health.Health>health.SurvivalFloor))
-            {
-                var flat=Vector3.ProjectOnPlane(owner.transform.position-Floor,up);
-                Vector3 displacement=Vector3.zero;
-                if(Motion==Form.Lotus)
-                {
-                    if(later)displacement=-flat.normalized*Mathf.Clamp(flat.magnitude-1.18f,0,.78f);
-                }
-                else if(Vector3.Dot(owner.transform.position-Birth,Face)>.01f)
-                    displacement=Face*(Motion==Form.Return?.86f:1.27f);
-                if(elder)elder.ReceiveSwordArt(displacement);
-                else if(victim is EnemyHealth&&owner.TryGetComponent<ThirdPersonController>(out var mover))
-                    mover.AddImpulse(displacement*6.4f,true);
-            }
+                ApplySwordImpact(owner,elder,later);
             bool heavy=Motion==Form.Cascade&&!later||Motion==Form.Return;
             if(elder && elder.brush && !elder.IsDead)
             {
                 // The upper-body response is independent of displacement and windup interruption.
                 float hand=Motion==Form.Return||later?-1:1;
                 Vector3 cut=Motion==Form.Cascade?Face-up*.72f:Face*.79f+Side*(.91f*hand);
+                if(Motion==Form.Lotus&&later)cut=Floor-elder.transform.position;
                 elder.brush.YieldToCut(cut,heavy,hand);
                 var ink=InkboundSumi.At(elder);
                 if(ink)ink.Slash(point,cut.normalized,heavy);
@@ -279,9 +331,98 @@ public sealed partial class PlayerInkArts
             melee.ReportSkillHit(dealt,victim,point,heavy);
         }
     }
+    void PlanSwordImpact(Vector3 position,bool later,out Vector3 displacement,out float lift)
+    {
+        displacement=Vector3.zero;
+        lift=0;
+        if(Motion==Form.Lotus)
+        {
+            // Only the forward bloom draws enemies in. The orbit can still break a windup.
+            if(later)
+            {
+                var toPlayer=Vector3.ProjectOnPlane(Floor-position,up);
+                float distance=Mathf.Clamp(toPlayer.magnitude-LotusStopDistance,0,LotusPullDistance);
+                displacement=toPlayer.normalized*distance;
+            }
+        }
+        else if(Vector3.Dot(position-Birth,Face)>.01f)
+        {
+            bool returning=Motion==Form.Return;
+            displacement=Face*(returning?2.9f:2.4f);
+            lift=returning?.9f:.68f;
+        }
+    }
+    // A killing hit disables the motor inside TakeDamage, before Sweep can launch it.
+    // Only carry an enemy defeated by this cast through its own death animation.
+    internal static SwordArtRecoil DefeatRecoil(Component owner)
+    {
+        var attack=CalligraphyAttackContext.Current;
+        if(!ward||!ward.Playing||attack.cast!=ward.cast||attack.skill is not (2 or 3)||
+           !(owner is IDamageable target)||owner.GetComponentInParent<SkeletonCentipedeBossAI>())return default;
+        bool later=ward.second.Contains(target);
+        if(!later&&!ward.first.Contains(target))return default;
+        ward.PlanSwordImpact(owner.transform.position,later,out var delta,out var lift);
+        SwordArtRecoil arc=default;
+        if(delta.sqrMagnitude>=.0001f)arc.Begin(ward.ClipRecoil(owner.transform,delta),lift);
+        return arc;
+    }
+    void ApplySwordImpact(Component owner,CalligraphyBossCombat elder,bool later)
+    {
+        if(owner.GetComponentInParent<SkeletonCentipedeBossAI>())return;
+        PlanSwordImpact(owner.transform.position,later,out var displacement,out var lift);
+        if(elder)
+        {
+            elder.ReceiveSwordArt(displacement,lift);
+            return;
+        }
+        if(displacement.sqrMagnitude<.0001f)return;
+        if(owner is ISwordArtTarget target)
+        {
+            target.ReceiveSwordArt(ClipRecoil(owner.transform,displacement),lift);
+            return;
+        }
+        if(!(owner is EnemyHealth) || !owner.TryGetComponent<ThirdPersonController>(out var mover) ||
+           !mover.isActiveAndEnabled)return;
+
+        // Launch owns horizontal speed until landing, so ordinary ground braking cannot
+        // erase the pull. Give returning petals a shallow hop instead of a second uppercut.
+        if(lift>0)
+            mover.Launch(mover.LaunchVelocityTo(owner.transform.position+displacement,lift));
+        else
+        {
+            const float drawTime=.27f;
+            mover.Launch(displacement/drawTime-up*(mover.gravity*drawTime*.5f));
+        }
+    }
+    // Custom enemies move their own transforms. Sweep the whole proposed path once,
+    // including during a long frame, before handing movement back to each actor.
+    Vector3 ClipRecoil(Transform victim,Vector3 delta)
+    {
+        float length=delta.magnitude;
+        var heading=delta/length;
+        int n=Physics.SphereCastNonAlloc(victim.position+up*.88f,.37f,heading,tests,length+.04f,~0,QueryTriggerInteraction.Ignore);
+        if(n==tests.Length)return Vector3.zero;
+        for(int i=0;i<n;i++)
+        {
+            ref var hit=ref tests[i];
+            if(hit.transform.IsChildOf(victim)||hit.normal.y>.68f||hit.collider.GetComponentInParent<InkboundEcho>())continue;
+            length=Mathf.Min(length,Mathf.Max(0,hit.distance-.04f));
+        }
+        return heading*length;
+    }
+    // These encounters count successful hits instead of health. A block or recovery
+    // window must not count as an accepted sword hit or start forced movement.
+    static int HitCount(IDamageable target)=>target switch
+    {
+        TrainingDummy dummy=>dummy.Hits,
+        MonkSparring monk=>monk.Rounds,
+        TigerBeast tiger=>tiger.Hits,
+        _=>-1
+    };
     static float Life(IDamageable target)=>target switch
     {
         EnemyHealth e=>e.Health,
+        ZombieFisherman zombie=>zombie.Health,
         BossHealth b=>b.Health,
         CalligraphyBossCombat c=>c.Health,
         _=>-1

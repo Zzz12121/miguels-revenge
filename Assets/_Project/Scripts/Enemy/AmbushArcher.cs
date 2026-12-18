@@ -12,7 +12,7 @@ using UnityEngine;
 /// 投降（Surrender）：其他弓箭手都倒下後，最後一名會走出來跪下、把弓遞給玩家，按互動鍵接過 → 獲得弓箭技能，然後逃走。
 /// </summary>
 [RequireComponent(typeof(BoatArcherVisual))]
-public class AmbushArcher : MonoBehaviour, IDamageable
+public class AmbushArcher : MonoBehaviour, IDamageable, ISwordArtTarget
 {
     [Header("站位（世界座標，執行時會貼齊地面）")]
     public Vector3 hidePoint;
@@ -132,6 +132,7 @@ public class AmbushArcher : MonoBehaviour, IDamageable
     public void Disengage()
     {
         if (IsDead || Surrendered) return;
+        EndSwordRecoil();
         Active = false;
         if (loop != null) StopCoroutine(loop);
         loop = StartCoroutine(Retreat());
@@ -344,6 +345,7 @@ public class AmbushArcher : MonoBehaviour, IDamageable
         if (on)
         {
             if (IsDead) return;
+            EndSwordRecoil();
             StopAllCoroutines();
             loop = null;
             SmoothTween.Kill(transform);
@@ -480,6 +482,38 @@ public class AmbushArcher : MonoBehaviour, IDamageable
     {
         yield return Retreat();
         yield return Loop(extraWait);
+    }
+
+    SwordArtRecoil swordRecoil;
+    void EndSwordRecoil()
+    {
+        if (!swordRecoil.Active) return;
+        transform.position -= Vector3.up * swordRecoil.Height;
+        swordRecoil = default;
+    }
+
+    void ISwordArtTarget.ReceiveSwordArt(Vector3 delta, float lift)
+    {
+        if (!Active || IsDead || Surrendered || skillHeld) return;
+        if (loop != null) StopCoroutine(loop);
+        exposed = false;
+        visual.CancelDraw();
+        swordRecoil.Begin(delta, lift);
+        loop = StartCoroutine(ReelThenRetreat());
+    }
+
+    IEnumerator ReelThenRetreat()
+    {
+        var foot = transform.position - Vector3.up * swordRecoil.Height;
+        while (swordRecoil.Active)
+        {
+            Vector3 step = swordRecoil.Advance(Time.deltaTime);
+            if (step.sqrMagnitude > .000001f && TryGround(foot + step, foot.y, .5f, out var next) && BodyFits(next))
+                foot = next;
+            transform.position = foot + Vector3.up * swordRecoil.Height;
+            yield return null;
+        }
+        yield return RetreatThenLoop(.6f);
     }
 
     IEnumerator Loop(float delay)
@@ -669,16 +703,26 @@ public class AmbushArcher : MonoBehaviour, IDamageable
         if (dir.sqrMagnitude < 0.01f) dir = -transform.forward;
         dir.Normalize();
 
+        // A lethal flower should keep drawing the body inward rather than reversing it.
+        var carry = PlayerInkArts.DefeatRecoil(this);
         var cc = player != null ? player.GetComponent<CharacterController>() : null;
         var rd = visual.animator != null ? HumanoidRagdoll.Create(visual.animator, 60f, cc) : null;
         if (rd != null)
         {
             // 往後飛 + 往上彈，身體往後翻（繞著「往側邊」的軸轉）
-            rd.Launch(dir * knockbackSpeed + Vector3.up * knockupSpeed, Vector3.Cross(Vector3.up, dir) * -5f);
+            Vector3 velocity = dir * knockbackSpeed + Vector3.up * knockupSpeed;
+            if (carry.Active)
+            {
+                dir = carry.Travel.normalized;
+                float gravity = Mathf.Max(.1f, -Physics.gravity.y);
+                float rise = Mathf.Sqrt(2f * gravity * Mathf.Max(.18f, carry.Peak));
+                velocity = carry.Travel * (gravity / (2f * rise)) + Vector3.up * rise;
+            }
+            rd.Launch(velocity, Vector3.Cross(Vector3.up, dir) * -5f);
             ThirdPersonCamera.ShakeMain(0.12f, 0.18f);
             StartCoroutine(RagdollRoutine(rd));
         }
-        else StartCoroutine(FallbackDeath());
+        else StartCoroutine(FallbackDeath(carry));
     }
 
     /// <summary>布娃娃倒地 → 停下來之後躺一下 → 沉進地面 → 消失</summary>
@@ -698,12 +742,17 @@ public class AmbushArcher : MonoBehaviour, IDamageable
     }
 
     /// <summary>沒有 Humanoid 骨架時：照舊往後倒</summary>
-    IEnumerator FallbackDeath()
+    IEnumerator FallbackDeath(SwordArtRecoil carry)
     {
         Vector3 back = -transform.forward; back.y = 0f;
         Quaternion fallen = Quaternion.AngleAxis(-85f, transform.right) * transform.rotation;
-        SmoothTween.Move(transform, transform.position + back.normalized * 0.4f, 0.55f, SmoothTween.Ease.OutCubic);
+        if (!carry.Active) SmoothTween.Move(transform, transform.position + back.normalized * 0.4f, 0.55f, SmoothTween.Ease.OutCubic);
         SmoothTween.Rotate(transform, fallen, 0.55f, SmoothTween.Ease.InCubic);
+        while (carry.Active)
+        {
+            transform.position += carry.AdvanceWithLift(Time.deltaTime);
+            yield return null;
+        }
         yield return new WaitForSeconds(1.6f);
         SmoothTween.Move(transform, transform.position + Vector3.down * 1.2f, 1.4f, SmoothTween.Ease.InCubic);
         yield return new WaitForSeconds(1.5f);
@@ -716,6 +765,7 @@ public class AmbushArcher : MonoBehaviour, IDamageable
     public void Surrender()
     {
         if (IsDead || Surrendered) return;
+        EndSwordRecoil();
         Surrendered = true;
         Active = false;
         if (loop != null) StopCoroutine(loop);

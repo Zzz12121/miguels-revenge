@@ -1163,6 +1163,7 @@ public sealed class FinalGathering : MonoBehaviour
     const float RowDistance = 10f, RowGap = 1.3f, RowCameraDistance = 7f;
     bool finisherPending, finisherRunning;
     string caption;
+    AudioSource finisherVoice;
 
     void OnDragonDamaged(float amount)
     {
@@ -1283,7 +1284,9 @@ public sealed class FinalGathering : MonoBehaviour
                 return (hpos + fwd * 1.65f + side * 0.55f + Vector3.up * 0.05f, hpos - Vector3.up * 0.16f);
             };
             vcamSnap = true;
-            caption = $"{a.name}：{BossCycleStory.Gather.FinalShout(a.name)}";
+            string shout = BossCycleStory.Gather.FinalShout(a.name);
+            caption = $"{a.name}：{shout}";
+            DialogueVoice.PlayCue(gameObject, ref finisherVoice, shout);
             yield return Wait(0.7f);
             Vector3 aimAt = dragon.HeadBone != null ? dragon.HeadBone.position : head;
             var kind = ShotKind(a);
@@ -1329,6 +1332,7 @@ public sealed class FinalGathering : MonoBehaviour
         GameAudio.Play("SFX/dragon_roar", head, 0.5f, 0.5f, 0.02f, 0.6f, 200f);
         yield return Wait(0.5f);
         caption = BossCycleStory.Gather.Revenge;
+        DialogueVoice.PlayCue(gameObject, ref finisherVoice, caption);
         yield return Wait(3f);
         caption = null;
         if (barShown && dragon.Health != null) dragon.Health.ShowBar = true;
@@ -1418,6 +1422,7 @@ public sealed class FinalGathering : MonoBehaviour
     /// <summary>大家回去做自己的事（道人回到畫裡），玩家可以動</summary>
     void Release()
     {
+        if (finisherVoice) finisherVoice.Stop();
         foreach (var a in allies)
         {
             if (a.t == null) continue;

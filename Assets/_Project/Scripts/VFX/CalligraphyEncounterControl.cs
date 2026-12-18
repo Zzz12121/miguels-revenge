@@ -11,9 +11,8 @@ public sealed partial class CalligraphyBossCombat
     {get{clones.RemoveAll(c=>!c);return clones.FindAll(c=>c.combatClone).Count;}}
     [System.NonSerialized] public InkboundBrushArts TownArts;
     internal void EndTownStroke(){if(casting&&TownArts)FinishCast();}
-    Vector3 recoil;
-    float recoilTime;
-    internal bool SwordReeling=>recoilTime>0;
+    SwordArtRecoil recoil;
+    internal bool SwordReeling=>recoil.Active;
     internal int SwordInterrupts {get;private set;}
     bool CanBreakStroke()
     {
@@ -32,7 +31,7 @@ public sealed partial class CalligraphyBossCombat
             _=>false
         };
     }
-    internal void ReceiveSwordArt(Vector3 displacement)
+    internal void ReceiveSwordArt(Vector3 displacement,float lift)
     {
         if(!Active||IsDead||!enabled||evadeClock>=0||(casting&&SelectedSkill is 3 or 9)||
             (TownArts&&TownArts.Crossing)||InkboundFinale.InSequence)return;
@@ -52,16 +51,14 @@ public sealed partial class CalligraphyBossCombat
             SwordInterrupts++;
         }
         if(leaping||displacement.sqrMagnitude<.0001f)return;
-        recoil=displacement;
-        recoilTime=.18f;
+        recoil.Begin(displacement,lift);
         SetWalking(false);
     }
     void ApplyRecoil()
     {
-        const float span=.18f;
-        float remaining=Mathf.Max(0,recoilTime-Time.deltaTime);
-        var step=recoil*((recoilTime*recoilTime-remaining*remaining)/(span*span));
-        recoilTime=remaining;
+        var step=recoil.Advance(Time.deltaTime);
+        // Navigation stays on the street while the elder and the brush rise together.
+        if(brush)brush.SwordLift=recoil.Height;
         if(TownArts)TownArts.Reel(step);
         else Move(step);
     }

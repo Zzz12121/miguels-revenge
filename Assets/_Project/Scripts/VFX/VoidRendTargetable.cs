@@ -125,6 +125,7 @@ public sealed class VoidRendMovingTarget : MonoBehaviour
 
     void Awake() => start = transform.position;
     public void RebaseAfterTether() => start = transform.position;
+    internal void OffsetRoute(Vector3 delta) => start += delta;
 
     void Update()
     {

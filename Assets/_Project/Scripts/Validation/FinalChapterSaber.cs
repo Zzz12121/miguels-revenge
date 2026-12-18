@@ -30,6 +30,15 @@ public sealed partial class FinalChapterProbe
         Note($"skills {string.Join(", ",orders)} cost={SkillGauge.Value:F2} attack {string.Join(",",combat.comboDamage)} factor={combat.damageMultiplier}x{combat.weaponDamageScale}, rate={combat.AttackSpeed}, cooldown={motor.rollDuration}");
         Key roll=Binding(GameAction.Roll);
         var clock=new[]{Form.Dash,Form.Lotus,Form.Cascade};
+        bool PipsAre(int dash,int lotus,int cascade)=>SkillGauge.Pips(Form.Dash)==dash&&
+            SkillGauge.Pips(Form.Lotus)==lotus&&SkillGauge.Pips(Form.Cascade)==cascade;
+        float ComboDamage(Form form)
+        {
+            float opening=PlayerInkArts.Forms[(int)form].power;
+            float closing=form==Form.Dash?PlayerInkArts.Forms[(int)Form.Return].power:
+                form==Form.Lotus?opening:PlayerInkArts.CascadeWaveDamage;
+            return (opening+closing)*guard.DamageTakenMultiplier;
+        }
         int casts=0;
         IEnumerator ResetPair(float d,Form form,bool fill=true,bool wall=false)
         {
@@ -63,10 +72,16 @@ public sealed partial class FinalChapterProbe
             var shot=new GameObject("QA incoming ink").AddComponent<CalligraphyInkProjectile>();
             shot.Launch(actor.ink,actor.transform,skills.Floor+Vector3.up+Vector3.forward*2,-Vector3.forward,13,8,player);
             TestStrike();
-            yield return Until(()=>!skills.Playing,3,"dash finish");
+            float high=0;
+            yield return Until(()=>
+            {
+                high=Mathf.Max(high,actor.brush.SwordLift);
+                return !skills.Playing&&!actor.SwordReeling;
+            },3,"dash landing");
             float shove=actor.transform.position.z-startZ;
-            Check(!shot&&skills.Dispersed>0&&actor.SwordInterrupts>breaks&&!actor.IsCasting&&shove>.2f&&
-                !motor.IsStunned&&player.Health==player.maxHealth,$"dash scatter={skills.Dispersed} push={shove:F2} interrupt={actor.SwordInterrupts} hp={player.Health}");
+            Check(!shot&&skills.Dispersed>0&&actor.SwordInterrupts>breaks&&!actor.IsCasting&&shove>1.8f&&
+                high>.45f&&actor.brush.SwordLift<.01f&&!motor.IsStunned&&player.Health==player.maxHealth,
+                $"dash scatter={skills.Dispersed} push={shove:F2} lift={high:F2} interrupt={actor.SwordInterrupts} hp={player.Health}");
             yield return ResetPair(5.16f,Form.Lotus);
             startZ=actor.transform.position.z;
             breaks=actor.SwordInterrupts;
@@ -78,9 +93,9 @@ public sealed partial class FinalChapterProbe
             bat.transform.position=skills.Petal(0,skills.Frame);
             bat.StartDive(player.transform,Vector3.up,9,.62f,_=>bitten=true);
             TestStrike();
-            yield return Until(()=>!skills.Playing,3,"lotus finish");
+            yield return Until(()=>!skills.Playing&&!actor.SwordReeling,3,"lotus finish");
             float pull=startZ-actor.transform.position.z;
-            Check(!bat&&!bitten&&skills.Dispersed>0&&pull>.14f&&actor.SwordInterrupts>breaks&&
+            Check(!bat&&!bitten&&skills.Dispersed>0&&pull>2.3f&&actor.SwordInterrupts>breaks&&
                 player.Health==player.maxHealth&&!motor.IsStunned,$"lotus scatter={skills.Dispersed} bat gone={!bat} pull={pull:F2} interrupt={actor.SwordInterrupts} hp={player.Health}");
             yield return ResetPair(3.2f,Form.Cascade);
             yield return Tap(orders[2]);
@@ -195,7 +210,7 @@ public sealed partial class FinalChapterProbe
                     System.Array.Sort(times);
                     Note($"pace {lap} {form} frames {frameCount} mean={times.Average():F2} median={times[frameCount/2]:F2} p95={times[(int)(frameCount*.95f)]:F2} worst={times[frameCount-1]:F2} max particles={driver.MaxAirborne}");
                     Check(!skills.Playing&&driver.Overflow==0&&skills.Starts==startCount+1&&skills.Contacts==2&&
-                        (i!=0||skills.Returns==receipts+1)&&skills.Inflicted==new[]{835,1566,3273}[i],"paced "+form);
+                        (i!=0||skills.Returns==receipts+1)&&Mathf.Abs(skills.Inflicted-ComboDamage(form))<.01f,"paced "+form);
                 }
             }
             System.IO.File.WriteAllLines(System.IO.Path.Combine(folder,"sword.csv"),rows);
@@ -223,10 +238,10 @@ public sealed partial class FinalChapterProbe
             int after=driver.Airborne;
             yield return Until(()=>!skills.Playing,3,"finish chain");
             float total=7450-guard.Health;
-            float dash=PlayerInkArts.Forms[0].power+PlayerInkArts.Forms[1].power,lotus=PlayerInkArts.Forms[2].power;
-            Check(total>=dash+lotus&&total<=dash+lotus*2&&skills.Starts==began+2&&skills.Returns==returns+1&&
-                view.LockedTarget==actor.transform&&Mathf.Abs(SkillGauge.Value-.1f)<.001f,
-                $"dash return into lotus confirmed {total} at {SkillGauge.Value:F3} carried {before} -> {after}");
+            float dash=ComboDamage(Form.Dash),lotus=ComboDamage(Form.Lotus)*.5f;
+            Check(total>=dash+lotus-.01f&&total<=dash+lotus*2+.01f&&skills.Starts==began+2&&skills.Returns==returns+1&&
+                view.LockedTarget==actor.transform&&PipsAre(7,4,10)&&SkillGauge.Value==1f,
+                $"dash return into lotus confirmed {total} with separate charges, carried {before} -> {after}");
             yield return new WaitForSeconds(1.18f);
             Check(driver.Airborne==0&&driver.Overflow==0&&!motor.ActionsLocked&&Time.timeScale==1,
                 $"grains settle {driver.Airborne} overflow {driver.Overflow}");
@@ -383,8 +398,10 @@ public sealed partial class FinalChapterProbe
                     float damage=7450-guard.Health;
                     Note($"run {form} {fps} cap measured={frames/Mathf.Max(.001f,total):F1} duration={Time.time-first-.327f:F3} hit={damage} value={SkillGauge.Value:F2} events={skills.Contacts} pauses={skills.Impacts} stoppedOnContact={realtimeStops} nextUpdate={stop} photos={driver.Ghosts} handled={skills.Handled} step={skills.Drove:F2} balance={angle:F2} mapped={driver.Mapped} issued={driver.Issued} maxParticles={driver.MaxAirborne} maxGeometry={driver.Pieces} verts={driver.Upper} overflow={driver.Overflow}");
                     Check(active&&skills.Starts-previous==1&&!skills.Playing&&!motor.ActionsLocked&&Time.timeScale==1&&driver.Mapped,"single cast clears "+form);
-                    Check(damage>0&&damage<=new[]{835,1566,3273}[i]&&skills.Inflicted==damage&&realtimeStops>0&&skills.Contacts<=2&&skills.Impacts<=2,"damage receipts "+form+" at "+fps);
-                    Check(Mathf.Abs(SkillGauge.Value-new[]{.7f,.4f,0}[i])<.001f&&skills.Remaining(form)>0&&!original.IsPlaying&&!original.IsCharging,"resource and recovery "+form);
+                    Check(damage>0&&damage<=ComboDamage(form)+.01f&&Mathf.Abs(skills.Inflicted-damage)<.01f&&
+                        realtimeStops>0&&skills.Contacts<=2&&skills.Impacts<=2,"damage receipts "+form+" at "+fps);
+                    Check(PipsAre(i==0?7:10,i==1?4:10,i==2?0:10)&&SkillGauge.Value==1f&&
+                        skills.Remaining(form)>0&&!original.IsPlaying&&!original.IsCharging,"independent cost and recovery "+form);
                     Check(driver.Overflow==0&&driver.Upper>0&&driver.Issued>260&&driver.Pieces>0,"stroke capacity "+form);
                     if(i==0)Check(driver.Ghosts==3&&skills.Motion==Form.Return&&skills.Contacts==2,"manual two and three stamps");
                     casts++;
@@ -397,17 +414,17 @@ public sealed partial class FinalChapterProbe
         if(mode is "saber" or "saberRules")
         {
             yield return ResetPair(13,Form.Dash,false);
-            SkillGauge.Consume(player);
+            SkillGauge.Clear();
             int old=skills.Starts;
             foreach(Key key in orders)yield return Tap(key);
             yield return new WaitForSeconds(.3f);
-            Check(old==skills.Starts&&SkillGauge.Value==0,"empty gauge denies all");
+            Check(old==skills.Starts&&PipsAre(0,0,0)&&SkillGauge.Value==0,"empty gauges deny all");
             yield return ResetPair(13,Form.Dash);
             Press(orders[0]);yield return new WaitForSeconds(.965f);Press();
             Check(skills.Starts==old+1&&skills.Motion==Form.Dash&&skills.Drove>4.39f&&!skills.Playing&&
                 skills.Contacts==0&&skills.Impacts==0,"hold produces one whiff");
             yield return Tap(orders[0]);yield return new WaitForSeconds(.191f);
-            Check(skills.Starts==old+1&&Mathf.Abs(SkillGauge.Value-.7f)<.001f,"cooldown denies repeat");
+            Check(skills.Starts==old+1&&PipsAre(7,10,10)&&SkillGauge.Value==1f,"cooldown denies repeat");
             yield return ResetPair(2.76f,Form.Lotus);
             guard.Invulnerable=true;
             yield return Tap(orders[1]);
@@ -467,7 +484,7 @@ public sealed partial class FinalChapterProbe
             yield return Until(()=>motor.IsRolling&&motor.RollNormalizedTime>.839f,2,"last frames of roll");
             yield return Tap(orders[1]);
             yield return Until(()=>skills.Playing,1,"buffered cast after roll");
-            Check(skills.Playing&&skills.Motion==Form.Lotus&&Mathf.Abs(SkillGauge.Value-.1f)<.002f,"roll buffered into lotus");
+            Check(skills.Playing&&skills.Motion==Form.Lotus&&PipsAre(7,4,10)&&SkillGauge.Value==1f,"roll buffered into lotus");
             yield return Until(()=>!skills.Playing,4,"chain release");
             SkillGauge.Fill();
             yield return Until(()=>FreeToUse&&skills.Remaining(Form.Lotus)<=0,6,"start before death");

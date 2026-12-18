@@ -62,6 +62,7 @@ public class VillageOpening : MonoBehaviour
     Vector2 memoryShake;
     float memoryZoom = 1f;
     string subtitle;
+    AudioSource monologue;
     float subtitleReveal, subtitleAlpha;
     bool skippable, finished, pushing;
     GUIStyle subStyle, placeStyle;
@@ -176,6 +177,7 @@ public class VillageOpening : MonoBehaviour
     {
         if (finished) return;
         finished = true;
+        if (monologue) monologue.Stop();
         if (vcam != null) Destroy(vcam.gameObject);
         vcam = null;
         if (tpc != null && playerTf != null)
@@ -347,6 +349,9 @@ public class VillageOpening : MonoBehaviour
         subtitle = line;
         subtitleReveal = 0f;
         float seconds = 0.9f + line.Length * 0.11f;
+        DialogueVoice.PlayCue(gameObject, ref monologue, line);
+        if (monologue && monologue.clip && monologue.volume > 0f)
+            seconds = Mathf.Max(seconds, monologue.clip.length + 0.2f);
         for (float t = 0f; t < seconds; t += Time.deltaTime)
         {
             subtitleReveal = Mathf.Clamp01(t / (line.Length * 0.07f + 0.01f));

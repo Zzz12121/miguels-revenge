@@ -15,7 +15,7 @@ using UnityEngine.Playables;
 /// 模型是 Asset Store 的付費素材（Knife - Zombie Fisherman），repo 是公開的所以不放進 git：
 /// 放在 Resources/Creatures/ZombieFisherman（.gitignore 有寫）。沒有匯入就生不出來（Available = false）。
 /// </summary>
-public sealed class ZombieFisherman : MonoBehaviour, IDamageable
+public sealed class ZombieFisherman : MonoBehaviour, IDamageable, ISwordArtTarget
 {
     const string Root = "Creatures/ZombieFisherman/";
     const string PrefabPath = Root + "Prefabs/ZombieFisherman TwoHanded";
@@ -313,8 +313,14 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable
                 break;
             }
             case State.Hurt:
-                Move(knock, dt);
+                if (swordRecoil.Active && dt > 0f)
+                {
+                    Vector3 travel = swordRecoil.Advance(dt);
+                    Move(travel / dt, dt);
+                }
+                else Move(knock, dt);
                 knock = Vector3.MoveTowards(knock, Vector3.zero, dt * 14f);
+                if (swordRecoil.Active) break;
                 if (stateTime >= (stunFor > 0f ? stunFor : Mathf.Min(0.55f, ClipLength(Clip.Damage) * 0.6f)))
                 {
                     stunFor = 0f;
@@ -328,6 +334,11 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable
                 break;
             case State.Dead:
             {
+                if (swordRecoil.Active)
+                {
+                    transform.position += swordRecoil.AdvanceWithLift(dt);
+                    if (!swordRecoil.Active) transform.position = CalligraphyGeometry.Ground(transform.position, transform);
+                }
                 float lie = ClipLength(Clip.Death) + 1.2f;
                 if (stateTime > lie)
                 {
@@ -375,11 +386,20 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable
             float m = d.magnitude;
             if (m < 1.1f && m > 0.001f) horizontal += d / m * (1.1f - m) * 3f;
         }
-        verticalVel = body.isGrounded ? -2f : verticalVel - 20f * dt;
+        verticalVel = body.isGrounded && verticalVel <= 0f ? -2f : verticalVel - 20f * dt;
         body.Move((horizontal + Vector3.up * verticalVel) * dt);
     }
 
     // ---------------------------------------------------------------- 被打
+
+    SwordArtRecoil swordRecoil;
+    void ISwordArtTarget.ReceiveSwordArt(Vector3 delta, float lift)
+    {
+        if (state != State.Hurt || stunFor > 0f) return;
+        knock = Vector3.zero;
+        swordRecoil.Begin(delta, lift);
+        if (lift > 0f) verticalVel = Mathf.Sqrt(40f * lift);
+    }
 
     public void TakeDamage(float amount, Vector3 hitPoint)
     {
@@ -404,6 +424,7 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable
         Health = 0f;
         Play(Clip.Death, 0.1f, true);
         SetState(State.Dead);
+        swordRecoil = PlayerInkArts.DefeatRecoil(this);
         if (body != null) body.enabled = false;
         GameAudio.Play("SFX/dragon_roar", transform.position, 0.35f, 1.9f, 0.1f, 0.8f, 40f);
     }
@@ -449,6 +470,7 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable
     public void Retreat()
     {
         if (IsDead) return;
+        swordRecoil = default;
         IsDead = true;
         if (body != null) body.enabled = false;
         Play(Clip.Death, 0.2f, true);

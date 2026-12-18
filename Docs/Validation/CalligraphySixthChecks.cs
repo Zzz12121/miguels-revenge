@@ -230,7 +230,8 @@ public static class CalligraphySixthChecks
                 var starts=dragons.Select(d=>(Vector3)startField.GetValue(d)).ToArray();
                 if(count>1)
                 {
-                    Vector3 center=starts.Aggregate(Vector3.zero,(a,v)=>a+v)/count;
+                    // Dragons start at different distances along their paths. Bearings are relative to the player.
+                    Vector3 center=player.transform.position;
                     var angles=starts.Select(s=>Mathf.Repeat(Mathf.Atan2(s.z-center.z,s.x-center.x)*Mathf.Rad2Deg,360)).OrderBy(a=>a).ToArray();
                     for(int i=0;i<count;i++)Check(Mathf.Abs(Mathf.Repeat(angles[(i+1)%count]-angles[i],360)-360f/count)<.1f,"Uneven spawn angles");
                 }

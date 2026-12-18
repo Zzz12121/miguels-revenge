@@ -1,273 +1,1109 @@
-# profile	中文（{...} = 會變的部分）	English
+# profile	中文（{...} = 會變的部分）	日本語
 # ---------- 賣花的姑娘 ----------
-woman	這些是後山摘的野花，要不要買一枝？	These wildflowers are from the hills out back. Would you like one?
-player	@很漂亮，不過帶在身上會被壓壞的。	They're lovely, but they'd get crushed if I carried one.
-woman	櫻花開的時候，山腳那排最好看喔。	When the cherry trees bloom, the row at the foot of the hill is the prettiest.
-woman	再多走兩條街就賣完了。	Two more streets and I'll be sold out.
+florist	這些是後山摘的野花，要不要買一枝？	裏山で摘んだ野の花です。一本いかがですか？
+player	@很漂亮，不過帶在身上會被壓壞的。	きれい。でも、持ち歩いたら潰れちゃいそう。
+florist	櫻花開的時候，山腳那排最好看喔。	桜の季節なら、山のふもとの並木が一番ですよ。
+florist	再多走兩條街就賣完了。	あと二筋も回れば、売り切れそうね。
 # ---------- 宅院的家僕 ----------
-man	這座院子每天都要掃一遍，落櫻再美也是工作啊。	This courtyard has to be swept every day. Falling petals are pretty, but they're still work.
-player	@辛苦了。村長在家嗎？	Thanks for your hard work. Is the village chief home?
-man	村長大人在主屋前面，有事可以直接跟他說。	The chief is in front of the main house. You can speak with him directly.
-man	掃不完，真的掃不完。	It never ends. It really never ends.
+man	這座院子每天都要掃一遍，落櫻再美也是工作啊。	この庭、毎日掃くんです。散る桜はきれいでも、掃く身にはねえ。
+player	@辛苦了。村長在家嗎？	お疲れさまです。村長さんはいらっしゃいますか？
+man	村長大人在主屋前面，有事可以直接跟他說。	村長なら母屋の前ですよ。ご用でしたら、直接どうぞ。
+man	掃不完，真的掃不完。	掃いても掃いても、きりがないなあ。
 # ---------- 村長 ----------
-oldman	歡迎來到寒舍。這村子靠海吃海，靠山吃山：南邊的海養活了漁夫，北邊的竹林供我們蓋房子、做魚簍。	Welcome to my humble home. We live off the sea and the mountain. The sea to the south feeds our fishermen, and the bamboo to the north builds our houses and baskets.
-oldman	這棟老宅是祖上傳下來的，村裡有事大家都會來這裡商量。後山的祠堂供奉著玄清道人，保佑著全村，有空就上去拜一拜吧。	This old house was handed down from my ancestors. When something happens, the village gathers here. The shrine on the hill honors Master Xuanqing, who protects us all. Pay your respects when you can.
-oldman	後院那扇老門從我爺爺那一代就鎖著了，鑰匙在石階上那位僧侶身上。他說時候到了自然會開。	The old gate in the back has been locked since my grandfather's time. The monk on the stone steps holds the key. He says it will open when the time is right.
-oldman	年輕人，腳步放慢點，好好看看這村子。	Slow down, young one. Take a good look at this village.
-oldman	歡迎來到寒舍，我是這座漁村的村長。看你的樣子，是從海的那邊來的吧？先坐，聽我這老頭子說說村子的往事。	Welcome to my humble home. I'm the chief of this fishing village. You look like you came from across the sea. Sit down, and let an old man tell you this village's story.
-oldman	四十年前，村子外海住著一條海龍。每到秋天就掀起大浪，出海的船一艘接一艘沉下去，沒有人敢再出港。	Forty years ago, a sea dragon lived off our coast. Every autumn it raised great waves. Boat after boat went down, until no one dared to leave the harbor.
-oldman	那年來了一位雲遊的道人，叫做玄清。他一個人站上浪頭，跟海龍鬥了一整夜，一劍把牠逼回了深海。	That year, a wandering Taoist named Xuanqing arrived. He stood alone upon the waves, fought the dragon all night long, and drove it back into the deep with a single sword.
-player	@一個人鬥了一整夜……好厲害的人。	All night, by himself... What a man.
-oldman	村人擺酒謝他，他喝得大醉，笑說這裡的魚好吃、酒也好喝，乾脆在此終老。從那以後，村子過了好多年太平日子。	The villagers threw him a feast. He got roaring drunk and laughed that the fish and the wine were so good, he'd just grow old here. After that, we had many peaceful years.
-oldman	直到有一夜，後山的地裂開了，一條百足巨蟲破土而出。道人跟牠鬥到天快亮，終究……還是倒下了。	Until one night, the ground behind the hill split open, and a giant centipede burst out. The Taoist fought it until nearly dawn... but in the end, he fell.
-oldman	更怪的是，天還沒亮，一群穿黑衣的人趁亂闖進村子，抬走了道人的遺體，往東邊去了。從此再也沒有人見過他們。	Stranger still, before sunrise, a band of men in black slipped into the village, carried off his body, and headed east. No one has seen them since.
-player	@黑衣人……他們是什麼人？	Men in black... Who are they?
-oldman	我們在山上蓋了祠堂供奉道人。他留下的四幅畫和一首詩，就收在祠堂裡；想知道得更清楚，就上去看看吧。	We built a shrine on the hill in his honor. His four paintings and one poem are kept there. If you want to know more, go take a look.
-oldman	你在村裡能做的事不少：後山竹林石階兩旁長著草藥，靠近就能採，拿去給藥師煎成藥水。他的藥鋪在主街東邊第一排，門口擺著藥缽。	There's plenty to do here. Herbs grow beside the stone steps in the bamboo grove. Pick them, and the apothecary will brew them into potions. His shop is in the first row east of the main street, with a mortar by the door.
-oldman	沿著主街往北，穿過鳥居、爬上石階，就是山上的祠堂。守祠的師父會帶你進後山的習武場——用拉索盪過深溝，跟會動的木樁人偶過招。	Follow the main street north, through the torii gate and up the steps, and you'll reach the shrine. Its keeper will take you to the training grounds, where you swing across a ravine and spar with moving wooden dummies.
-oldman	石階上那位僧侶，身手可不簡單。等你把習武場走完，他自然會來試試你。	The monk on the stone steps is no ordinary fighter. Once you've finished the training grounds, he'll come test you himself.
-oldman	還有我這宅院後面那扇老門，從我爺爺那一代就鎖著了，鑰匙在僧侶身上。聽說門的另一邊……就是那群黑衣人的道場。	And the old gate behind my house has been locked since my grandfather's day. The monk has the key. They say that on the other side... lies the dojo of those men in black.
-player	@我會去看看的。	I'll go see for myself.
-oldman	想再聽一次往事，隨時來找我。	If you want to hear the story again, come find me anytime.
-oldman	後院的門鎖已經開了。門很重，用力推開它。	The back gate is unlocked now. It's heavy, so push hard.
-oldman	……替我們把道人帶回家吧。	...Please, bring our Taoist home.
-player	@我答應你。	I promise.
-oldman	畫看完了、僧侶也認可你了？那就去習武場找他，請他打開我家後院的那扇門。	You've seen the paintings, and the monk approves of you? Then find him at the training grounds, and ask him to open my back gate.
-oldman	還沒上山的話，就沿著主街往北，穿過鳥居爬上石階，去祠堂找守祠的師父。	If you haven't gone up the hill yet, follow the main street north, through the torii and up the steps, and find the shrine keeper.
-oldman	路上累了，就採點草藥去找藥師換藥水。	If you get tired along the way, pick some herbs and trade them with the apothecary for potions.
-oldman	習武場練得怎麼樣了？{left}。	How's your training going? There's still some left to do.
-oldman	掉進溝裡也別灰心，道人當年也是這樣練過來的。	Don't lose heart if you fall into the ravine. The Taoist trained the same way.
-oldman	僧侶在習武場等你過招。他會輕功，還會點穴，被點中了可是一陣子動不了，小心點。	The monk is waiting to spar with you. He can leap like the wind, and strike pressure points that freeze you in place. Be careful.
-oldman	祠堂裡道人的畫和詩，還有 {n} 份沒看。看完再去找僧侶吧。	There are still some of the Taoist's paintings and poems you haven't read at the shrine. Read them, then go see the monk.
-oldman	要再聽一次村子的往事嗎？	Would you like to hear the village's story again?
-player	@請村長再說一次	Please tell it once more.
-player	@不用了	No, thank you.
-oldman	好，有事再來找我。	All right. Come see me if you need anything.
+chief	歡迎來到寒舍。這村子靠海吃海，靠山吃山：南邊的海養活了漁夫，北邊的竹林供我們蓋房子、做魚簍。	よく来なさった。この村は海と山に養われておる。南の海で魚をとり、北の竹で家を建て、びくを編むんじゃ。
+chief	這棟老宅是祖上傳下來的，村裡有事大家都會來這裡商量。後山的祠堂供奉著玄清道人，保佑著全村，有空就上去拜一拜吧。	ここは先祖代々の家でな。村の寄り合いもここじゃ。裏山のおやしろには村の守り神、げんせい様をお祀りしておる。お参りしていきなされ。
+chief	後院那扇老門從我爺爺那一代就鎖著了，鑰匙在石階上那位僧侶身上。他說時候到了自然會開。	裏庭の古い門は、わしのじいさまの代から閉まったままじゃ。鍵は石段のお坊さまが持っとる。時が来れば開くそうじゃよ。
+chief	年輕人，腳步放慢點，好好看看這村子。	若いの、少し足を緩めて、村をよく見ていきなされ。
+chief	歡迎來到寒舍，我是這座漁村的村長。看你的樣子，是從海的那邊來的吧？先坐，聽我這老頭子說說村子的往事。	よく来なさった。わしはこの漁村の村長じゃ。海の向こうから来たんじゃな？ さあ座って、この年寄りの昔話でも聞いておくれ。
+chief	四十年前，村子外海住著一條海龍。每到秋天就掀起大浪，出海的船一艘接一艘沉下去，沒有人敢再出港。	四十年前、この沖に海の竜がおった。秋になるたび大波を起こし、船は次々に沈んだ。とうとう誰も港を出られなくなってな。
+chief	那年來了一位雲遊的道人，叫做玄清。他一個人站上浪頭，跟海龍鬥了一整夜，一劍把牠逼回了深海。	そこへ旅の道士、げんせい様が現れた。たった一人で波の上に立ち、ひと晩中竜と戦い、一太刀で深い海へ追い返したんじゃ。
+player	@一個人鬥了一整夜……好厲害的人。	たった一人で、夜通し……すごい人ね。
+chief	村人擺酒謝他，他喝得大醉，笑說這裡的魚好吃、酒也好喝，乾脆在此終老。從那以後，村子過了好多年太平日子。	村人が礼に酒を振る舞うと、すっかり酔ってな。魚もうまい、酒もうまい、ここで骨を埋めようと笑った。それから長いこと、村は平和じゃった。
+chief	直到有一夜，後山的地裂開了，一條百足巨蟲破土而出。道人跟牠鬥到天快亮，終究……還是倒下了。	ところがある晩、裏山の地が裂け、巨大なムカデが這い出た。げんせい様は夜明け近くまで戦ったが、とうとう……力尽きたんじゃ。
+chief	更怪的是，天還沒亮，一群穿黑衣的人趁亂闖進村子，抬走了道人的遺體，往東邊去了。從此再也沒有人見過他們。	妙なことに、夜が明けぬうちに黒ずくめの連中が騒ぎに紛れて村に押し入り、ご遺体を担いで東へ去った。それっきり、誰も姿を見とらん。
+player	@黑衣人……他們是什麼人？	黒ずくめの連中……何者なの？
+chief	我們在山上蓋了祠堂供奉道人。他留下的四幅畫和一首詩，就收在祠堂裡；想知道得更清楚，就上去看看吧。	わしらは山におやしろを建てて、げんせい様をお祀りした。残された四枚の絵と一編の詩もそこにある。詳しく知りたければ、行ってごらん。
+chief	你在村裡能做的事不少：後山竹林石階兩旁長著草藥，靠近就能採，拿去給藥師煎成藥水。他的藥鋪在主街東邊第一排，門口擺著藥缽。	村でできることは多いぞ。裏山の竹林で石段の両脇に生えた薬草を摘んで、薬屋に持っていけば煎じてくれる。大通りの東側、最初の家並みじゃ。店先の薬鉢が目印じゃよ。
+chief	沿著主街往北，穿過鳥居、爬上石階，就是山上的祠堂。守祠的師父會帶你進後山的習武場——用拉索盪過深溝，跟會動的木樁人偶過招。	大通りを北へ、鳥居をくぐって石段を登ればおやしろじゃ。そこの守り人が裏山の稽古場へ案内してくれる。縄で深い溝を越えたり、動く木人と手合わせしたりできるぞ。
+chief	石階上那位僧侶，身手可不簡單。等你把習武場走完，他自然會來試試你。	石段のお坊さまは、相当な腕前じゃ。稽古場をひと通り終えたら、おぬしの腕も試しに来るじゃろう。
+chief	還有我這宅院後面那扇老門，從我爺爺那一代就鎖著了，鑰匙在僧侶身上。聽說門的另一邊……就是那群黑衣人的道場。	それと裏庭の古い門じゃが、わしのじいさまの代から閉じたままで、鍵はお坊さまが持っとる。門の向こうには……あの黒ずくめの連中の道場があるそうじゃ。
+player	@我會去看看的。	行ってみます。
+chief	想再聽一次往事，隨時來找我。	また昔話が聞きたくなったら、いつでもおいで。
+chief	後院的門鎖已經開了。門很重，用力推開它。	裏庭の門の鍵はもう開いとる。重いから、力いっぱい押すんじゃぞ。
+chief	……替我們把道人帶回家吧。	どうか、げんせい様を連れて帰っておくれ。
+player	@我答應你。	約束します。
+chief	畫看完了、僧侶也認可你了？那就去習武場找他，請他打開我家後院的那扇門。	絵も見たし、お坊さまにも認められたのか？ なら稽古場へ行って、うちの裏庭の門を開けてもらいなされ。
+chief	還沒上山的話，就沿著主街往北，穿過鳥居爬上石階，去祠堂找守祠的師父。	まだ山へ行っとらんのなら、大通りを北へ進み、鳥居をくぐって石段を登りなさい。おやしろの守り人に会えるぞ。
+chief	路上累了，就採點草藥去找藥師換藥水。	道中疲れたら、薬草を摘んで、薬屋で薬と替えてもらいなされ。
+chief	習武場練得怎麼樣了？{left}。	稽古はどうじゃ？ まだやり残したことがあるようじゃな。
+chief	掉進溝裡也別灰心，道人當年也是這樣練過來的。	溝に落ちても気を落とすでないぞ。げんせい様もそうやって腕を磨いたんじゃ。
+chief	僧侶在習武場等你過招。他會輕功，還會點穴，被點中了可是一陣子動不了，小心點。	稽古場でお坊さまが待っておる。あの方は身が軽いうえに、つぼを突いてくる。しばらく身動きが取れなくなるから、気をつけなされ。
+chief	祠堂裡道人的畫和詩，還有 {n} 份沒看。看完再去找僧侶吧。	おやしろの絵と詩に、まだ見ておらんものがあるぞ。全部見てからお坊さまに会いに行くんじゃ。
+chief	要再聽一次村子的往事嗎？	村の昔話を、もう一度聞くかね？
+player	@請村長再說一次	村長さん、もう一度お願いします。
+player	@不用了	いえ、大丈夫です。
+chief	好，有事再來找我。	うむ。用があればまたおいで。
 # ---------- 守祠的師父 ----------
-oldman	想好了嗎？	Have you made up your mind?
-oldman	這座祠堂供奉的是玄清道人。地上散著他留下的四幅古畫和一首詩，混在村民寄放的書裡，你可以撿起來看看。	This shrine honors Master Xuanqing. His four old paintings and a poem are scattered on the floor among the villagers' books. Pick them up and have a look.
-oldman	我身後的門通往後山的習武場，是道人當年親手開闢的：東邊有一道深溝，只能靠拉索抓著懸空的木條盪過去；西邊的木樁人偶，打一下就會活過來跟你過招。	The door behind me leads to the training grounds the Taoist built himself. To the east is a deep ravine you can only cross by swinging from hanging beams. To the west are wooden dummies that come alive when you strike them.
-player	@會動的木頭人？聽起來很有意思。	Wooden dummies that move? Sounds interesting.
-oldman	木人、橫木、古畫，你都看過了，連僧侶都認可了你。	The dummies, the beams, the paintings. You've done them all, and even the monk approves of you.
-oldman	去找僧侶吧，他就在習武場裡。村長家後院那扇門通往黑衣人的道場，鑰匙在他那裡。	Go find the monk in the training grounds. The gate behind the chief's house leads to the dojo of the men in black, and he holds the key.
-oldman	僧侶在習武場裡等你。他可不像木頭人那樣只會推人，小心點。	The monk is waiting for you in the training grounds. He does more than push like the dummies. Be careful.
-oldman	要進入習武場嗎？	Will you enter the training grounds?
-player	@進入習武場	I'll go in.
-player	@先不用	Not yet.
-oldman	也好。想好了再來找我。	Very well. Come back when you're ready.
-oldman	後門開了。練拉索：按 {key} 瞄準，點左鍵鎖定木條，再把滾輪往上滾，就能把自己拉過去。掉進溝裡就從起點重來。	The back door is open. To use the tether, aim, lock onto a beam, then scroll up to pull yourself across. If you fall into the ravine, start over from the beginning.
-oldman	木頭人會用雙手推你，看到它把雙手往後收，就是要推了，趕快舉盾或翻滾。在院子裡你不會被打倒，儘管放手練。	The dummies shove with both hands. When they pull their arms back, they're about to push, so block or roll. You can't be knocked out in the yard, so train as hard as you like.
+keeper	想好了嗎？	心は決まったかね？
+keeper	這座祠堂供奉的是玄清道人。地上散著他留下的四幅古畫和一首詩，混在村民寄放的書裡，你可以撿起來看看。	ここにお祀りしているのは、げんせい様だ。村人から預かった書物に交じって、あの方が残した四枚の古い絵と一編の詩が床にある。手に取って見るといい。
+keeper	我身後的門通往後山的習武場，是道人當年親手開闢的：東邊有一道深溝，只能靠拉索抓著懸空的木條盪過去；西邊的木樁人偶，打一下就會活過來跟你過招。	後ろの門の先は、あの方が自ら開いた裏山の稽古場だ。東の深い溝は、宙に浮いた横木に縄を掛けて渡る。西の木人は、一度たたけば動き出して相手をしてくれる。
+player	@會動的木頭人？聽起來很有意思。	動く木人？ 面白そうね。
+keeper	木人、橫木、古畫，你都看過了，連僧侶都認可了你。	木人も、横木も、古い絵も、すべて見たね。あのお坊さまにも認められたか。
+keeper	去找僧侶吧，他就在習武場裡。村長家後院那扇門通往黑衣人的道場，鑰匙在他那裡。	稽古場でお坊さまを訪ねなさい。村長の裏庭から黒ずくめの者たちの道場へ通じる門、その鍵を持っているのはあの方だ。
+keeper	僧侶在習武場裡等你。他可不像木頭人那樣只會推人，小心點。	稽古場でお坊さまが待っているよ。木人のように押すだけじゃない。気をつけなさい。
+keeper	要進入習武場嗎？	稽古場に入るかね？
+player	@進入習武場	稽古場に入ります。
+player	@先不用	今はやめておきます。
+keeper	也好。想好了再來找我。	いいだろう。決まったらまたおいで。
+keeper	後門開了。練拉索：按 {key} 瞄準，點左鍵鎖定木條，再把滾輪往上滾，就能把自己拉過去。掉進溝裡就從起點重來。	裏門を開けたよ。まずは縄を構えて狙いをつけ、左クリックで横木を捉えなさい。ホイールを上に回せば渡れる。落ちたら最初からやり直しだ。
+keeper	木頭人會用雙手推你，看到它把雙手往後收，就是要推了，趕快舉盾或翻滾。在院子裡你不會被打倒，儘管放手練。	木人が両手を引いたら、突き飛ばす合図だ。盾を構えるか、転がってかわしなさい。この庭で命を落とすことはない。思いきりやるといい。
 # ---------- 僧侶 ----------
-man	門鎖已經解開了，就在村長家的後院，推開它就能過去。此去保重，阿彌陀佛。	The lock is open. It's in the chief's back garden. Push it open and go through. Take care on your journey. Amitabha.
-man	木人、橫木都難不倒你。不過木頭人不會還手——讓貧僧親自試試你的身手。	The dummies and the beams were no trouble for you. But dummies don't fight back. Let this humble monk test you himself.
-player	@請大師手下留情。	Please go easy on me, master.
-man	看到我抬手就舉盾或翻滾，等我出完招露出空檔再還手。沒有空檔就打過來，我可是會擋的。	When I raise my hand, block or roll. Wait for an opening after my attack, then strike back. Attack without an opening, and I will block.
-man	還有，小心我的點穴：被點中了，可是會有一陣子動彈不得。	And watch out for my pressure point strike. If it lands, you won't be able to move for a while.
-man	好身手。不過光有身手還不夠，你得知道自己要面對的是什麼。	Well fought. But skill alone isn't enough. You need to know what you're up against.
-player	@我要面對的是什麼？	What am I up against?
-man	祠堂地上的古畫和詩還有 {n} 份沒看，看完再來找我。	There are still paintings and poems at the shrine you haven't read. Read them, then come back to me.
-man	身手過了貧僧這關，畫和詩也都看過了。你知道道人最後怎麼了吧。	You've passed my test, and read the paintings and the poem. So you know what became of the Taoist.
-man	那群黑衣人把道人的遺骨帶進了他們的道場。村長家後院有一扇老門通往那裡，鑰匙一直在我身上。	The men in black took his remains into their dojo. An old gate behind the chief's house leads there, and I've kept the key all along.
-player	@那就請大師把門打開吧。	Then please, master, open the gate.
-man	石階一共九十多階，每走一階，心就靜一分。	There are over ninety steps. With each one, the heart grows a little calmer.
-player	@我只覺得腿越來越酸。	All I feel is my legs getting sore.
-man	山頂的祠堂供奉著玄清道人，裡面的師父會告訴你該做什麼。	The shrine at the top honors Master Xuanqing. The keeper there will tell you what to do.
-man	山上的祠堂清幽，竹林的風聲很好聽。	The shrine on the hill is peaceful. The wind in the bamboo is lovely.
-man	阿彌陀佛。	Amitabha.
-man	村長家後院那扇門由我看管，不過現在還不能為你打開：{rest}。	I keep watch over the chief's back gate, but I can't open it for you yet. You still have things to do.
-man	要跟僧侶過招嗎？	Will you spar with the monk?
-player	@請大師指教	Please teach me, master.
-player	@再等等	Let me wait a bit.
-man	不急，準備好了再來。	There's no hurry. Come back when you're ready.
-man	好，來回 {n} 招。出招吧！	Good. A few rounds, then. Show me what you've got!
-man	要打開村長家後院通往道場的門嗎？	Shall I open the gate behind the chief's house, the one that leads to the dojo?
-player	@請大師開門	Please open the gate, master.
-man	準備好了再來，貧僧就在這裡等你。	Come back when you're ready. I'll be waiting right here.
-man	門鎖已經解開了，就在村長家的後院。門很重，用力推開它，去把道人的遺骨帶回來吧。阿彌陀佛。	The lock is open, in the chief's back garden. The gate is heavy, so push hard. Go, and bring back the Taoist's remains. Amitabha.
+monk	門鎖已經解開了，就在村長家的後院，推開它就能過去。此去保重，阿彌陀佛。	村長宅の裏庭の門は、もう鍵を開けてあります。押してお通りなさい。どうかお気をつけて。南無阿弥陀仏。
+monk	木人、橫木都難不倒你。不過木頭人不會還手——讓貧僧親自試試你的身手。	木人も横木も、もはや難なくこなせるようですな。ですが、木人は技を返しません。次は拙僧がお相手いたしましょう。
+player	@請大師手下留情。	どうか、お手柔らかに。
+monk	看到我抬手就舉盾或翻滾，等我出完招露出空檔再還手。沒有空檔就打過來，我可是會擋的。	拙僧が手を上げたら、盾を構えるか、転がってかわすのです。技を出し切った隙を狙いなさい。隙もないまま打ち込めば、受け止めますぞ。
+monk	還有，小心我的點穴：被點中了，可是會有一陣子動彈不得。	それと、つぼを突く技にご用心。受ければしばらく動けませんぞ。
+monk	好身手。不過光有身手還不夠，你得知道自己要面對的是什麼。	見事な腕前です。されど腕だけでは足りませぬ。これから何と向き合うのか、知っておかねば。
+player	@我要面對的是什麼？	私が向き合うものって？
+monk	祠堂地上的古畫和詩還有 {n} 份沒看，看完再來找我。	おやしろの床にある絵と詩に、まだご覧になっていないものがあります。すべて見てから、またおいでなさい。
+monk	身手過了貧僧這關，畫和詩也都看過了。你知道道人最後怎麼了吧。	拙僧の試練を越え、絵と詩もすべてご覧になった。あの方の最期はご存じですね。
+monk	那群黑衣人把道人的遺骨帶進了他們的道場。村長家後院有一扇老門通往那裡，鑰匙一直在我身上。	黒ずくめの者たちは、あの方のご遺骨を道場へ運びました。村長宅の裏庭には、そこへ通じる古い門があります。鍵はずっと拙僧が預かっております。
+player	@那就請大師把門打開吧。	なら、どうか門を開けてください。
+monk	石階一共九十多階，每走一階，心就靜一分。	この石段は九十段あまり。一段登るたびに、心が静まってゆくものです。
+player	@我只覺得腿越來越酸。	私、足がどんどん重くなるだけなんだけど。
+monk	山頂的祠堂供奉著玄清道人，裡面的師父會告訴你該做什麼。	山頂のおやしろには、げんせい様が祀られています。そこで守り人に、何をすべきかお尋ねなさい。
+monk	山上的祠堂清幽，竹林的風聲很好聽。	山のおやしろは静かで、竹林を渡る風の音が心地よいものです。
+monk	阿彌陀佛。	なむあみだぶつ。
+monk	村長家後院那扇門由我看管，不過現在還不能為你打開：{rest}。	村長宅の裏門は拙僧が預かっておりますが、まだお開けできませぬ。先に済ませることがおありでしょう。
+monk	要跟僧侶過招嗎？	拙僧と手合わせなさいますか？
+player	@請大師指教	ご指導、お願いします。
+player	@再等等	もう少し待ってください。
+monk	不急，準備好了再來。	急ぐことはありません。準備ができたらおいでなさい。
+monk	好，來回 {n} 招。出招吧！	よろしい。では、ひと勝負。参られよ！
+monk	要打開村長家後院通往道場的門嗎？	村長宅の裏庭から道場へ通じる門を、開きましょうか？
+player	@請大師開門	門を開けてください。
+monk	準備好了再來，貧僧就在這裡等你。	支度が整ったらおいでなさい。拙僧はここで待っております。
+monk	門鎖已經解開了，就在村長家的後院。門很重，用力推開它，去把道人的遺骨帶回來吧。阿彌陀佛。	村長宅の裏門の鍵を開けました。重い門です。力いっぱい押して、あの方のご遺骨をお連れください。南無阿弥陀仏。
 # ---------- 藥師 ----------
-man	哦？是新面孔。我是村裡的藥師，鋪子裡的藥都是我自己磨、自己煎的。	Oh? A new face. I'm the village apothecary. I grind and brew every medicine in this shop myself.
-player	@你的左手怎麼了？	What happened to your left arm?
-man	這左手啊，前陣子上山採藥摔了一跤，到現在還抬不起來，只好用一隻手磨藥，慢是慢了點。	This arm? I took a fall gathering herbs on the hill a while back. I still can't lift it, so I grind with one hand. It's a bit slow.
-player	@那採藥的事就交給我吧。	Then leave the herb gathering to me.
-man	所以後山的草藥就得靠你了：竹林的石階兩旁長著草藥，靠近按 E 就能採。拿來給我，我幫你煎成藥。	Then I'm counting on you. Herbs grow beside the stone steps in the bamboo grove. Bring them to me, and I'll brew them into medicine.
-man	治癒藥水要四株草藥，精力藥水三株。看看需要什麼吧。	A healing potion takes four herbs. A stamina potion takes three. See what you need.
-man	草藥帶來了嗎？爐子上的藥可不能斷火。	Did you bring herbs? I can't let the fire under that pot go out.
-player	@帶來了，你看看。	I brought some. Take a look.
-man	這隻手再過一陣子應該就能動了……醫者難自醫啊。	This arm should move again before long... A healer can't easily heal himself.
-man	想要什麼？	What do you need?
-man	成交！治癒藥水一瓶。	Deal! One healing potion.
-man	成交！精力藥水一瓶。	Deal! One stamina potion.
-man	{res}不夠喔，{item}要 {n} 株{res}。	You don't have enough herbs for that one.
-man	等等，先別走。我把剛磨好的藥倒一瓶給你。	Wait, don't go yet. Let me pour you a bottle of the medicine I just ground.
-man	喝了吧。藥效撐不了太久，趁身子還熱著，去把場子討回來。	Drink up. It won't last long, so while your blood is still hot, go win back what you lost.
-player	@……身體裡像有火在燒。	It's like a fire is burning inside me.
+herbalist	哦？是新面孔。我是村裡的藥師，鋪子裡的藥都是我自己磨、自己煎的。	おや、初めて見る顔だね。私は村の薬屋だよ。ここの薬は、全部自分で挽いて煎じているんだ。
+player	@你的左手怎麼了？	その左手、どうしたんですか？
+herbalist	這左手啊，前陣子上山採藥摔了一跤，到現在還抬不起來，只好用一隻手磨藥，慢是慢了點。	これかい？ この前、山へ薬草を採りに行って転んでね。まだ腕が上がらないから、片手で薬を挽いてるんだ。少々時間がかかるけどね。
+player	@那採藥的事就交給我吧。	じゃあ、薬草集めは私に任せて。
+herbalist	所以後山的草藥就得靠你了：竹林的石階兩旁長著草藥，靠近按 E 就能採。拿來給我，我幫你煎成藥。	裏山の薬草は君が頼りだ。竹林の石段の両脇に生えてるから、近づいてイーキーで摘んでおいで。持ってきてくれたら、薬を煎じてあげるよ。
+herbalist	治癒藥水要四株草藥，精力藥水三株。看看需要什麼吧。	傷薬には薬草が四株、活力の薬には三株だ。何が要るか見ておくれ。
+herbalist	草藥帶來了嗎？爐子上的藥可不能斷火。	薬草は持ってきたかい？ 薬を煎じる火は絶やせないんだ。
+player	@帶來了，你看看。	持ってきました。見てください。
+herbalist	這隻手再過一陣子應該就能動了……醫者難自醫啊。	もうしばらくすれば、この手も動くはずだが……医者の不養生とはよく言ったものだ。
+herbalist	想要什麼？	何が要るんだい？
+herbalist	成交！治癒藥水一瓶。	まいど。傷薬を一本だね。
+herbalist	成交！精力藥水一瓶。	まいど。活力の薬を一本だね。
+herbalist	{res}不夠喔，{item}要 {n} 株{res}。	薬草が足りないね。必要な数を、もう一度確かめておくれ。
+herbalist	等等，先別走。我把剛磨好的藥倒一瓶給你。	待った、まだ行かないでくれ。挽きたての薬を一本、分けてあげよう。
+herbalist	喝了吧。藥效撐不了太久，趁身子還熱著，去把場子討回來。	さあ飲んで。効き目は長く続かない。体が熱いうちに、借りを返しておいで。
+player	@……身體裡像有火在燒。	体の中で、火が燃えてるみたい。
 # ---------- 散步的老奶奶 ----------
-oldwoman	我每天都到村長家門口走走，年輕時那棵大櫻花就已經在院子裡了。	I walk past the chief's gate every day. That big cherry tree was already in his garden when I was young.
-player	@那棵櫻花一定很老了。	That tree must be very old.
-oldwoman	人老了，走慢點也好。	When you get old, walking slowly is just fine.
+oldwoman	我每天都到村長家門口走走，年輕時那棵大櫻花就已經在院子裡了。	毎日、村長さんの門まで散歩してるの。庭の大きな桜は、私が若い頃からあそこにあったのよ。
+player	@那棵櫻花一定很老了。	じゃあ、ずいぶん年を重ねた桜なんですね。
+oldwoman	人老了，走慢點也好。	年を取ったら、ゆっくり歩くのもいいものよ。
 # ---------- 賣魚的阿伯 ----------
-man	新鮮的鯛魚喔——今早才上岸的！	Fresh sea bream! Landed just this morning!
-player	@聞起來真的很新鮮。	It really does smell fresh.
-man	我每天從街頭走到街尾，村裡誰家晚上吃什麼我都知道。	I walk this street end to end every day. I know what every family is having for dinner.
-man	今天的魚賣得差不多囉。	I've sold almost all my fish today.
+fishseller	新鮮的鯛魚喔——今早才上岸的！	活きのいい鯛だよ！ 今朝揚がったばかりだ！
+player	@聞起來真的很新鮮。	ほんと、新鮮な香りがする。
+fishseller	我每天從街頭走到街尾，村裡誰家晚上吃什麼我都知道。	毎日、通りの端から端まで歩くからな。どの家の晩飯が何かまで分かるんだ。
+fishseller	今天的魚賣得差不多囉。	今日の魚も、あらかた売れたよ。
 # ---------- 年輕漁夫 ----------
-man	昨天出海網子被礁石勾破了，得趁太陽好的時候趕快補起來。	My net got torn on the rocks yesterday. I have to mend it while the sun's still out.
-player	@要幫忙嗎？	Need a hand?
-man	沙灘盡頭的礁石區水很淺，可以走過去，但再往外就不行了——那邊可是真正的外海。	The water's shallow by the rocks at the end of the beach, so you can wade out. But don't go any farther. Beyond that is the open sea.
-player	@知道了，我不會走太遠。	Got it. I won't go too far.
-man	這破洞比我想的還大……	This hole is bigger than I thought...
+youngman	昨天出海網子被礁石勾破了，得趁太陽好的時候趕快補起來。	昨日、沖の岩に網を引っかけて破いちまってさ。日が出てるうちに直さないと。
+player	@要幫忙嗎？	手伝おうか？
+youngman	沙灘盡頭的礁石區水很淺，可以走過去，但再往外就不行了——那邊可是真正的外海。	浜の端の岩場なら浅いから歩いて行けるよ。けど、その先は駄目だ。そこからはもう外海だからね。
+player	@知道了，我不會走太遠。	分かった。遠くまでは行かないよ。
+youngman	這破洞比我想的還大……	思ったより、でかい穴だなあ。
 # ---------- 挑水的婦人 ----------
-woman	海風把衣服吹得真快乾。你是來買魚的嗎？	The sea breeze dries the laundry so fast. Are you here to buy fish?
-player	@不是，我在找路。	No, I'm looking for my way.
-woman	從這條海岸路一直往東走，就能走到村長家門口。	Follow this coast road east, and you'll reach the chief's gate.
-woman	水缸快見底了，得再跑一趟。	The water jar's almost empty. I need to make another trip.
+woman	海風把衣服吹得真快乾。你是來買魚的嗎？	潮風のおかげで洗濯物がすぐ乾くわ。あら、お魚を買いに来たの？
+player	@不是，我在找路。	いえ、ちょっと道を探してて。
+woman	從這條海岸路一直往東走，就能走到村長家門口。	この海沿いの道をずっと東へ行くと、村長さんの家の前に出るわよ。
+woman	水缸快見底了，得再跑一趟。	水がめがもう空だわ。もう一往復しなきゃ。
 # ---------- 茶屋老闆娘 ----------
-woman	歡迎光臨！走累了就在紅傘下坐坐吧。	Welcome! If you're tired, have a seat under the red umbrella.
-player	@謝謝。我想先在村裡四處看看。	Thank you. I'd like to look around the village first.
-woman	這條街往東西兩邊走，就是村裡的三排老屋。掛著暖簾的都是店家，紅燈籠的那家酒特別好喝。	East and west along this street are the village's three rows of old houses. The ones with curtains are shops, and the one with the red lantern has wonderful sake.
-player	@酒就先不了，我還有事要辦。	I'll skip the sake for now. I have things to do.
-woman	茶還熱著呢，慢慢來。	The tea's still hot. Take your time.
+teahouse	歡迎光臨！走累了就在紅傘下坐坐吧。	いらっしゃい！ 歩き疲れたら、赤い傘の下で休んでいってね。
+player	@謝謝。我想先在村裡四處看看。	ありがとう。先に村を見て回りたいの。
+teahouse	這條街往東西兩邊走，就是村裡的三排老屋。掛著暖簾的都是店家，紅燈籠的那家酒特別好喝。	この通りの東と西に、古い家並みが三列あるの。のれんが出ていればお店よ。赤ちょうちんのお店は、特にお酒が美味しいわ。
+player	@酒就先不了，我還有事要辦。	お酒はまた今度。まだやることがあるから。
+teahouse	茶還熱著呢，慢慢來。	お茶はまだ熱いわよ。ごゆっくり。
 # ---------- 收網的漁夫 ----------
-man	今天風向好，漁獲不錯。	Good wind today. The catch is great.
-player	@恭喜。網子看起來很重。	Congratulations. That net looks heavy.
-man	我得在退潮前把網子收到曬網架上，失陪啦。	I need to get this net onto the drying rack before the tide goes out. Excuse me.
-man	這網子沉得很！	This net weighs a ton!
+man	今天風向好，漁獲不錯。	今日は風向きが良くて、大漁だ。
+player	@恭喜。網子看起來很重。	よかったね。網、重そう。
+man	我得在退潮前把網子收到曬網架上，失陪啦。	潮が引く前に網を干し台に上げなきゃな。じゃあ、これで。
+man	這網子沉得很！	こいつはずっしりくるな！
 # ---------- 村裡的小孩 ----------
-child	哇，你的劍好帥！你是從海的那邊來的嗎？	Wow, your sword is so cool! Did you come from across the sea?
-player	@算是吧。這把劍可不是玩具喔。	Something like that. And this sword isn't a toy.
-child	我知道竹林裡有祕密基地喔，不過阿爺說不可以爬太高……	I know a secret hideout in the bamboo grove! But Grandpa says I can't climb too high...
-player	@聽阿爺的話準沒錯。	Listen to your grandpa. He's right.
-child	下次再帶我去冒險！	Take me on an adventure next time!
-player	@等你再長大一點吧。	When you're a little older.
+child	哇，你的劍好帥！你是從海的那邊來的嗎？	わあ、その剣かっこいい！ 海の向こうから来たの？
+player	@算是吧。這把劍可不是玩具喔。	まあね。でもこの剣は、おもちゃじゃないよ。
+child	我知道竹林裡有祕密基地喔，不過阿爺說不可以爬太高……	竹やぶの秘密基地、知ってるんだ！ でも、じいちゃんが高いとこまで登っちゃ駄目だって。
+player	@聽阿爺的話準沒錯。	おじいちゃんの言うこと、ちゃんと聞こうね。
+child	下次再帶我去冒險！	今度は冒険に連れてってね！
+player	@等你再長大一點吧。	もうちょっと大きくなったらね。
 # ---------- 行商 ----------
-man	喲，旅人！這漁村難得有外地人來，你運氣不錯，今天正好遇到我開張。	Hey there, traveler! Outsiders rarely come to this fishing village. You're in luck. I just opened up shop today.
-player	@開張？你的攤子上明明什麼都沒擺。	Opened? There's nothing on your stall.
-man	我走遍了沿海的村子，什麼樣的人都見過……不過像你這樣的，倒是頭一回。	I've traveled every village on this coast and met all kinds of people... but never anyone like you.
-player	@……我也是頭一回來到這種地方。	...This is my first time in a place like this, too.
-man	又見面了，旅人。	We meet again, traveler.
-player	@又見面了。生意還好嗎？	We do. How's business?
-man	說說看，你是從哪裡來的？	So tell me, where did you come from?
-player	@從海的那一邊漂過來的	I drifted here from across the sea.
-player	@翻過北邊的山來的	I came over the mountains to the north.
-player	@……我不記得了	...I don't remember.
-man	海的那一邊？最近外海不太平靜，你能平安上岸，命可真大。	From across the sea? The waters have been rough lately. You're lucky to have made it ashore.
-man	村裡的人對海上來的客人都很好奇，有空就四處走走，聽聽他們怎麼說。	The villagers are curious about visitors from the sea. Walk around and hear what they have to say.
-man	對了，想用草藥換藥水的話，去找藥師。他的藥鋪就在我攤子東北邊那排房子，門口擺著藥缽、在煎藥的那間。	Oh, and if you want to trade herbs for potions, see the apothecary. His shop is in the row northeast of my stall, the one with the mortar by the door.
-man	翻山來的？那你一定穿過後山的竹林了——聽說竹林深處住著一頭雙尾的老虎，下次可別一個人亂闖。	Over the mountains? Then you must have crossed the bamboo grove. They say a two-tailed tiger lives deep inside. Don't wander in there alone again.
-man	山頂的祠堂供奉著玄清道人，上去拜一拜，說不定能保佑你一路平安。	The shrine on the hilltop honors Master Xuanqing. Pay your respects, and he might keep you safe on your journey.
-man	不記得了？……也罷，看你這身打扮就不是本地人。來處不重要，要往哪裡去才重要。	You don't remember? ...Well, you're clearly not from around here. Where you came from doesn't matter. Where you're going does.
-man	村長的宅院在東邊盡頭，他見多識廣，或許知道些什麼。	The chief's house is at the far east end. He's seen a lot. He might know something.
-man	海上來的旅人，又見面了。村裡逛得還習慣嗎？	Ah, the traveler from the sea. Getting used to the village?
-man	草藥記得拿去給藥師，他的藥鋪在我攤子東北邊。	Remember to take your herbs to the apothecary, northeast of my stall.
-man	翻山來的旅人！竹林裡那頭老虎，你遇到了嗎？	The traveler from the mountains! Did you run into that tiger in the bamboo grove?
-man	想起自己從哪裡來了嗎？……不急，慢慢來。	Remembered where you came from yet? ...No rush. Take your time.
+merchant	喲，旅人！這漁村難得有外地人來，你運氣不錯，今天正好遇到我開張。	よう、旅のお方！ この漁村によそから人が来るなんて珍しい。運がいいね、今日はちょうど店を出したところだ。
+player	@開張？你的攤子上明明什麼都沒擺。	店を出したって、台の上に何もないじゃない。
+merchant	我走遍了沿海的村子，什麼樣的人都見過……不過像你這樣的，倒是頭一回。	海沿いの村は全部回って、いろんな人を見てきたが……あんたみたいなのは初めてだ。
+player	@……我也是頭一回來到這種地方。	私も……こんなところに来たのは、初めて。
+merchant	又見面了，旅人。	また会ったね、旅のお方。
+player	@又見面了。生意還好嗎？	また会ったね。商売はどう？
+merchant	說說看，你是從哪裡來的？	ところで、あんたはどこから来たんだい？
+player	@從海的那一邊漂過來的	海の向こうから流れ着いたの。
+player	@翻過北邊的山來的	北の山を越えて来たの。
+player	@……我不記得了	思い出せないの。
+merchant	海的那一邊？最近外海不太平靜，你能平安上岸，命可真大。	海の向こう？ このところ沖は荒れてるのに、よく無事にたどり着いたね。ついてるよ。
+merchant	村裡的人對海上來的客人都很好奇，有空就四處走走，聽聽他們怎麼說。	村の連中は、海からのお客に興味津々さ。暇があったら歩き回って、話を聞いてみな。
+merchant	對了，想用草藥換藥水的話，去找藥師。他的藥鋪就在我攤子東北邊那排房子，門口擺著藥缽、在煎藥的那間。	そうそう、薬草を薬と替えるなら薬屋へ行きな。うちの店から北東にある家並みで、店先に薬鉢を出して煎じてるところだ。
+merchant	翻山來的？那你一定穿過後山的竹林了——聽說竹林深處住著一頭雙尾的老虎，下次可別一個人亂闖。	山越えかい？ じゃあ裏山の竹林を抜けて来たんだな。奥には二本の尾を持つ虎がいるそうだ。今度は一人で入るんじゃないよ。
+merchant	山頂的祠堂供奉著玄清道人，上去拜一拜，說不定能保佑你一路平安。	山の上のおやしろには、げんせい様が祀られてる。お参りしておけば、道中の無事を守ってくださるかもね。
+merchant	不記得了？……也罷，看你這身打扮就不是本地人。來處不重要，要往哪裡去才重要。	思い出せないのかい？ まあ、そのなりじゃ村の者じゃないのは確かだ。どこから来たかより、どこへ行くかだよ。
+merchant	村長的宅院在東邊盡頭，他見多識廣，或許知道些什麼。	村長の屋敷なら東の突き当たりだ。物知りな人だから、何か知ってるかもしれないよ。
+merchant	海上來的旅人，又見面了。村裡逛得還習慣嗎？	海から来た旅のお方、また会ったね。村にはもう慣れたかい？
+merchant	草藥記得拿去給藥師，他的藥鋪在我攤子東北邊。	薬草は忘れずに薬屋に持っていきな。ここから北東だよ。
+merchant	翻山來的旅人！竹林裡那頭老虎，你遇到了嗎？	山越えの旅のお方！ 竹林の虎には出くわしたかい？
+merchant	想起自己從哪裡來了嗎？……不急，慢慢來。	どこから来たか思い出した？ まあ、焦らずゆっくりね。
 # ---------- 砍竹人 ----------
-man	要上後山嗎？穿過鳥居沿著石階走就不會迷路。	Heading up the hill? Go through the torii and follow the stone steps, and you won't get lost.
-player	@後山上有什麼？	What's up on the hill?
-man	竹林密得很，一離開石階就看不到方向。不過底下長著不少草藥，有需要就順手採一些吧。	The bamboo is so thick that you'll lose your way the moment you leave the steps. But plenty of herbs grow there. Pick some if you need them.
-player	@我會記得的，謝了。	I'll remember that. Thanks.
-man	今年的竹子長得真好。	The bamboo is growing beautifully this year.
+guard	要上後山嗎？穿過鳥居沿著石階走就不會迷路。	裏山へ行くのかい？ 鳥居をくぐって石段をたどれば迷わないよ。
+player	@後山上有什麼？	裏山には何があるの？
+guard	竹林密得很，一離開石階就看不到方向。不過底下長著不少草藥，有需要就順手採一些吧。	竹がびっしりで、石段を外れるとすぐ方向が分からなくなるよ。根元には薬草がたくさん生えてる。必要なら摘んでいきな。
+player	@我會記得的，謝了。	覚えておくね。ありがとう。
+guard	今年的竹子長得真好。	今年の竹はよく育ったなあ。
 # ---------- 老漁夫 ----------
-oldman	噓……小聲點，魚都被你嚇跑了。	Shh... Keep it down. You're scaring the fish away.
-player	@抱歉。……今天釣到什麼了嗎？	Sorry. ...Caught anything today?
-oldman	我在這片海灣釣了四十年。太陽西斜的時候，鯛魚最容易上鉤。	I've fished this bay for forty years. The sea bream bite best when the sun starts to set.
-player	@四十年……那你一定很熟悉這片海。	Forty years... You must know this sea well.
-oldman	想看村子全貌的話，就沿著主街一路往北，穿過鳥居爬上石階。	If you want to see the whole village, follow the main street north, through the torii and up the stone steps.
-oldman	今天的魚不太咬鉤啊。	The fish just aren't biting today.
-player	@也許又是我把牠們嚇跑了。	Maybe I scared them off again.
+fisher	噓……小聲點，魚都被你嚇跑了。	しっ。静かにせんか。魚がみんな逃げちまうぞ。
+player	@抱歉。……今天釣到什麼了嗎？	ごめんなさい。今日は何か釣れました？
+fisher	我在這片海灣釣了四十年。太陽西斜的時候，鯛魚最容易上鉤。	この入り江で釣りをして、もう四十年だ。日が西に傾く頃が、一番鯛の食いつきがいい。
+player	@四十年……那你一定很熟悉這片海。	四十年も……じゃあ、この海には詳しいんですね。
+fisher	想看村子全貌的話，就沿著主街一路往北，穿過鳥居爬上石階。	村を一望したけりゃ、大通りをずっと北へ行って、鳥居の先の石段を登るといい。
+fisher	今天的魚不太咬鉤啊。	今日はどうも食いつきが悪いな。
+player	@也許又是我把牠們嚇跑了。	また私が驚かせちゃったのかも。
 # ---------- 女書生 ----------
-woman	啊……抱歉，看得太入神了。我是從京城來的書生，到各地抄錄古老的傳說。	Oh... Sorry, I was lost in my reading. I'm a scholar from the capital. I travel around copying down old legends.
-player	@古老的傳說？這個村子也有嗎？	Old legends? Does this village have one?
-woman	玄清道人在海上斬龍的故事，京城的說書人也講過。可是他後來怎麼了，書上一個字都沒寫。	Storytellers in the capital tell of how Master Xuanqing slew a dragon at sea. But what happened to him afterward? The books don't say a single word.
-player	@他後來怎麼了？	What did happen to him?
-woman	聽說道人留下的四幅古畫和一首詩，就收在山頂的祠堂裡。你要上去的話，幫我留意詩裡寫了什麼。	I hear his four paintings and a poem are kept in the shrine on the hilltop. If you go up there, tell me what the poem says.
-woman	那首詩的最後幾句我只聽人唸過：「誰開長者後園門」……村裡的長者，說的會不會就是村長？	I've only heard the last line read aloud: "Who opens the elder's garden gate?" ...Could the elder be the village chief?
-player	@我去問問看。	I'll go ask him.
-woman	書上寫的，和村裡人說的，總有些不一樣。	What the books say and what the villagers say never quite match.
-woman	等我抄完這一卷，就要往下一個村子去了。	Once I finish copying this scroll, I'll be off to the next village.
-woman	又是你……這已經是第三次了。看來你是真的想知道玄清道人的下落。	You again... That's the third time. You really do want to know what became of Master Xuanqing.
-player	@我想知道真相。	I want to know the truth.
-woman	跟你說個秘密：村長家後院那扇老門，開門的法子就寫在一本舊書的夾頁裡，我抄書的時候發現的。	Let me tell you a secret. The way to open the old gate behind the chief's house was written on a loose page in an old book. I found it while copying.
-woman	我已經偷偷把門打開了。你現在去村長家後院，直接走過去就行。	I've already opened it, quietly. Go to the chief's back garden and walk right through.
-woman	記住，這是我們之間的秘密。千萬別讓村長知道是我做的。	Remember, this is our secret. Don't ever let the chief know it was me.
-player	@放心，我不會說出去的。	Don't worry. I won't tell anyone.
-woman	村長家後院那扇門……看來你已經有辦法過去了。那我的秘密就派不上用場啦。	The gate behind the chief's house... Looks like you've already found a way through. Then my secret won't be needed.
-woman	門已經開了，快去吧。……噓，別說是我。	The gate is open. Go on, hurry. ...Shh, don't say it was me.
-player	@知道了，謝謝你。	Got it. Thank you.
+scholar	啊……抱歉，看得太入神了。我是從京城來的書生，到各地抄錄古老的傳說。	あっ、ごめんなさい。つい読みふけってしまって。都から来た書生です。各地の古い言い伝えを書き写しているんです。
+player	@古老的傳說？這個村子也有嗎？	古い言い伝え？ この村にもあるの？
+scholar	玄清道人在海上斬龍的故事，京城的說書人也講過。可是他後來怎麼了，書上一個字都沒寫。	げんせい様が海で竜を斬った話は、都の講釈師も語っていました。でも、その後のことは本に一言も書いていないんです。
+player	@他後來怎麼了？	その後、どうなったの？
+scholar	聽說道人留下的四幅古畫和一首詩，就收在山頂的祠堂裡。你要上去的話，幫我留意詩裡寫了什麼。	山頂のおやしろに、あの方が残した四枚の古い絵と一編の詩があるそうです。行くなら、詩に何が書いてあるか見てきてください。
+scholar	那首詩的最後幾句我只聽人唸過：「誰開長者後園門」……村裡的長者，說的會不會就是村長？	詩の結びは、人が詠むのを聞いただけですが……長老の裏庭の門を開くは誰ぞ。村の長老って、村長さんのことでしょうか？
+player	@我去問問看。	聞いてみるね。
+scholar	書上寫的，和村裡人說的，總有些不一樣。	本に書いてあることと、村の人の話は、いつも少しずつ違うんです。
+scholar	等我抄完這一卷，就要往下一個村子去了。	この巻を写し終えたら、次の村へ発ちます。
+scholar	又是你……這已經是第三次了。看來你是真的想知道玄清道人的下落。	またあなた……もう三度目ですね。本当にげんせい様の行方が知りたいんですね。
+player	@我想知道真相。	本当のことが知りたいの。
+scholar	跟你說個秘密：村長家後院那扇老門，開門的法子就寫在一本舊書的夾頁裡，我抄書的時候發現的。	秘密をひとつ。村長さんの裏庭にある古い門、開け方が古い本の間に挟まっていたんです。写している時に見つけました。
+scholar	我已經偷偷把門打開了。你現在去村長家後院，直接走過去就行。	私、もうこっそり門を開けておきました。今なら村長さんの裏庭から、そのまま通れますよ。
+scholar	記住，這是我們之間的秘密。千萬別讓村長知道是我做的。	これは二人だけの秘密です。私がやったこと、村長さんには絶対に内緒ですよ。
+player	@放心，我不會說出去的。	安心して。誰にも言わないから。
+scholar	村長家後院那扇門……看來你已經有辦法過去了。那我的秘密就派不上用場啦。	村長さんの裏庭の門、もう通れるんですね。私の秘密、出番がなくなっちゃいましたね。
+scholar	門已經開了，快去吧。……噓，別說是我。	もう門は開いてます。早く行って。しっ、私のことは内緒ですよ。
+player	@知道了，謝謝你。	分かった。ありがとう。
 # ---------- 巡邏的村丁 ----------
-man	村長吩咐我每天巡一遍主街。最近海上不太平靜。	The chief has me patrol the main street every day. The sea has been restless lately.
-player	@不太平靜？發生了什麼事？	Restless? What's been happening?
-man	有什麼可疑的事就去東邊盡頭的宅院找村長，那是全村最大的房子，不會認錯。	If you see anything suspicious, report it to the chief at the far east end. It's the biggest house in the village. You can't miss it.
-man	今天也沒事，這樣最好。	Nothing happened today either. That's how I like it.
+guard	村長吩咐我每天巡一遍主街。最近海上不太平靜。	村長の言いつけで、毎日大通りを見回っているんだ。最近、海の様子がおかしいからな。
+player	@不太平靜？發生了什麼事？	様子がおかしいって、何があったの？
+guard	有什麼可疑的事就去東邊盡頭的宅院找村長，那是全村最大的房子，不會認錯。	怪しいことがあったら、東の突き当たりの屋敷にいる村長に知らせてくれ。村で一番大きな家だ。すぐ分かる。
+guard	今天也沒事，這樣最好。	今日も異常なし。それが一番だ。
 # ---------- 跑腿的男孩 ----------
-child	我要幫老闆送貨！小巷子是最快的捷徑！	I'm making a delivery for my boss! The back alleys are the fastest shortcut!
-player	@跑慢點，別撞到人了！	Slow down! Don't run into anyone!
-child	讓一讓讓一讓——	Coming through, coming through!
+boy	我要幫老闆送貨！小巷子是最快的捷徑！	お店の配達だよ！ 路地を抜けるのが一番の近道さ！
+player	@跑慢點，別撞到人了！	ゆっくり走って！ 人にぶつかるよ！
+boy	讓一讓讓一讓——	どいて、どいてー！
 # ---------- 女鐵匠 ----------
-woman	喲，外地來的劍客？我是這間鐵匠鋪的鐵匠，村裡的刀、槍、弓，全都出自我這雙手。	Well, a swordsman from out of town? I'm the smith of this forge. Every blade, spear, and bow in this village came from these hands.
-player	@全部都是你一個人打的？	You made all of them yourself?
-woman	身上的傢伙不合用，就來找我換。門口架子上擺的，就是你現在沒帶在身上的。	If your weapon doesn't suit you, come trade with me. Whatever you're not carrying is on the rack by the door.
-woman	弓與小刀：按住右鍵瞄準、左鍵放箭，對手還沒走近就打得到他。不過箭只有 {n} 支，射完就只剩腰上的小刀。	Bow and knife. Hold to aim, then release to shoot. You can hit enemies before they get close. But your arrows are limited, and once they're gone, you're left with the knife at your hip.
-woman	小刀搆不遠，得貼到對手面前，可是出手比大刀快得多。箭用完了回來找我，再幫你補滿。拿著弓的時候沒辦法舉盾，小心點。	The knife has short reach, so you have to get right in their face, but it's much faster than the greatsword. Come back when you run out of arrows and I'll restock you. You can't raise a shield while holding the bow, so be careful.
-woman	長槍：用戳的，打得最遠，可以站在對手搆不到你的地方出手。	The spear. You thrust with it, and it has the longest reach. You can strike from where they can't touch you.
-woman	只是槍頭窄，左右掃不到，要正對著目標；對手貼得太近反而不好使。	But the head is narrow and can't sweep sideways. Face your target head on. If they get too close, it gets awkward.
-woman	大刀：一刀橫掃一大片，被好幾個人圍住的時候最好用，右鍵還能舉盾擋招。我幫你把刀身又加長了一截，掃得比以前更遠。	The greatsword. One swing clears a wide arc. It's best when you're surrounded, and you can raise a shield to block. I lengthened the blade, so it reaches farther than before.
-woman	想換哪一把，跟我說一聲就行。	Just let me know which one you want.
-woman	你現在帶的是{w}{rest}	Let's see what you're carrying now.
-woman	要換傢伙嗎？選了之後我會再跟你說說那把兵器怎麼用。	Want to switch weapons? Pick one, and I'll tell you how to use it.
-woman	要帶哪一組兵器？	Which weapons will you take?
-player	@大刀	The greatsword.
-player	@弓與小刀	The bow and knife.
-player	@長槍	The spear.
-player	@先不換	I'll keep what I have.
-woman	好，需要的時候再來。	All right. Come back when you need me.
-woman	箭幫你補滿了，{n} 支。	There. Your quiver is full again.
-woman	你手上本來就是{w}。我幫你重新磨了一下。	You're already carrying that one. I gave it a fresh sharpening.
-woman	拿去，{w}。換下來的我先擺回架上。	Here you go. I'll put your old one back on the rack.
+smith	喲，外地來的劍客？我是這間鐵匠鋪的鐵匠，村裡的刀、槍、弓，全都出自我這雙手。	よう、よそから来た剣士かい？ あたしはここの鍛冶屋さ。村の刀も槍も弓も、みんなこの手で作ったんだ。
+player	@全部都是你一個人打的？	全部、一人で作ったの？
+smith	身上的傢伙不合用，就來找我換。門口架子上擺的，就是你現在沒帶在身上的。	得物が手になじまなきゃ、替えにおいで。店先の棚にあるのが、今あんたの持ってないやつさ。
+smith	弓與小刀：按住右鍵瞄準、左鍵放箭，對手還沒走近就打得到他。不過箭只有 {n} 支，射完就只剩腰上的小刀。	弓と小刀だ。右ボタンを押したまま狙って、左で射る。近づかれる前に当てられるよ。ただし矢の数には限りがある。撃ち尽くしたら、腰の小刀が頼りさ。
+smith	小刀搆不遠，得貼到對手面前，可是出手比大刀快得多。箭用完了回來找我，再幫你補滿。拿著弓的時候沒辦法舉盾，小心點。	小刀は間合いが短いから、ぐっと踏み込むんだ。そのぶん大太刀よりずっと速い。矢が切れたら補充してやるよ。弓を持ってる間は盾が使えないから気をつけな。
+smith	長槍：用戳的，打得最遠，可以站在對手搆不到你的地方出手。	長槍は突いて使う。一番遠くまで届くから、相手の間合いの外から狙えるよ。
+smith	只是槍頭窄，左右掃不到，要正對著目標；對手貼得太近反而不好使。	ただ、穂先が細くて左右はなぎ払えない。正面を向いて狙いな。懐に入られると、かえって使いづらいよ。
+smith	大刀：一刀橫掃一大片，被好幾個人圍住的時候最好用，右鍵還能舉盾擋招。我幫你把刀身又加長了一截，掃得比以前更遠。	大太刀ならひと振りで辺りをなぎ払える。囲まれた時にはもってこいさ。右ボタンで盾も構えられる。刃を少し伸ばしたから、前より遠くまで届くよ。
+smith	想換哪一把，跟我說一聲就行。	どれに替えるか、ひと声かけておくれ。
+smith	你現在帶的是{w}{rest}	今持ってる得物を確認しときな。
+smith	要換傢伙嗎？選了之後我會再跟你說說那把兵器怎麼用。	得物を替えるかい？ 選んだら、使い方も教えてやるよ。
+smith	要帶哪一組兵器？	どの得物にする？
+player	@大刀	大太刀でお願い。
+player	@弓與小刀	弓と小刀を。
+player	@長槍	長槍がいいな。
+player	@先不換	今はこのままで。
+smith	好，需要的時候再來。	ああ、必要になったらまたおいで。
+smith	箭幫你補滿了，{n} 支。	矢はいっぱいに補充しといたよ。
+smith	你手上本來就是{w}。我幫你重新磨了一下。	それならもう持ってるね。研ぎ直しといたよ。
+smith	拿去，{w}。換下來的我先擺回架上。	ほら、受け取りな。前のは棚に戻しておくよ。
 # ---------- 道場：老師父 ----------
-oldman	……門外的風，帶著沙塵的味道。	...The wind outside carries the scent of sand.
-oldman	年輕人，你是從那片沙漠一路走過來的吧？	Young one, you walked all the way here from that desert, didn't you?
-player	你是誰？這裡又是什麼地方？	Who are you? And what is this place?
-oldman	老夫不過是個在這裡飲酒、看門的老頭子。這座道場，已經很久沒有客人了。	I'm just an old man who drinks and watches the gate. This dojo hasn't had a guest in a long time.
-oldman	老夫不過是個在這裡喝茶、看門的老頭子。這座道場，已經很久沒有客人了。	I'm just an old man who drinks tea and watches the gate. This dojo hasn't had a guest in a long time.
-oldman	你的眼神很急——是在找回去的路？還是在找打倒某個人的力量？	Your eyes are restless. Are you looking for the way home? Or for the strength to defeat someone?
-player	……兩個都是。	...Both.
-oldman	呵呵，好。那就先讓老夫看看，你手上的刀有幾分斤兩。	Heh heh. Good. Then let this old man see what your blade is worth.
-player	這老頭竟然跑走了！	That old man ran away!
+master	……門外的風，帶著沙塵的味道。	門の外から、砂ぼこりの匂いがするのう。
+master	年輕人，你是從那片沙漠一路走過來的吧？	若いの、あの砂漠を、はるばる越えて来たのか？
+player	你是誰？這裡又是什麼地方？	あなたは誰？ ここはいったいどこなの？
+master	老夫不過是個在這裡飲酒、看門的老頭子。這座道場，已經很久沒有客人了。	わしはここで酒を飲みながら、門を守るだけの年寄りじゃ。この道場に客が来るのは、ずいぶんと久しぶりじゃのう。
+master	老夫不過是個在這裡喝茶、看門的老頭子。這座道場，已經很久沒有客人了。	わしはここで茶をすすりながら、門を守るだけの年寄りじゃ。この道場に客が来るのは、ずいぶんと久しぶりじゃのう。
+master	你的眼神很急——是在找回去的路？還是在找打倒某個人的力量？	ずいぶんと急いた目をしておる。探し物は帰り道か？ それとも、誰かを倒すための力か？
+player	……兩個都是。	……どっちも。
+master	呵呵，好。那就先讓老夫看看，你手上的刀有幾分斤兩。	ほっほう、よかろう。まずはその刀、どれほどのものか、見せてもらおうか。
+player	這老頭竟然跑走了！	あのおじいさん、逃げちゃった！
 # ---------- 倒下後被抬回村子：村民的鼓勵（VillageReturn） ----------
-oldman	醒啦？村裡的人發現你倒在地上，七手八腳把你抬了回來。	You're awake? The villagers found you lying on the ground and carried you back together.
-oldman	輸給{opp}不丟人。玄清道人當年，也不是一夜之間就成了能斬龍的人。	There's no shame in losing to a foe like that. Even Master Xuanqing didn't become a dragon slayer overnight.
-player	@我還差得遠。	I still have a long way to go.
-oldman	差得遠，就一步一步走近。吃飽、睡好，再去一次。	Then close the distance one step at a time. Eat well, sleep well, and try again.
-oldman	又被抬回來啦。……別低頭，年輕人。	Carried back again, huh? ...Keep your head up, young one.
-oldman	每倒下一次，就多看清楚對手一分。下一次，一定能走得更遠。	Every fall shows you a little more of your enemy. Next time, you'll get further.
-player	@我會再去的。	I'll go back.
-man	阿彌陀佛。施主身上的傷，貧僧看得出來，是一場硬仗。	Amitabha. I can tell from your wounds that it was a hard fight.
-man	勝負只在一念之間。心不亂，手就不亂。再試一次吧。	Victory and defeat hang on a single thought. Keep your mind steady, and your hands will follow. Try once more.
-player	@多謝大師。	Thank you, master.
-man	跌倒的次數，比不上站起來的次數。去吧，貧僧等你的好消息。	It's not how often you fall, but how often you rise. Go. I'll be waiting for good news.
-player	@這次一定不讓大師失望。	I won't let you down this time.
-oldman	聽說你被抬回來了。習武場的門一直開著，想練就上來。	I heard they carried you back. The training grounds are always open. Come up whenever you want to train.
-oldman	把木人的推掌看熟，對上真正的敵人時，身體自然就會動。	Learn the dummies' shoves by heart, and your body will move on its own against a real enemy.
-oldman	又輸了？那就再練。道人留下的習武場，就是為了這種時候。	Lost again? Then train again. That's exactly why the Taoist built the training grounds.
-woman	被打回來了？先讓我看看你的兵器……刃口還好。人沒事就好。	Beaten back, huh? Let me see your weapon... The edge is fine. As long as you're alright.
-woman	打不贏，就換個打法。想換兵器，架子上隨你挑。	If you can't win, change how you fight. Want a different weapon? Take your pick from the rack.
-player	@謝了，我再想想。	Thanks. I'll think about it.
-woman	又來了？兵器我幫你磨好了，這次別再讓它沾地。	Back again? I've sharpened your weapon. Don't let it hit the dirt this time.
-man	哎呀，傷得不輕。下次藥水記得帶夠，別逞強。	Oh my, you're badly hurt. Bring enough potions next time, and don't push yourself.
-man	草藥拿來，我隨時幫你煎。活著回來，比什麼都重要。	Bring me herbs and I'll brew them anytime. Coming back alive matters more than anything.
-man	又是你……傷口我看了，沒有大礙。去吧，別忘了帶藥。	You again... I've checked your wounds. Nothing serious. Go on, and don't forget your medicine.
-man	旅人，聽說你吃了敗仗？做生意也一樣，虧了一次，下次就知道怎麼賺回來。	Traveler, I hear you took a beating? It's like business. Lose once, and next time you know how to win it back.
-man	又見面了，旅人。輸幾次不要緊，只要人還在，就還有翻本的機會。	We meet again, traveler. A few losses don't matter. As long as you're alive, you can still turn it around.
-child	你回來了！大家說你被壞人打倒了……你下次一定會贏的，對不對？	You're back! Everyone said the bad guys beat you... You'll win next time, right?
-player	@對，下次一定贏。	Right. Next time, I'll win.
-child	你又被抬回來了……不過我知道，你一定會再站起來的！	They carried you back again... But I know you'll get back up!
-woman	先喝杯熱茶，暖暖身子。人回來了就好。	Have some hot tea and warm up first. I'm just glad you're back.
-woman	茶我一直溫著呢。慢慢來，不急。	I've kept the tea warm for you. Take your time. No rush.
-woman	我把你的事記下來了：倒下又站起來的人，才寫得進傳說裡。	I've written your story down. Only those who fall and rise again make it into legends.
-woman	這一頁我又多寫了一行。故事還沒寫完，主角可不能放棄。	I've added another line to this page. The story isn't over, so the hero can't give up.
+chief	醒啦？村裡的人發現你倒在地上，七手八腳把你抬了回來。	気がついたかね？ 倒れておったおぬしを、村のみんなが見つけて、大慌てで担いで帰ったんじゃよ。
+chief	輸給{opp}不丟人。玄清道人當年，也不是一夜之間就成了能斬龍的人。	あの相手に負けて恥じることはない。げんせい様だって、一夜で竜を斬れるようになったわけじゃない。
+player	@我還差得遠。	私、まだまだだね。
+chief	差得遠，就一步一步走近。吃飽、睡好，再去一次。	遠いなら、一歩ずつ近づけばええ。しっかり食べて、よく眠って、もう一度行っておいで。
+chief	又被抬回來啦。……別低頭，年輕人。	また担がれて帰ってきたか。うつむくでないぞ、若いの。
+chief	每倒下一次，就多看清楚對手一分。下一次，一定能走得更遠。	一度倒れるごとに、相手のことが少しずつ見えてくる。次はきっと、もっと先へ進めるさ。
+player	@我會再去的。	また行ってきます。
+monk	阿彌陀佛。施主身上的傷，貧僧看得出來，是一場硬仗。	南無阿弥陀仏。その傷を見れば分かります。さぞ厳しい戦いでしたな。
+monk	勝負只在一念之間。心不亂，手就不亂。再試一次吧。	勝負は一瞬の心の動きで決まります。心が乱れねば、手も乱れませぬ。もう一度、挑んでごらんなさい。
+player	@多謝大師。	ありがとうございます、お師さま。
+monk	跌倒的次數，比不上站起來的次數。去吧，貧僧等你的好消息。	倒れた数より、一度多く立ち上がればよいのです。さあ、吉報をお待ちしておりますぞ。
+player	@這次一定不讓大師失望。	今度こそ、期待に応えてみせます。
+keeper	聽說你被抬回來了。習武場的門一直開著，想練就上來。	担がれて帰ってきたそうだね。稽古場はいつでも開いている。鍛えたくなったら登っておいで。
+keeper	把木人的推掌看熟，對上真正的敵人時，身體自然就會動。	木人の突き出す手をよく見ておきなさい。本物の敵を前にした時、体が自然と動くからね。
+keeper	又輸了？那就再練。道人留下的習武場，就是為了這種時候。	また負けたかね？ ならばまた鍛えよう。あの方が稽古場を残したのは、こんな時のためだよ。
+smith	被打回來了？先讓我看看你的兵器……刃口還好。人沒事就好。	やられたのかい？ ちょっと得物を見せな。刃は無事だね。あんたも無事なら、それでいい。
+smith	打不贏，就換個打法。想換兵器，架子上隨你挑。	勝てなきゃ戦い方を変えてみな。得物を替えるなら、棚から好きなのを選びなよ。
+player	@謝了，我再想想。	ありがとう。もう少し考えてみる。
+smith	又來了？兵器我幫你磨好了，這次別再讓它沾地。	また来たかい？ 得物は研いどいたよ。今度は地べたに落とすんじゃないよ。
+herbalist	哎呀，傷得不輕。下次藥水記得帶夠，別逞強。	おやおや、ひどい傷だ。次は薬を十分に持っていくんだよ。無理はするな。
+herbalist	草藥拿來，我隨時幫你煎。活著回來，比什麼都重要。	薬草を持ってくれば、いつでも煎じてあげる。生きて帰るのが何より大事だよ。
+herbalist	又是你……傷口我看了，沒有大礙。去吧，別忘了帶藥。	また君か。傷を診たが、大したことはない。さあ、薬を忘れずにね。
+merchant	旅人，聽說你吃了敗仗？做生意也一樣，虧了一次，下次就知道怎麼賺回來。	旅のお方、負けたんだって？ 商いも同じさ。一度損をすりゃ、次にどう取り返せばいいか分かる。
+merchant	又見面了，旅人。輸幾次不要緊，只要人還在，就還有翻本的機會。	また会ったね、旅のお方。何度負けたっていい。生きてりゃ、まだ取り返せるさ。
+child	你回來了！大家說你被壞人打倒了……你下次一定會贏的，對不對？	おかえり！ 悪い奴にやられたんだって？ 次は絶対勝つよね？
+player	@對，下次一定贏。	うん、次は絶対に勝つよ。
+child	你又被抬回來了……不過我知道，你一定會再站起來的！	また担がれて帰ってきたんだね。でも知ってるよ。絶対また立ち上がるって！
+teahouse	先喝杯熱茶，暖暖身子。人回來了就好。	まずは熱いお茶で体を温めて。帰ってきてくれてよかったわ。
+teahouse	茶我一直溫著呢。慢慢來，不急。	お茶はずっと温めてあるわよ。ゆっくりね、焦らないで。
+scholar	我把你的事記下來了：倒下又站起來的人，才寫得進傳說裡。	あなたのこと、書き留めました。倒れても立ち上がる人こそ、伝説に名を残すんです。
+scholar	這一頁我又多寫了一行。故事還沒寫完，主角可不能放棄。	このページに、また一行書き足しました。物語はまだ途中です。主人公が諦めちゃいけませんよ。
 # ---------- 在暫居地醒來（米格爾自言自語） ----------
-player	……這裡是，暫居地？	...Is this... my lodging?
-player	是村民把我抬回來的吧。……去跟村長他們說一聲。	The villagers must have carried me back. ...I should let the chief know.
-player	……又被抬回來了。	...Carried back again.
-player	再來一次。這次一定要贏。	One more time. This time, I have to win.
+player	……這裡是，暫居地？	ここは……仮の宿？
+player	是村民把我抬回來的吧。……去跟村長他們說一聲。	村のみんなが運んでくれたのかな。村長さんたちに、ひと声かけてこよう。
+player	……又被抬回來了。	また、運ばれてきちゃった。
+player	再來一次。這次一定要贏。	もう一度。今度こそ勝つ。
+# ---------- 漁村開場與道場 ----------
+player	我到底發生甚麼事了……	私、何があったの？
+player	甚麼記憶都沒有……	何も思い出せない。
+player	這裡又是哪裡？	ここは……どこ？
+master	可……可惡！	くっ！｜くそっ！
+player	什麼，居然是用毛筆嗎？	えっ、まさか筆で戦うの？
+player	這……難道是領域嗎？	これって……まさか、領域？
+player	……再來一次。這次要小心一點。	もう一度。今度は慎重に行こう。
+# ---------- 道場、畫中與重逢 ----------
+master	回來了？	戻ったか。
+master	刀磨好了嗎？那就再來。	刀は研いだか？ ならば、もう一度じゃ。
+master	……門外的風，帶著海的鹹味。	門を抜ける風に、潮の香りがする。
+master	年輕人，你是從山下的漁村，穿過村長家後院那扇門上來的吧？	若いの、ふもとの漁村から、村長の裏庭の門を抜けて来たんじゃろう？
+player	你是誰？村裡的人說，這座道場早就沒有人了。	あなた、誰？ 村の人は、この道場にはもう誰もいないって。
+master	老夫不過是個在這裡喝酒、看門的老頭子。這座道場，確實很久沒有客人了。	わしはここで、酒を飲みながら門を守るだけの年寄りじゃ。確かに、客が来るのは久しぶりじゃのう。
+master	村子還好嗎？……海上的雨，這幾年都沒再下了吧。	村は息災か？ 海の雨は……ここ何年も、降っておらんじゃろうな。
+player	雨？……你在說什麼？	雨？ 何の話？
+master	沒什麼，老頭子的胡話。	なに、年寄りのたわごとじゃ。
+master	又是你。出海之前，多練一回也好。	またおぬしか。海に出る前に、もうひと稽古も悪くない。
+master	來吧，讓老夫看看你的刀有沒有生鏽。	来い。その刀、さびついておらぬか見てやろう。
+master	還不服氣？	まだ納得がいかんか？
+master	好，再來。這一次可別又倒在半路上。	よし、もう一度じゃ。今度は途中で倒れるでないぞ。
+master	你又來了。……也好，老夫就跟你說說，那條龍的事。	また来たか。よかろう。あの竜の話をしてやろう。
+player	龍？你在畫裡說的「更大的東西」？	竜？ 絵の中で言ってた、もっと大きな何かってこと？
+master	海上住著一條黑龍。最一開始，牠不過偶爾降下幾場暴雨，村裡的人還當是老天爺脾氣不好。	沖に一匹の黒い竜がおった。初めは時折大雨を降らせるだけで、村の者も、お天道様の機嫌が悪いくらいに思っておった。
+master	可是雨一年比一年凶。到後來，整整一年，雨就沒停過。	じゃが、雨は年々激しさを増した。しまいには、丸一年、降りやまなんだ。
+master	稻子泡爛在田裡，屋子一間一間塌了。村民實在受不了，只好上山來，求老夫把牠除掉。	田の稲は腐り、家は次々と崩れた。たまりかねた村人は山へ登り、あやつを退治してくれと、わしにすがったのじゃ。
+master	那一戰打了三天三夜。老夫斬傷了牠，牠才帶著傷，潛進海底，再也沒浮上來。	三日三晩、戦い続けた。わしの一太刀に傷を負い、やつは海の底へ潜った。それきり、浮かんではこなんだ。
+player	所以村裡的人說你「斬了海龍」……	だから村の人は、あなたが海の竜を斬ったって……
+master	是斬傷，不是斬死。這中間差的，可多了。	斬って傷を負わせた。仕留めてはおらん。そこには大きな違いがある。
+master	想聽下去，就先贏過老夫。	続きを聞きたければ、まずはわしに勝ってみせい。
+master	上回說到百足。那一戰，老夫本來是要贏的。	前はムカデの話までじゃったな。あの戦い、本来ならわしが勝っておった。
+master	百足被老夫逼得只剩一口氣，最後一刀正要落下——海上忽然起了狂風。	ムカデは虫の息じゃった。とどめの一太刀を振り下ろそうとしたその時、海に突如、暴風が吹き荒れた。
+master	那條黑龍回來了。傷早就好了，比當年更大、更凶，直直朝村子撲過來。	あの黒い竜が戻ってきたのじゃ。傷はとうに癒え、前よりも大きく、荒々しく、まっすぐ村へと襲いかかってきた。
+master	老夫擋在村子前面，跟牠對上眼的那一刻才明白……	村の前に立ちはだかり、やつと目が合ったその時、ようやく分かった。
+master	牠根本不是衝著村子來的。	狙いは村などではなかったのじゃ。
+player	那是衝著誰？	じゃあ、誰を狙ってたの？
+master	衝著老夫。當年那一刀的仇，牠一直記著。	わしじゃ。あの日の一太刀の恨みを、ずっと覚えておった。
+master	……剩下的，贏了老夫再說。	この先は……わしに勝ってからじゃ。
+master	龍還在海底等著呢。	竜は今も海の底で待っておるぞ。
+master	……再陪老夫活動活動筋骨吧。	もう少し、この老いぼれの肩慣らしに付き合ってくれい。
+master	又追進來了啊。	また追ってきたか。
+master	那就再接老夫一筆。	ならば、わしのひと筆、もう一度受けてみよ。
+master	追進畫裡來了啊。……好，接著說。	絵の中まで来たか。よし、続きを話そう。
+master	龍潛進海裡之後，雨停了，村子安穩了好幾年。	竜が海に潜ると雨はやみ、村には幾年か、穏やかな日々が続いた。
+master	可是好景不常。地底下，竄出一隻更古怪的東西——百足駭骨。	じゃが、それも長くは続かなんだ。地の底から、さらに奇怪なものが現れた。骸の大ムカデじゃ。
+master	牠在地底鑽來鑽去，把田裡的地氣吸得一乾二淨。連著好幾年，田裡什麼也長不出來。	やつは地中を這い回り、田畑の生気を根こそぎ吸い尽くした。何年もの間、作物はひとつも実らなんだ。
+player	所以你才去跟百足打，打到天亮……	それで、あなたはムカデと戦ったのね。夜が明けるまで……
+master	那一戰的結局，等你下回再贏老夫，老夫再告訴你。	あの戦いの結末は、次にまたわしを負かした時に、聞かせてやろう。
+master	老夫明白了：只要老夫還待在村子裡，那條龍就會一次又一次地回來。	わしは悟った。わしが村に居る限り、あの竜は何度でも戻ってくる。
+master	所以老夫把百足趕到霧海孤島上，用符陣封住，再自己躲進畫裡。龍找不到老夫，就不會再去襲擊村子。	そこでムカデを霧の海の孤島へ追い、護符の陣に封じた。そして、わしは絵に隠れた。わしを見失えば、竜も村を襲わんからな。
+player	那道場呢？你一直在道場教人練武……	じゃあ、道場は？ ずっとそこで武術を教えてたんでしょう？
+master	老夫一個人，打不贏那條龍。	わし一人では、あの竜には勝てん。
+master	在道場培育新人，就是盼著有一天，有人能跟老夫一起，再把牠打倒一次。	道場で若い者を育てたのは、いつかわしと共に、あやつをもう一度倒してくれる者を待っていたからじゃ。
+master	女書生、藥師、山上的武僧、棧橋邊的老漁夫、鐵匠鋪那個丫頭……他們年輕的時候，都跟老夫切磋過。	女の書生に薬屋、山の武僧、桟橋の老漁師に、鍛冶屋の娘。皆、若い頃、わしと手合わせしたことがある。
+master	每一個都很好。可是每一個，都差那麼一根稻草。	どの者も見事じゃった。じゃが皆、わら一本ほど、あと一歩が足りなんだ。
+player	……那我呢？	……じゃあ、私は？
+master	就看你這一回，能不能再贏老夫一次了。	おぬしがここで、もう一度わしに勝てるかどうかじゃ。
+master	……又輸了。一次比一次輸得乾脆。	また負けたか。回を重ねるたび、見事に負かしてくれる。
+master	老夫在道場等了這麼多年，等的，就是你這樣的人。	長いことあの道場で待ち続けた。おぬしのような者をな。
+master	女書生、藥師、武僧、老漁夫、打鐵的丫頭……他們每一個都只差一根稻草。	書生も、薬屋も、武僧も、老漁師も、鍛冶屋の娘も……皆、わら一本の差じゃった。
+master	可是加上你——這根稻草，夠了。	じゃが、そこにおぬしが加われば……その一本は、もう足りた。
+player	你是說……	それって、まさか……
+master	回村子去，把他們都叫上。等老夫把畫裡的墨收拾好，就帶大家出海。	村へ戻って、皆を呼んでくれ。絵の中の墨を片づけたら、わしが皆を連れて海へ出よう。
+master	這一次，要把那條龍徹底了結。	今度こそ、あの竜と決着をつける。
+player	好。我們等你。	うん。みんなで待ってる。
+player	……回到暫居地了。	仮の宿に戻ったんだ。
+player	不先去霧海孤島，好像不算數……下次照順序來吧。	先に霧の海の孤島に行かないと、駄目みたい。今度は順番どおりに行こう。
+player	道人說，外面有比百足更大的東西正在醒過來……到底是什麼？	あの人、外でムカデより大きな何かが目覚めかけてるって……いったい何なの？
+player	海上的黑龍、地底的百足……	海の黒い竜に、地の底のムカデ……
+player	道人一直一個人扛著這些嗎？再去道場一次，聽他把話說完。	あの人、ずっと一人で背負ってたの？ もう一度道場に行って、最後まで話を聞こう。
+player	道人終於答應要帶大家出海了。	やっと、みんなを海に連れていくって約束してくれた。
+player	女書生、藥師、僧侶、老漁夫、女鐵匠……先去跟他們每個人說一聲。	書生さん、薬屋さん、お坊さま、老漁師さん、鍛冶屋さん……まずは、一人ずつ知らせに行こう。
+player	又回到暫居地了。	また仮の宿に戻ってきた。
+player	等道人的消息吧。在那之前，能多練一點是一點。	あの人からの知らせを待とう。それまでに、少しでも鍛えておかなきゃ。
+player	……畫捲起來，不見了。	絵が巻き上がって、消えた……
+player	他逃走之前留下的墨跡，往山路那頭去了——是霧海孤島的方向。先去那裡看看。	あの人が逃げる前に残した墨の跡が、山道の向こうへ続いてる。霧の海の孤島の方だ。まずはそこに行ってみよう。
+player	……鑽進地底下了？	地面に潜ったの？
+player	整隻都散掉了……連骨頭都沒留下。	全部、散って消えた……骨ひとつ残ってない。
+player	地上那是……道士的符印？	地面のあれは……あの人の印？
+player	他在畫裡等著吧。進去看看。	絵の中で待ってるのかな。入ってみよう。
+scholar	道人終於肯帶大家去了？……年輕的時候我也跟他過過招，輸得一塌糊塗。	あの方が、とうとう皆を連れていってくださるんですか？ 私も若い頃にお手合わせして、こてんぱんに負けたんです。
+scholar	這次換我拿筆以外的東西了。出海那天，算我一份。	今度は筆以外のものを手に取る番ですね。船を出す日は、私もご一緒します。
+herbalist	那個老頭子，當年就差我一帖藥的工夫……	あのじいさん、あの時は薬ひとつ煎じる間に追いつけたんだがなあ。
+herbalist	這回藥箱都備齊了。要出海，叫上我。	今度は薬箱も準備万端だ。海に出るなら、私も呼んでくれ。
+monk	阿彌陀佛。貧僧當年與道人切磋，總是差了那一步。	南無阿弥陀仏。かつて拙僧もあの方と手合わせしましたが、いつもあと一歩及びませんでした。
+monk	這一次，貧僧的棍子跟施主一起去。	今度は拙僧の棍も、お供いたしましょう。
+fisher	嘿，那條黑龍啊……當年我在海上跟牠打過照面，差點連船帶人被吞下去。	あの黒い竜か。昔、沖で出くわしてな。船もろとも、のみ込まれるところだったわい。
+fisher	要出海？我的船借你們，掌舵的也是我。	海へ出るのか？ わしの船を貸そう。舵を取るのもわしじゃ。
+smith	那個老頭子終於開口了？……年輕時我跟他過過招，被他用一根筷子撥掉了錘子。	あのじいさん、やっと声をかけたかい？ 若い頃に手合わせしてね。箸一本で、このあたしのつちを弾き飛ばしたんだよ。
+smith	這回我不只打兵器，我也去。刀磨好了，人也磨好了。	今度は武器を打つだけじゃない。あたしも行くよ。刀も腕も、磨いてあるさ。
+chief	道人要帶大家去打那條龍了？……	げんせい様が、皆を連れてあの竜を討ちに行かれるのか？
+chief	村裡的老老小小，我會全叫到我家來躲著，你們不用擔心後頭。	年寄りも子供も、皆わしの家に避難させる。後ろのことは心配せんでええ。
+chief	村子就拜託你們了。回來的時候，我請大家喝酒。	村のこと、頼んだぞ。帰ってきたら、皆に酒をおごろう。
+player	大家都答應了。	みんな、引き受けてくれた。
+player	說好在海邊沙灘、道人的那幅畫前面集合……走吧。	浜辺にある、あの人の絵の前で落ち合う約束だったね。行こう。
+# ---------- 海邊集合與黑龍決戰 ----------
+player	……就是那條龍。	あれが、あの竜……
+player	在海上繞了這麼久，牠一直在等。	ずっと海の上を回って、待ち続けてたんだ。
+fisher	五十年了。我在這片海上躲了牠五十年……	五十年じゃ。この海で、あやつから五十年も逃げてきた。
+fisher	今天，不躲了。	今日はもう、逃げん。
+smith	刀都磨好了。這些年打的每一塊鐵，就是在等今天。	刀は研いである。何年も、鉄をひとつ打つたびに、この日を待ってたんだ。
+herbalist	藥箱備齊了。	薬箱は揃ったよ。
+herbalist	這一仗打完，村子裡的人就能睡個好覺了吧。	この戦いが終われば、村のみんなもぐっすり眠れるだろうね。
+scholar	《漁村誌》的最後一頁，我想寫上：「這一年，雨停了。」	漁村の記録の最後のページに、こう書きたいんです。この年、雨はやんだ、と。
+monk	阿彌陀佛。長年的爭鬥，就在今日了結。	南無阿弥陀仏。長きにわたる争い、今日で終わりにいたしましょう。
+man	我來了。	来たぞ。
+master	……人都到齊了。	皆、揃ったようじゃな。
+master	三十年。老夫躲了三十年，讓你們替老夫扛了三十年的雨。	三十年じゃ。わしは三十年も隠れ続けた。その間ずっと、おぬしらに、わしの代わりに雨を背負わせてしまった。
+master	今天，就把這筆帳算清楚。	今日こそ、その借りを返そうぞ。
+player	嗯。這次，大家一起。	うん。今度は、みんな一緒だよ。
+fisher	來了！牠朝這邊來了！	来たぞ！ こっちに来るぞ！
+master	牠聞到老夫的味道了。	わしの匂いを嗅ぎつけたか。
+master	……海裡還有別的東西，跟著牠一起醒了。	海の中で、ほかの何かも、やつと共に目覚めたようじゃ。
+fisher	那、那是……！當年沉在海裡的兄弟們……	あ、あれは……あの時、海に沈んだ仲間たちじゃ！
+master	是龍的怨氣把他們拖了起來。別手軟——那已經不是他們了。	竜の怨念が引きずり上げたのじゃ。ためらうな。もう、かつての仲間ではない。
+player	大家，上！	みんな、行くよ！
+master	牠傷了一半了！海裡的東西也退了——	やつはもう半ば力尽きた！ 海の連中も退いたぞ！
+fisher	大夥兒，全力上！	みんな、全力でいけ！
+party	這就是我們的復仇！	これが、私たちの復讐だ！
+master	……看，雲散開了。	見よ、雲が晴れていく。
+fisher	是太陽……好多年沒看過這麼亮的海了。	お日様じゃ……こんなに明るい海は、何年ぶりじゃろう。
+herbalist	總算……重見天日了。	ようやく……日の光を拝めたね。
+smith	哈，這下爐火可以燒得旺一點了。	ははっ、これで炉の火も、もっと盛大に燃やせるよ。
+scholar	《漁村誌》的最後一頁，我要寫：「這一天，村子重見天日。」	漁村の記録、その最後のページには、こう書きます。この日、村は再び日の光を見た、と。
+monk	阿彌陀佛。雲開了，心也晴了。	南無阿弥陀仏。雲が晴れ、心も晴れましたな。
+master	三十年了。老夫躲在畫裡，看不到太陽，也看不到你們。	三十年もの間、わしは絵の中に隠れ、日も、おぬしらの顔も、見ることができなんだ。
+player	以後不用躲了。天亮了，大家都在。	もう隠れなくていいんだよ。夜は明けた。みんな、ここにいる。
+master	回村子吧。重見天日的第一個晚上，老夫請大家喝酒。	村へ帰ろう。日の光を取り戻した最初の晩じゃ。酒はわしのおごりじゃぞ。
+fisher	這一叉，替海裡的兄弟們！	海の仲間の分だ！
+smith	嘗嘗我親手打的箭！	あたしの矢を食らいな！
+herbalist	最後一帖藥——送你上路！	これが最後の薬だ！
+scholar	這一拳，寫下故事的結局！	この拳で、幕を引く！
+monk	阿彌陀佛……定！	南無阿弥陀仏、止まれ！
+master	三十年的帳，今天了結！	三十年の決着じゃ！
+player	結束了——讓天亮起來吧！	終わりよ、夜明けだ！
+player	上！	行け！
+master	再來一次。	もう一度じゃ。
+master	這一次，一個也別讓牠們上岸！	今度は一体たりとも、浜に上げるな！
+player	又來了……這次不會再輸了！	また来た……今度はもう負けない！
+master	……屍潮退了。	亡者の群れが退いたか。
+fisher	安息吧，兄弟們。	仲間たちよ、安らかに眠れ。
+master	龍也退回海裡了。可是只要牠還在，這場雨就不會停。	竜も海へ退いた。じゃが、やつがいる限り、この雨はやまん。
+master	等天一放晴，就照老漁夫說的——坐他的船出海，到牠的巢穴去。	空が晴れたら、老漁師の言うとおり、あの船で沖へ出よう。やつの巣へな。
+player	這一次，要把一切都了結。	今度こそ、すべてを終わらせよう。
+# ---------- 墨中故城 ----------
+player	這是那個……就是那個道士逃離的地方嗎？	ここが……あの道士が逃げ込んだ場所なの？
+master	……竟然追到畫裡來了。	まさか、絵の中まで追ってくるとはな。
+player	你就是玄清道人吧？村裡的人說，你跟百足鬥到天亮，遺體被一群黑衣人搶走了。	あなたが、げんせい様ね？ 村では、あなたが夜明けまでムカデと戦って、亡骸を黒ずくめの連中に奪われたって。
+master	黑衣人？呵……哪有什麼黑衣人。	黒ずくめ？ ふっ、そんな連中、おりはせんよ。
+master	那晚趁亂衝進村子的黑影，全是我畫出來的。墨一化開，他們就散了，什麼也沒留下。	あの晩、騒ぎに紛れて村に飛び込んだ影は、みな、わしが描いたものじゃ。墨がにじめば、跡形もなく消える。
+master	被抬走的「遺體」，也不過是一幅畫。	運び去られた亡骸も、ただの一枚の絵じゃ。
+player	為什麼要這麼做？村子的人到現在都還在祠堂替你上香。	どうしてそんなことを？ 村のみんなは、今もおやしろで、あなたにお線香をあげてるんだよ。
+master	斬了海龍，他們把我當神；鬥不過百足，我就只是一個沒用的老頭。	海の竜を斬れば神と崇められ、ムカデに勝てねば、ただの役立たずの年寄りじゃ。
+master	我只是……不想再待在那個村子罷了。	わしはただ……あの村に、もう居たくなかっただけじゃ。
+master	躲進畫裡，本來以為能清靜。可是這陣子，畫裡的墨越來越不聽使喚。	絵の中なら静かに暮らせると思った。じゃがこのところ、絵の墨が、ますます言うことをきかん。
+master	河鎮的人一個個變淡，墨從畫外滲進來——外面有比百足更大的東西，正在醒過來。	川辺の町の者は、一人また一人と薄れ、外から墨が染み込んでくる。絵の外で、ムカデよりも大きな何かが、目覚めつつあるのじゃ。
+player	更大的東西？那是什麼？	もっと大きな何か？ それって何？
+master	想知道，就先接住我這一筆吧。	知りたくば、まずはこのひと筆、受けてみせい。
+master	不好……這一筆，收不住了！	まずい、抑えきれん！
+crowd	恭　喜	おめでとう！
+# ---------- 再戰與回村 ----------
+chief	道人逃進畫裡，連畫都不見了？……	げんせい様が絵に逃げ込み、その絵まで消えたと？
+chief	他留下的墨跡往霧海孤島去了。後院那扇門，現在直接通往孤島——去吧。	あの方の墨の跡は霧の海の孤島へ続いておる。裏庭の門から、今なら直接島へ行ける。行きなされ。
+chief	百足鑽進地底下，地上浮出道人的符印？	ムカデが地に潜り、あの方の印が地面に浮かんだのか？
+chief	那就是他躲著的地方了。後院的門通往孤島，從符印進去找他吧。	そこが隠れ場所じゃろう。裏門から孤島へ渡り、その印を通って、あの方を捜すんじゃ。
+smith	聽說霧海孤島有一隻百足駭骨，殼硬得跟鐵一樣。	霧の海の孤島にいる骸の大ムカデ、殻は鉄みたいに硬いんだってね。
+smith	傢伙要是不合手，出發前來換一把。	得物が手になじまなきゃ、出発前に替えにおいで。
+smith	百足的殼再硬也被你砍開了。	あれだけ硬いムカデの殻も、あんたが斬り裂いたんだね。
+smith	可畫裡那個老頭還在，別鬆懈。刀要是鈍了，拿來給我磨。	けど、絵の中にはまだあのじいさんがいる。気を抜くなよ。刀がなまったら、研いでやるから持ってきな。
+herbalist	霧海孤島那頭還有一場硬仗……藥帶夠了嗎？	霧の海の孤島では、まだ厳しい戦いが待ってる。薬は十分かい？
+herbalist	別逞強，打不過就坐船回來，我幫你配藥。	無茶はするなよ。勝てなきゃ船で戻っておいで。薬を調合してあげるよ。
+herbalist	傷養好了就去吧，那位道人還在畫裡等你。	傷が癒えたら行きなさい。あの方が絵の中でまだ君を待ってるよ。
+herbalist	藥帶夠了嗎？沒有的話拿草藥來換。	薬は足りてるかい？ 足りなければ薬草と交換だよ。
+monk	阿彌陀佛。道人躲進畫裡，畫卻收起來了……	南無阿弥陀仏。あの方は絵に隠れ、絵は巻き取られたのですな。
+monk	施主，先去孤島吧。他留下的路，就在那裡。	まずは孤島へ向かいなさい。あの方の残した道は、そこにあります。
+monk	阿彌陀佛。百足已除，道人的符印也現了。	南無阿弥陀仏。ムカデは倒れ、あの方の印も現れました。
+monk	施主，去吧，答案在畫裡。	さあ、お行きなさい。答えは絵の中にあります。
+chief	百足除了，道人的真相也水落石出……按理說，一切都該結束了。	ムカデは倒れ、げんせい様の真相も分かった。これですべて終わったはずじゃが。
+chief	可是你看這天色——你每跟道人打一次，天就暗一層，跟三十年前那條龍來之前一模一樣。	空を見なされ。あの方と戦うたび、空が暗くなる。三十年前、あの竜が来る直前と、まるで同じじゃ。
+chief	米格爾，拜託你去找道人問問，他一定知道該怎麼辦。後院的門通往道場，道場的山路通往孤島。	ミゲル、あの方に尋ねてくれ。きっと手立てをご存じじゃ。裏門の先が道場、そこから山道を行けば孤島じゃ。
+chief	村子這邊交給我。真有個萬一，我就把大家都叫到我家來避難。	村はわしに任せてくれ。いざとなったら、皆をわしの家に避難させる。
+smith	都解決了吧？……可我打鐵的時候，爐火總是莫名其妙地往一邊倒。	片がついたんだろう？ でも、鉄を打ってると、なぜか炉の火が片方に傾くんだよ。
+smith	說不上來，就是覺得不安。刀磨好了，隨時來拿。	うまく言えないけど、胸騒ぎがするんだ。刀は研いである。いつでも取りにおいで。
+herbalist	村裡的人都說沒事了。	村のみんなは、もう大丈夫だって言ってるよ。
+herbalist	可是草藥最近枯得特別快……我心裡總是七上八下的。	でも最近、薬草がやけに早く枯れるんだ。どうも心が落ち着かなくてね。
+monk	表面上風平浪靜，可是誦經的時候，總覺得有什麼在看著這座山。	表向きは穏やかですが、経を唱えていると、何かがこの山を見つめている気がするのです。
+monk	施主，心裡若不踏實，就來修行吧——貧僧可以教你一些東西。每把道人、百足、道人打過一輪，就能多修行兩次。	心が定まらぬなら、拙僧と修行を。道士、ムカデ、再び道士と戦って一巡するたびに、あと二度ずつ修行できますぞ。
+keeper	道人的事了結了，祠堂的香火卻燒得特別急。	あの方の一件は済んだが、おやしろの線香の燃え方が、妙に早い。
+keeper	……天地之間，好像還有什麼沒安定下來。	天地のどこかに、まだ鎮まらぬものがあるようだ。
+scholar	道人的故事，我終於可以把結局寫完了。	これでようやく、あの方の物語の結末が書けます。
+scholar	可是寫到最後一頁，筆就是落不下去……總覺得故事還沒結束。	でも、最後のページで筆が止まるんです。まだ、お話が終わっていない気がして。
+teahouse	大家都說沒事了，可是這幾天茶怎麼泡都是苦的。	皆はもう大丈夫だって言うけど、この数日、どういれてもお茶が苦いの。
+teahouse	你也多保重。	あなたも、くれぐれも気をつけてね。
+merchant	外頭的路上也不太平靜，商隊都說海上起了怪霧。	外の街道も穏やかじゃないね。商隊の連中がみんな、海に妙な霧が出たって言ってるよ。
+merchant	一切都結束了？……我看未必。	全部終わったって？ さあ、どうだかね。
+child	大人們都說沒事了，可是晚上我還是聽到海那邊有奇怪的聲音……	大人はもう大丈夫だって言うけど、夜になると、まだ海の方から変な音が聞こえるんだ。
+player	回到漁村了。	漁村に戻ってきた。
+player	整頓好了，就從村長家後院的門回孤島吧。	支度ができたら、村長さんの裏門から孤島に戻ろう。
+monk	要跟僧侶修行嗎？（還可以修行 {left} 次）	拙僧と修行なさいますか？ まだ機会は残っていますぞ。
+player	修行	修行をお願いします。
+player	下次再說	また今度にします。
+monk	也好。心裡準備好了，再來找貧僧。	よろしい。心の準備ができたら、また拙僧のもとへ。
+monk	隨貧僧到祠堂來。靜坐、對樁、讀經——心、手、眼都要練。	拙僧と共におやしろへ。座禅、木人稽古、読経。心と手と目、すべてを鍛えるのです。
+# ---------- 與村民談及道人的往事 ----------
+player	@道場裡有個喝酒的老頭子，一見面就問我：海上這幾年還有沒有下雨。	道場にお酒を飲んでるおじいさんがいてね。会うなり、この何年か海で雨は降ったかって聞かれたの。
+player	@那一晚根本沒有什麼黑衣人——全是道人的畫變出來的，連遺體都是畫。他只是不想再待在村子裡。	あの晩、黒ずくめの人なんていなかった。遺体も全部、あの人が描いた絵だったの。もう村にいたくなかったんだって。
+player	@道人說，海上住著一條黑龍，以前整年降雨。是他跟牠打了三天三夜，把牠斬傷、趕進海底的。	沖には一年中雨を降らせる黒い竜がいたんだって。あの人が三日三晩戦って、傷を負わせて海の底まで追いやったの。
+player	@龍走了以後，地底竄出百足，把田裡的地氣吸乾——那幾年的欠收，就是牠害的。	竜が去ると、地中からムカデが現れて田畑の生気を吸い尽くした。あの頃の不作は、そのせいだったんだよ。
+player	@百足快被打倒的時候，黑龍回來了……道人說，牠不是衝著村子來的，是衝著他來的。	ムカデを倒す寸前に、黒い竜が戻ってきたの。狙いは村じゃなくて、自分だったって、あの人が言ってた。
+player	@道人把百足封在孤島，自己躲進畫裡，龍才不再來。他在道場教人練武，是想找人跟他一起打倒那條龍。	あの人がムカデを島に封じて、絵に隠れたら、竜は来なくなった。道場で武術を教えてたのは、一緒に竜を倒す仲間を捜すためだったの。
+# ---------- 漁村往事 · 村長 ----------
+chief	海上的雨？……你說的那個老頭子，該不會是……	海の雨？ おぬしの言うその年寄り、まさか……
+chief	不，不可能。玄清道人早就……唉，你自己小心。	いや、ありえん。げんせい様はとうに……困ったのう。くれぐれも気をつけなされ。
+chief	假的？那一晚我們埋的……只是一幅畫？	偽物じゃと？ あの晩、わしらが葬ったのは……ただの絵じゃったのか？
+chief	這老傢伙，讓全村的人哭了那麼久，原來他好好地活著。	あのじいさんめ。村中をあんなに泣かせておいて、ぴんぴんしとったとは。
+chief	黑龍……我小時候聽過。那幾年雨下個不停，我爹的船就是那時候翻的。	黒い竜か。子供の頃に聞いたことがある。雨が降り続いたあの頃、わしの親父の船もひっくり返ったんじゃ。
+chief	原來是道人把牠趕走的。我們一直以為是老天爺開了眼。	あの方が追い払ってくださったのか。てっきり天が情けをかけてくださったとばかり。
+chief	那幾年的欠收，村裡餓死了好些人……	あの不作の年には、村でも大勢が飢えて死んだ……
+chief	都是地底那條百足？……我還以為，是我這個村長沒做好。	みんな、地の底のムカデのせいじゃったのか？ 村長のわしの至らぬせいだと思っておった。
+chief	龍是衝著道人來的……所以他才離開村子。	竜の狙いはあの方じゃったのか。だから村を去られたんじゃな。
+chief	他一個人背著這些，什麼都不說。	あれほどのことを一人で背負って、何も言わずに。
+chief	他把自己關進畫裡，就為了讓村子平安……	村を守るために、ご自分を絵の中に閉じ込めて……
+chief	這一回，換村子幫他一把吧。你需要什麼，儘管開口。	今度は村があの方を助ける番じゃな。何でも遠慮なく言っておくれ。
+# ---------- 漁村往事 · 女鐵匠 ----------
+smith	喝酒的老頭子？道場那邊？	酒飲みのじいさん？ 道場の方でかい？
+smith	……奇怪，我師父生前也常說，道場上住著一個愛喝酒的怪老頭。	妙だね。師匠も生前よく言ってたよ。道場には酒好きの変わり者のじいさんが住んでるって。
+smith	用畫騙了全村？哼，好大的本事。	絵で村中をだました？ ふん、大した腕だね。
+smith	下次見到他，替我問問：那幅「遺體」用的是什麼墨，怎麼畫得那麼像。	今度会ったら聞いとくれ。あの亡骸は、どんな墨を使ったらあんなに本物そっくりに描けるんだいって。
+smith	斬傷一條龍……他用的是什麼刀？	竜に切り傷をねえ……どんな刀を使ったんだい？
+smith	龍鱗那種東西，普通的鐵砍上去只會捲刃。我得多鍛幾把好的。	竜のうろこに並の鉄で斬りかかっても、刃がつぶれるだけさ。上物を何本か鍛えとかないとね。
+smith	百足的殼我摸過一塊碎片，硬得跟生鐵一樣。	ムカデの殻のかけらなら触ったことがあるよ。鋳鉄みたいに硬くてね。
+smith	原來那東西是從地底下來的……難怪那幾年爐火總是燒不旺。	あいつ、地の下から来たのか。あの頃、炉の火がちっとも勢いづかなかったわけだ。
+smith	衝著他來的……記仇的龍。	あの人が狙いか。執念深い竜だね。
+smith	那就得做好準備。牠下一次來，可不會只是試探。	なら、備えとかないと。次は小手調べじゃ済まないよ。
+smith	找人一起打龍……他也來過我這裡。	竜を討つ仲間捜しか。あたしのとこにも来たよ。
+smith	我年輕時跟他過過招——被他用一根筷子撥掉了錘子。那時候我還不服氣呢。	若い頃に手合わせしてさ、箸一本でつちを弾かれた。あの時は悔しくてねえ。
+# ---------- 漁村往事 · 藥師 ----------
+herbalist	海上的雨？……祖父的藥書裡寫過，那幾年村裡的人全身都是濕氣。	海の雨か。祖父の薬の書に、あの頃の村人は体中に湿気をため込んでいたとあったよ。
+herbalist	那個老頭子知道得可真多。	あのおじいさん、よく知ってるね。
+herbalist	那晚的遺體是畫？……難怪我替他收殮的時候，覺得那張臉冷得不像人。	あの夜の遺体が絵だって？ どうりで納棺の時、顔が人とは思えないほど冷たかったわけだ。
+herbalist	我還為他守了一整晚的靈……	一晩中、そばでお通夜までしたのにね……
+herbalist	整年下雨的那幾年，祖父熬藥熬到手都爛了。	年中雨が降ってた頃、祖父は手がただれるほど薬を煎じたそうだ。
+herbalist	原來是龍……	竜の仕業だったのか……
+herbalist	欠收的那幾年，草藥也長不出來，我只能拿樹皮熬湯給大家喝。	不作の頃は薬草も育たず、木の皮を煮出してみんなに飲ませるしかなかったよ。
+herbalist	百足把地氣吸乾……難怪草藥最近又開始枯了。	ムカデに地の生気を吸われたのか。最近また薬草が枯れ始めたわけだ。
+herbalist	龍是衝著他來的？那他身上一定還帶著舊傷。	竜があの人を狙ってた？ なら、まだ古傷を抱えてるに違いない。
+herbalist	下次見到他，叫他來給我看看。……他不會來的，對吧。	今度会ったら、私に診せに来るよう言ってくれ。……来やしないだろうね。
+herbalist	他也找過我。年輕的時候我們切磋過，我只差一帖藥的工夫。	私にも声がかかったよ。若い頃に手合わせして、あとひと煎じの差だった。
+herbalist	原來他一直在等……好，這回藥箱我會備齊。	ずっと待っていたのか。よし、今度は薬箱を揃えておこう。
+# ---------- 漁村往事 · 僧侶 ----------
+monk	阿彌陀佛。道場上的老人家？	南無阿弥陀仏。道場のご老人ですか？
+monk	施主，有些人留在山上，是為了守著什麼。	山にとどまる者には、守るべきものがあるのかもしれません。
+monk	以畫為身，以墨為形……道人修的是這種法門。	絵を身となし、墨を形となす。あの方は、そうした術を修められたのですな。
+monk	出家人不打誑語，他卻騙了全村——想必有不得已的苦衷。	出家の身に偽りは禁物。それでも村中を欺いたのなら、よほどの事情がおありだったのでしょう。
+monk	斬龍……那是殺業，也是救業。	竜を斬ることは殺生であり、また人を救うことでもあります。
+monk	貧僧在祠堂的經卷裡讀過，數十年前有一場大雨，卷上只寫了四個字：「天怒海哭」。	数十年前の大雨について、おやしろの経巻で読みました。そこにはただ、天は怒り、海は泣く、と。
+monk	百足吸盡地氣，萬物不生。	ムカデが大地の生気を吸い尽くせば、万物は育ちませぬ。
+monk	原來那幾年祠堂的香火燒不起來，也是這個緣故。	あの頃、おやしろの線香に火がつかなかったのも、そのためでしたか。
+monk	冤冤相報。龍記著那一刀，道人記著那一場雨。	恨みは巡るもの。竜はあの一太刀を覚え、道士はあの雨を忘れられずにいる。
+monk	施主，要了結這段因果，或許只能靠外來的人。	この因果を断てるのは、外から来たお方だけかもしれません。
+monk	貧僧也是他當年切磋的對手之一。	拙僧もかつて、あの方と手合わせした一人です。
+monk	那時貧僧的棍子，總是差了他一寸。……這一寸，或許就是施主。	拙僧の棍は、いつもあと一寸届かなかった。その一寸が、あなたなのかもしれませぬ。
+# ---------- 漁村往事 · 女書生 ----------
+scholar	海上的雨？那是村誌裡寫的「大雨十年」吧！	海の雨？ 村の記録にある、十年の大雨ですね！
+scholar	那位老人家居然還記得……我一定要去問問他。	あのご老人が覚えていらっしゃるなんて、ぜひお話を伺わなくては。
+scholar	我寫的《道人傳》……結局全錯了？	私が書いた道士の伝記、結末が全部間違ってたんですか？
+scholar	太好了！我是說——太好了，故事還沒結束！	よかった！ あの、つまり、物語がまだ終わってなくて、よかった！
+scholar	斬龍！道人斬龍！這比我寫的任何一段都精彩。	竜退治！ あの方が竜を斬ったんですね！ 私の書いたどの話よりも面白いです。
+scholar	不過他說是「斬傷」……這兩個字，我得一字不差地寫進書裡。	でも、斬って傷つけた、とおっしゃったんですね。そこは一字も違えずに書き留めておかないと。
+scholar	百足、欠收……村誌那幾頁全是空白，原來是那幾年沒人有力氣寫。	ムカデに不作。村の記録が何ページも白紙なのは、書く力さえ誰にも残っていなかったからなんですね。
+scholar	我把它補上。	私が書き足します。
+scholar	龍是衝著道人來的……那這就是一段私怨了。	竜の狙いはあの方だった。つまり、個人的な恨みですね。
+scholar	好故事總是這樣：英雄的敵人，往往是英雄自己種下的。	いい物語はいつもそうです。英雄の敵は、英雄自身がまいた種から生まれるものです。
+scholar	我年輕的時候也跟他過過招。用筆。	若い頃、私もあの方と手合わせしました。筆でね。
+scholar	……輸得一塌糊塗。他說我的字有骨，就是少了一根稻草。原來是這個意思。	完敗でした。私の字には骨があるが、わら一本足りないと。そういう意味だったんですね。
+# ---------- 漁村往事 · 老漁夫 ----------
+fisher	海上的雨？……嘿，你問到我的心頭肉了。	海の雨かい？ 痛いところを突くのう。
+fisher	那幾年雨下個不停，浪高得連海鷗都不敢飛。	あの頃は降りやまん雨で、カモメも飛べんほど波が高かった。
+fisher	那個老傢伙沒死？哈！我就知道。	あのじいさん、生きてたのか？ はっ、やっぱりな！
+fisher	他還欠我一壺酒，賴不掉的。	酒をひと壺貸しとるんだ。踏み倒させんぞ。
+fisher	那條黑龍我見過。就在外海，背上的鱗跟礁石一樣大。	あの黒い竜なら沖で見た。背中のうろこが岩礁ほどもあってな。
+fisher	我差點連船帶人被牠吞了——是道人那一刀救了我。	船ごと、のみ込まれかけたわしを救ったのは、あの方の一太刀じゃった。
+fisher	龍走了以後，海上平靜了，田裡卻什麼也長不出來。	竜が去って海は静まった。ところが今度は、畑に何も育たん。
+fisher	那幾年全村都靠我們打魚過活。魚倒是從來沒少過。	あの頃はわしらのとる魚で村中が食いつないだ。魚だけは尽きなかったなあ。
+fisher	龍回來的那天，我在海上。牠從我頭頂飛過去，連看都沒看我一眼。	竜が戻った日、わしは海にいた。真上を飛んでいったが、こっちには目もくれんかった。
+fisher	原來牠要找的是道人……	あの方を捜しておったのか……
+fisher	嘿，他也找我切磋過。在船上。	へっ、わしも手合わせを頼まれたよ。船の上でな。
+fisher	我一槳把他打進海裡，他一刀把我的槳劈成兩半——算平手吧。	わしが櫂で海へたたき落とすと、やつは一太刀で櫂を真っ二つじゃ。引き分けだな。
+# ---------- 漁村往事 · 行商 ----------
+merchant	海上的雨？外地人都說，這一帶的海「十年一場大雨」。	海の雨かい？ よその連中は、この海じゃひと雨が十年続くって言うよ。
+merchant	我跑商路這麼多年，最怕的就是這種地方。	長いこと商いで旅してるけど、こういう土地が一番怖いね。
+merchant	連死都是假的？這種人我做生意最怕遇到。	死んだのも芝居だって？ 商売で一番会いたくない手合いだね。
+merchant	不過……能讓全村的人都信，這手藝倒是值錢。	けど、村中が信じたんだろ？ その腕なら金になるぞ。
+merchant	黑龍！外地的大戶人家，一片龍鱗開價一百兩。	黒い竜だって！ よそのお大尽なら、うろこ一枚に百両出すぞ。
+merchant	……開玩笑的，我可不想去撿。	冗談だよ。拾いに行くのはごめんだね。
+merchant	那幾年這一帶的米價貴得嚇人，原來是地底下有東西在作怪。	あの頃、この辺りの米は目が飛び出る値段だったよ。地の下に原因があったのか。
+merchant	做生意的，最懂什麼叫「一年不如一年」。	年々苦しくなるってことは、商人が一番よく知ってるさ。
+merchant	記仇的龍啊……這下貨船更不敢走這片海了。	恨み深い竜か。これじゃ荷船も、ますますこの海を避けるね。
+merchant	你們要是真把牠收拾了，商路就通了。	本当に退治してくれたら、商いの道も開けるよ。
+merchant	找人一起打龍……這道人的算盤，打得比我還精。	竜退治の仲間捜しか。あの道士、俺よりそろばんがうまいね。
+merchant	要打仗就要有糧有刀。缺什麼，來我這裡看看。	戦には食い物と刀が要る。足りないものがあったら、うちにおいで。
+# ---------- 漁村往事 · 茶屋老闆娘 ----------
+teahouse	海上的雨……我小時候，雨聲大得晚上都睡不著。	海の雨ね。子供の頃は、雨の音が大きくて夜も眠れなかったわ。
+teahouse	那位老人家，喜不喜歡喝茶呢？	そのおじいさん、お茶はお好きかしら。
+teahouse	原來道人還活著……	あの方、生きていらしたのね……
+teahouse	辦喪事的那一天，我替大家泡了一整天的茶呢。	お葬式の日は、一日中みんなにお茶をいれてたのよ。
+teahouse	那幾年茶葉都泡爛了，一壺茶苦得像藥。	あの頃、お茶の葉は水に浸かって傷んで、いれると薬みたいに苦かったの。
+teahouse	原來是龍的關係。	竜のせいだったのね。
+teahouse	欠收的那幾年，茶屋差點開不下去。	不作の頃は、うちの茶屋も潰れそうだったわ。
+teahouse	村裡的人沒錢喝茶，我就煮麥湯給大家。	みんなお茶を買うお金もないから、麦を煮て振る舞ったのよ。
+teahouse	龍是衝著道人來的……他一定很寂寞吧。	竜があの方を狙ってたなんて、きっと寂しかったでしょうね。
+teahouse	一個人躲在畫裡，連杯熱茶都喝不到。	一人で絵の中に隠れて、温かいお茶も飲めないなんて。
+teahouse	他在道場教人練武，就是想找個伴。	道場で武術を教えてたのも、一緒にいてくれる人を捜してたのね。
+teahouse	等這一切結束，請他來茶屋坐坐。	すべて済んだら、あの方をうちの茶屋に誘ってね。
+# ---------- 漁村往事 · 守祠的師父 ----------
+keeper	道場上的老人……	道場の老人か……
+keeper	你說他問起海上的雨？那是祠堂裡不能提的事。	海の雨について尋ねたと？ おやしろでは口にできぬ話だ。
+keeper	那幅畫……祠堂裡也收著一幅一模一樣的。	その絵なら、おやしろにもそっくり同じものがある。
+keeper	原來是他自己留下的。	ご自身で残されたものだったか。
+keeper	那場大雨的祭文，就供在祠堂後面。	あの大雨の時の祈りの文は、おやしろの奥に供えてある。
+keeper	道人去斬龍的那一天，祠堂的鐘自己響了三下。	竜を斬りに行かれた日、おやしろの鐘がひとりでに三度鳴った。
+keeper	地氣被吸乾，祠堂的地基都裂了。	大地の生気を吸われて、おやしろの土台までひび割れた。
+keeper	百足……原來是牠。	ムカデか。あやつの仕業だったとは。
+keeper	冤有頭，債有主。	恨みにも借りにも、それぞれ相手がいる。
+keeper	龍要找的是道人，可是被捲進去的，永遠是村子。	竜が捜しているのはあの方だが、巻き込まれるのはいつも村だ。
+keeper	他把自己封進畫裡……那是在替村子擋災。	わが身を絵に封じて、村の災いを一身に引き受けたのだな。
+keeper	若有一天要出海，祠堂會為你們祈福。	海へ出る日が来たら、おやしろで皆の無事を祈ろう。
+# ---------- 漁村往事 · 漁夫 ----------
+fishermen	海上的雨？聽我爹說，那幾年出海就是拿命去賭。	海の雨か？ 親父が言ってたよ。あの頃は、沖に出るだけで命がけだったって。
+fishermen	道人沒死？……那我們那年白哭了。	あの方、生きてたのか？ あの年、あんなに泣いたのになあ。
+fishermen	黑龍……我在外海看過一個好大的影子。原來不是我眼花。	黒い竜ね。沖でとんでもなく大きな影を見たことがあるんだ。見間違いじゃなかったんだな。
+fishermen	田裡長不出東西的那幾年，我們天天出海，手上的繭到現在都沒消。	田畑が駄目だった頃は毎日海に出たよ。手のたこが今も消えないくらいにな。
+fishermen	龍是衝著道人來的？那牠在外海晃來晃去，是在找他嗎……	竜はあの方が目当てだったのか？ 沖をうろついてたのは、捜してたからか……
+fishermen	要打龍？要船的話，跟老漁夫說一聲，我們都去。	竜を討つのか？ 船が要るなら、あの老漁師に言ってくれ。みんなも行くよ。
+# ---------- 漁村往事 · 村婦 ----------
+neighbors	海上的雨？那幾年我曬的衣服從來沒乾過。	海の雨？ あの頃は洗濯物が一度も乾かなかったよ。
+neighbors	那個道人還活著？哎呀，那年我還替他縫了壽衣呢。	あの方が生きてたのかい？ あの年は、死に装束まで縫ったのにねえ。
+neighbors	黑龍……我娘說過，雨下最大的那天晚上，有人看到海上有東西在飛。	黒い竜かい。いちばん雨のひどい晩に、誰かが海の上を飛ぶものを見たって、母さんが言ってたよ。
+neighbors	欠收的那幾年……能活下來就不錯了。別再提了。	不作の頃は、生きていられただけで十分さ。もう、その話はよそうよ。
+neighbors	龍是衝著道人來的……那村子不就是被連累了？唉，也不能怪他。	竜の狙いはあの方だったのかい。じゃあ村はとばっちりだね。まあ、あの方を責めるわけにもいかないよ。
+neighbors	原來他一直在想辦法……你們一定要平安回來。	ずっと手を尽くしてくれてたんだね。みんな、必ず無事で帰ってきておくれ。
+# ---------- 漁村往事 · 孩子 ----------
+children	海上會下雨？我從來沒看過大雨耶！	海に雨が降るの？ 大雨なんて見たことないよ！
+children	道人用畫騙大家？好厲害！我也想學畫畫！	道士さまが絵でみんなをだましたの？ すごい！ 僕も絵を習いたい！
+children	龍！真的有龍！牠會噴火嗎？	竜だ！ 本当に竜がいるんだ！ 火も吹くの？
+children	百足……就是那個很多腳的？好噁心！	ムカデって、あの足がいっぱいあるやつ？ うわあ、気持ち悪い！
+children	龍在找道人？那道人是在跟牠玩捉迷藏嗎？	竜が道士さまを捜してるの？ じゃあ道士さまは、竜とかくれんぼしてるの？
+children	你要去打龍嗎？等你回來，要講給我聽喔！	竜を倒しに行くの？ 帰ってきたらお話聞かせてね！
+# ---------- 漁村往事 · 村丁 ----------
+guard	道場上有人？我巡邏的時候從沒看過。下次我上去看看。	道場に人が？ 見回り中は見たことないな。今度登ってみよう。
+guard	假的遺體……那年守靈的就是我。……我竟然沒發現。	偽の遺体だって？ あの年、夜通し番をしてたのは俺だぞ。気づかなかったとはな。
+guard	黑龍……要是牠來了，我這根長槍大概只能拿來剔牙。	黒い竜か。もし現れたら、俺の槍なんて爪楊枝にしかならないだろうな。
+guard	那幾年村裡偷糧的人多了，我們整晚都不能睡。	あの頃は村で食い物を盗む者が増えて、俺たちはひと晩も眠れなかった。
+guard	龍是衝著道人來的？那我得多派人守著海邊。	竜はあの方が狙いか？ 海辺の見張りを増やさないとな。
+guard	要打龍的話，算我一個——雖然我大概只能幫忙扛東西。	竜退治なら俺も仲間に入れてくれ。まあ、せいぜい荷物持ちくらいだけどな。
+# ---------- 漁村往事 · 農夫 ----------
+farmers	海上的雨？雨多的那幾年，田裡的秧全泡爛了，插一次爛一次。	海の雨？ あの長雨で苗がすっかり腐っちまってな。何度植えても駄目だったよ。
+farmers	道人沒死？……那年送葬，我還把新收的米供在他墳前呢。	あの方が生きてるって？ 葬式の時は、とれたての新米を墓前に供えたんだぞ。
+farmers	整年下雨的那幾年，水田全變成了池塘，連田埂都看不見。原來是龍。	年中降り続いた雨で、田んぼはすっかり池になって、あぜも見えなかった。竜のせいだったのか。
+farmers	地氣被吸乾……難怪那幾年，種下去的東西一夜就枯了，翻開土裡面都是白的。	大地の生気を吸われたか。道理で何を植えても一晩で枯れたわけだ。掘り返すと土の中は真っ白でな。
+farmers	龍是衝著道人來的？……那這片田，是被連累的。唉，也怪不得誰。	竜はあの方が狙いだったのか？ この田んぼも巻き添えか。まあ、誰のせいでもないさ。
+farmers	要打龍？那我把今年第一批新米留下來，等你們回來一起吃。	竜退治か？ なら、今年最初の新米は取っておこう。帰ったら一緒に食おうや。
+# ---------- 漁村往事 · 砍竹人 ----------
+guard	海上的雨？竹子倒是愛喝水，那幾年竹林長得特別好。	海の雨？ 竹は水が好きだから、あの頃は竹林の育ちがすこぶる良かったよ。
+guard	道人還活著？……竹林裡偶爾有墨香，原來不是我鼻子壞了。	あの方が生きてるのか？ 竹林でたまに墨の香りがするのは、鼻がおかしくなったわけじゃないんだな。
+guard	黑龍……竹林裡的老竹子上有爪痕，三丈高，我一直以為是雷劈的。	黒い竜か。古い竹の三丈も上に爪痕があってな。ずっと雷に打たれたんだと思ってた。
+guard	欠收那幾年，大家都來挖竹筍吃，竹林差點被吃光。	不作の年はみんながタケノコを掘りに来て、竹林が丸ごと食べ尽くされそうだったよ。
+guard	龍是衝著道人來的……那竹林裡那些墨痕，是他留下的記號？	竜はあの方が狙いか。じゃあ竹林の墨の跡は、あの方が残した印なのか？
+guard	要出海打龍？船要是不夠，竹筏我紮得出來。	海に出て竜を討つって？ 船が足りなきゃ、竹でいかだを組めるぞ。
+# ---------- 漁村閒談 · 村長 ----------
+chief	這個村子從我曾祖父那一代就在這裡了。靠海吃海，靠山吃山。	この村はひいじいさまの代からここにある。海と山の恵みで生きてきたんじゃ。
+chief	你住的那間暫居地，以前是一位老船匠的家。他走了以後就空著，你別客氣。	おぬしの宿は、昔は年老いた船大工の家でな。あの人が去ってから空いたままじゃ。遠慮はいらんぞ。
+chief	村長家後院那扇門，以前是給道場的人送米用的。	うちの裏庭の門は、昔、道場へ米を届けるために使っておった。
+chief	後來道場沒人了，那扇門也就鎖了好多年。	やがて道場から人が消えて、あの門も長いこと閉じられたんじゃ。
+player	@村長每天都在忙些什麼？	村長さんは、毎日どんなお仕事をしてるんですか？
+chief	看帳、調解吵架、聽大家抱怨……還有，替大家擔心。	帳面を見て、けんかを仲裁して、皆の愚痴を聞いて……それと、皆の心配じゃな。
+chief	每年秋天，村子會在海邊辦祭典，放燈籠到海上。	毎年秋になると、村では浜で祭りをして、海へ灯籠を流すんじゃ。
+chief	說是給海裡的人引路。……今年，不知道還辦不辦得成。	海に眠る者たちの道しるべにな。今年もできるかどうか……
+player	@當村長最難的是什麼？	村長さんの仕事で、一番難しいのは何ですか？
+chief	分東西。漁獲、田裡的收成、修船的木料……分得公平不難，難的是讓每個人都覺得公平。	分けることじゃ。魚も、収穫も、船を直す木材もな。公平に分けるのは易しい。皆に公平だと思わせるのが難しいんじゃ。
+chief	每個月初，我會把各家的帳攤在桌上，一筆一筆對。	月の初めには、各家の帳面を机に広げて、ひとつずつ照らし合わせる。
+chief	誰家欠了誰幾斗米、哪條船該輪到修——記不清楚，村子就會吵起來。	どの家が誰に米を何斗借りたか、次に直す船はどれか。きちんと覚えとかんと、村じゅう大げんかじゃ。
+# ---------- 漁村閒談 · 女鐵匠 ----------
+smith	打鐵最重要的不是力氣，是聽。	鍛冶で一番大事なのは、力より耳さ。
+smith	鐵燒成什麼顏色、敲下去是什麼聲音，它會告訴你它想變成什麼。	焼けた鉄の色、たたいた時の音。鉄の方から、何になりたいか教えてくれるんだ。
+smith	這間鋪子是我師父留下的。他是個怪人，打了一輩子鐵，卻從來不碰刀。	この店は師匠が残してくれた。変わり者でね。一生鉄を打ってたくせに、刀には触れもしなかった。
+smith	他說刀是拿來殺人的。我倒覺得，刀是拿來守人的。	刀は人を殺すもんだってさ。あたしは、人を守るもんだと思うけどね。
+player	@你的手上好多傷疤。	手に傷跡がいっぱい。
+smith	被火燙的、被鐵屑割的、被自己的錘子砸的……每一道我都記得。別盯著看，怪不好意思的。	やけども、鉄くずで切ったのも、自分のつちでたたいたのも、全部覚えてるよ。そんなに見つめるなよ、照れるじゃないか。
+smith	你的兵器用得很兇啊。	ずいぶん激しく武器を使ってるね。
+smith	刃口的缺口告訴我，你是那種寧可自己受傷也要往前衝的人。……我欣賞。	刃こぼれを見りゃ分かる。あんた、自分が傷ついても前に出る口だね。そういうの、好きだよ。
+smith	淬火的水要用井水，不能用海水。	焼き入れには井戸水を使うんだ。海水じゃいけない。
+smith	海水淬出來的刀脆，砍兩下就崩口。我師父為了這個跟我爭了一整個冬天——最後是他對。	海水で焼きを入れた刀はもろくて、二度も斬れば刃が欠ける。師匠とひと冬言い争ってね。結局、師匠が正しかったよ。
+player	@鐵匠一天要打多少東西？	一日にどのくらいのものを打つの？
+smith	多的時候從天亮敲到天黑：鋤頭、菜刀、船釘、門鉸鏈。村裡的鐵器壞了，全都往我這裡送。	忙しい日は朝から晩までさ。鍬、包丁、船釘、ちょうつがい。村の鉄物は壊れりゃ全部ここに来る。
+# ---------- 漁村閒談 · 藥師 ----------
+herbalist	藥鋪是我祖父開的。他說醫者最怕的不是治不好，是病人不來。	この薬屋を開いたのは祖父だよ。医者が何より恐れるのは、治せないことより、患者が来ないことだってね。
+herbalist	所以你受了傷，一定要來。	だから、けがをしたら必ずおいで。
+herbalist	草藥有它們的脾氣。山上的長得硬，海邊的長得鹹。	薬草にも気性があるんだ。山のものは硬く、海辺のものは塩気がある。
+herbalist	你帶回來的那些，我都會分開曬。	君が持ってくる分も、ちゃんと分けて干してるよ。
+player	@你為什麼會當藥師？	どうして薬屋さんになったの？
+herbalist	小時候妹妹發高燒，村裡沒人懂藥……後來她好了，我就決定了。	子供の頃、妹が高熱を出してね。村には薬に詳しい人がいなかった。妹が治った時、決めたんだよ。
+herbalist	最近村裡的人常說睡不好、做惡夢。	最近、村の人がよく言うんだ。眠れない、悪い夢を見るってね。
+herbalist	我配了安神的茶，可是……總覺得不是茶能解決的事。	心を静めるお茶を調合したけど、どうもお茶で片づく話じゃない気がするよ。
+player	@配藥最難的是什麼？	薬を作る時、一番難しいことは？
+herbalist	分量。同一味藥，多一錢是救命，少一錢是白喝，再多一錢就是毒。祖父說，藥師的手要比秤還準。	分量だね。同じ薬も、一さじ増やせば命を救い、減らせば効かず、さらに一さじ足せば毒になる。薬屋の手は、はかりより正確にと祖父は言っていた。
+herbalist	每天天沒亮，我就得把藥材全翻一遍。	毎日、夜明け前に薬草を全部ひっくり返しておくんだ。
+herbalist	受潮的要曬、曬過頭的要收、蟲蛀的整包丟掉。藥鋪裡的味道，就是這些草每天的脾氣。	湿ったものは干し、乾いたものはしまい、虫がついたら袋ごと捨てる。店の匂いには、草のその日の機嫌が出るんだ。
+# ---------- 漁村閒談 · 僧侶 ----------
+monk	阿彌陀佛。貧僧每天清晨在石階上掃落葉。	南無阿弥陀仏。拙僧は毎朝、石段の落ち葉を掃きます。
+monk	掃了又落，落了又掃。這就是修行。	掃いては落ち、落ちては掃く。それが修行です。
+monk	施主可知道，棍為什麼是圓的？	なぜ棍は丸いのか、ご存じですか？
+monk	因為圓的東西傷人最輕。能不傷人，就不傷人。	丸いものが最も人を傷つけにくいからです。傷つけずに済むなら、それに越したことはありません。
+player	@師父是怎麼來到這個村子的？	お師さまは、どうやってこの村へ？
+monk	貧僧本是行腳僧，走到這裡，雨停了，就留下來了。……那是很多年前的事了。	拙僧はもともと旅の僧でした。ここへ着くと雨がやみ、そのままとどまったのです。ずいぶん昔の話です。
+monk	祠堂後面的習武場，以前熱鬧得很。	おやしろの裏の稽古場は、昔はずいぶんにぎわっていました。
+monk	現在只剩那些木頭人陪貧僧練棍。施主若有空，常來走走。	今はあの木人たちだけが、拙僧の棍の相手です。お暇な時は、ぜひまたお立ち寄りください。
+monk	貧僧每天早課誦經一個時辰，再打棍三百下。	毎朝、ひととき経を唱え、それから棍を三百回振ります。
+monk	經是磨心的，棍是磨身的。少了哪一樣，人都會鈍。	経で心を磨き、棍で身を磨く。どちらを欠いても、人はなまるものです。
+player	@出家人也要化緣嗎？	お坊さまも托鉢をするんですか？
+monk	要的。托著缽從村頭走到村尾，給什麼收什麼。漁夫給魚乾，貧僧謝過，轉送給茶屋換一碗熱粥。	ええ。鉢を手に村を端から端まで歩き、何でも頂きます。漁師に干物を頂いたら礼を言い、茶屋で温かいお粥と替えてもらうのです。
+# ---------- 漁村閒談 · 女書生 ----------
+scholar	我在寫一本書，叫《漁村誌》，村裡大大小小的事都寫進去。	今、漁村の記録という本を書いているんです。村の出来事を、大きなことから小さなことまで全部。
+scholar	你也在裡面喔——「某年某月，有一位外地來的劍客……」	あなたも登場しますよ。ある年のある月、よそから一人の剣士が訪れた、と。
+player	@你一直坐在這裡看書？	いつもここで本を読んでるの？
+scholar	這張長椅看得到石階、看得到海，也看得到每個經過的人。對寫書的人來說，這是最好的位置。	この長椅子からは石段も海も、通りがかる人もみんな見えるんです。書き手には最高の場所ですよ。
+scholar	寫字跟練劍其實很像。	字を書くのと剣の稽古って、よく似てるんです。
+scholar	一筆下去就收不回來了。所以下筆之前，要先想清楚。	ひと筆下ろしたら、取り消せません。だから筆を置く前に、よく考えるんです。
+scholar	我最喜歡的書，是一本講海外仙山的遊記。	一番好きな本は、海の向こうの仙人の山を巡る旅の記録です。
+scholar	等這一切結束，我想出海去看看——就算只是想像中的仙山也好。	すべて終わったら、海に出てみたいんです。たとえその山が、空想の中にしかなくても。
+scholar	抄書最怕的是錯一個字。	書き写す時に一番怖いのは、一文字の間違いです。
+scholar	錯一個字，後人讀到的就是另一件事了。所以我每抄完一頁，都要從頭再唸一遍。	たった一文字で、後の人が読むのは別の出来事になってしまう。だから一ページ写すごとに、初めから読み直すんです。
+player	@寫村誌要去哪裡找資料？	村の記録を書く資料は、どこで集めるの？
+scholar	問人。井邊、茶屋、船上……老人家說的話最珍貴，他們一走，那些事就沒人記得了。	人に聞くんです。井戸端や茶屋、船の上で。お年寄りの話が一番貴重です。その人がいなくなったら、誰も覚えていませんから。
+# ---------- 漁村閒談 · 老漁夫 ----------
+fisher	看海要看浪頭。浪頭發白，就是風要來了。	海を見る時は、波の頭を見るんじゃ。そこが白くなれば風が来る。
+fisher	我在這片海上活了五十年，靠的就是這雙眼睛。	この海で五十年、生きてこられたのは、この目のおかげじゃ。
+player	@你都釣些什麼？	何を釣ってるんですか？
+fisher	什麼都釣，什麼都放。年紀大了，釣魚不是為了魚，是為了等。	何でも釣って、何でも逃がす。この年になると、魚よりも待つのが楽しみでな。
+fisher	這座棧橋，是我年輕時跟幾個兄弟一根一根釘起來的。	この桟橋は、わしが若い頃、仲間と一本ずつ釘を打ってこしらえたんじゃ。
+fisher	那些兄弟……現在都在海裡了。	あの仲間は……もう皆、海の中じゃ。
+fisher	金目鯛啊，那可是海神的眼睛。	キンメダイはな、海の神様の目なんじゃよ。
+fisher	釣到了別急著賣，先看看牠的眼睛——好看得很。	釣れてもすぐ売るでないぞ。まずは目を見てみなさい。それはきれいじゃから。
+player	@怎麼看今天能不能出海？	今日は海に出られるか、どうやって見分けるの？
+fisher	清早先看山頭的雲，再看海鳥飛得高不高。雲壓著山、鳥貼著水，今天就乖乖在家補網。	朝一番に山の雲を見て、次に海鳥の飛ぶ高さを見る。雲が山を押さえ、鳥が水すれすれなら、家でおとなしく網を繕うんじゃ。
+fisher	下餌要看潮。漲潮魚往岸邊來，退潮就得划出去追。	餌を落とすにも潮を読む。満ちれば魚は岸に寄る。引けばこっちがこいで追うんじゃ。
+fisher	年輕人總以為釣魚靠運氣——運氣是留給懂潮水的人的。	若いのは釣りを運任せと思いがちじゃが、運は潮を知る者に巡ってくるもんじゃ。
+# ---------- 漁村閒談 · 行商 ----------
+merchant	我一年來這個村子兩次，春天一次、秋天一次。	この村に来るのは年に二度。春と秋に一度ずつだよ。
+merchant	今年秋天來了就沒走——這裡的茶好喝，人也好。	今年は秋に来たっきりさ。ここのお茶はうまいし、人もいい。
+merchant	外地的城裡，大家穿的衣服可花俏了。	よその町では、みんなずいぶん派手な服を着てるんだ。
+merchant	帽子上插羽毛、腰上掛鈴鐺，走起路來叮叮噹噹的。	帽子に羽根を挿して、腰には鈴。歩くたびに、ちりんちりんと鳴るんだよ。
+player	@行商都走哪些路？	行商の時は、どんな道を通るの？
+merchant	翻過北邊的山是驛道，沿著海往東是鹽場。最遠我去過京城——那裡的人說話都好快。	北の山を越えりゃ街道、海沿いに東へ行けば塩田だ。いちばん遠いのは都だね。あそこの連中はえらく早口でさ。
+merchant	做生意最重要的不是貨，是信用。	商売で一番大事なのは、品物よりも信用だよ。
+merchant	我說這頂帽子好，它就一定好。你可以相信我。	俺がこの帽子はいいって言ったら、間違いなくいい。信じてくれていいよ。
+merchant	跑商最怕的不是強盜，是下雨。	行商でなにより怖いのは、盗賊より雨さ。
+merchant	貨一淋濕就不值錢了。所以我的箱子裡層都塗了桐油，一滴水也滲不進去。	ぬれたら品物は値打ちがなくなる。だから箱の内側に桐の油を塗ってるのさ。水一滴、染みやしない。
+player	@你怎麼知道什麼貨好賣？	何が売れるか、どうやって分かるの？
+merchant	看人。漁村缺鐵器、山村缺鹽、城裡什麼都不缺，就缺新鮮玩意兒。帶對了貨，一趟頂三趟。	人を見るのさ。漁村には鉄物、山村には塩。何でもある町には珍しいもの。荷を選べば、一往復で三往復分稼げるよ。
+# ---------- 漁村閒談 · 茶屋老闆娘 ----------
+teahouse	泡茶的水要用山上的泉水。	お茶をいれるなら、山の湧き水が一番よ。
+teahouse	海邊的井水太鹹，泡出來的茶會帶著海的味道……有些客人倒是喜歡。	海辺の井戸水は塩気が強くて、お茶まで海の味がするの。それが好きなお客さんもいるけどね。
+player	@糰子是怎麼做的？	お団子はどうやって作るの？
+teahouse	米磨成粉、揉成團、蒸熟、串起來、刷上醬汁。說起來簡單，揉的力道可是秘密喔。	お米を粉にひいて、こねて、蒸して、串に刺して、たれを塗るの。簡単そうでしょ？ でもこねる時の力加減は秘密よ。
+teahouse	來茶屋的客人，坐下來就會開始說心事。	茶屋に来るお客さんって、腰を下ろすと胸の内を話し始めるの。
+teahouse	我聽過好多人的故事。……你的故事，什麼時候說給我聽？	いろんな人のお話を聞いてきたわ。あなたのお話は、いつ聞かせてくれる？
+teahouse	下雨天的時候，茶屋最熱鬧。	雨の日がね、茶屋は一番にぎやかなの。
+teahouse	大家都來躲雨，一杯茶可以坐上一整個下午。	みんな雨宿りに来て、お茶一杯で午後いっぱい座ってるのよ。
+teahouse	每天開店前，我先燒一大鍋水，第一壺茶自己喝。	毎朝、店を開ける前に大鍋でお湯を沸かして、最初のお茶は自分で飲むの。
+teahouse	那壺茶的味道就是今天的天氣：水甜就是好天，水澀就要下雨了。	その味で、今日のお天気が分かるのよ。水が甘ければ晴れ、渋ければ雨ね。
+player	@茶屋的帳怎麼算？	茶屋のお勘定って、どうしてるの？
+teahouse	大多是賒的。漁夫打到魚才有錢，所以牆上掛了一排木牌，誰欠幾杯一看就知道。從來沒有人賴過帳。	大抵つけよ。漁師さんは魚がとれて初めてお金が入るでしょう。壁の木札で、誰が何杯分かすぐに分かるの。踏み倒した人はまだ一人もいないわ。
+# ---------- 漁村閒談 · 守祠的師父 ----------
+keeper	祠堂供的是這個村子的先人，還有海神。	ここにお祀りしているのは、村のご先祖と海の神様だ。
+keeper	每天早晚各上一次香，香不能斷。	朝に晩に、一度ずつ線香をあげる。香を絶やしてはいけないよ。
+player	@習武場的木頭人是誰做的？	稽古場の木人は、誰が作ったんですか？
+keeper	是我。……一刀一刀刻出來的。它們陪我練了大半輩子。	私だよ。ひと彫りひと彫り、削り出した。半生を共に鍛えてきた仲間だ。
+keeper	練武之人最忌心浮。	武を志す者にとって、心の浮つきは大敵だ。
+keeper	心一浮，刀就重；刀一重，人就慢。你記住這句話。	心が浮けば刀が重くなる。刀が重くなれば、動きが鈍る。覚えておきなさい。
+keeper	鳥居之後就是神域。	鳥居から先は神域だ。
+keeper	進祠堂之前，記得在手水舍洗手、漱口。	おやしろに入る前は、手水舎で手を清めて、口をすすぐんだよ。
+keeper	祠堂的香爐每天要清一次灰。	香炉の灰は一日一度、掃除するんだ。
+keeper	香灰不能亂倒，要埋在祠堂後面的老松樹下。那棵樹，是用一百年的香灰養大的。	灰はむやみに捨てず、おやしろの裏の老松の根元に埋める。あの松は、百年分の灰で育ったんだよ。
+player	@木頭人的機關是怎麼做的？	木人って、どんな仕掛けなの？
+keeper	裡面是竹子做的彈簧，外面纏著麻繩。打中一下繩子一鬆，它就活過來。……打過的跟我說一聲，我幫你重新上好。	中に竹のばねを仕込み、外を麻縄で巻いてある。たたくと縄が緩んで動き出すんだ。たたいたら声をかけなさい。また仕掛けを戻してあげよう。
+# ---------- 漁村閒談 · 漁夫 ----------
+fishermen	今天的浪不錯，網拉上來沉甸甸的。	今日は波がいいね。引き揚げた網はずっしりだ。
+fishermen	補網是最累的活。破一個洞，魚就全跑了。	網を繕うのが一番骨が折れる。穴がひとつありゃ、魚は全部逃げちまう。
+player	@出海怕不怕？	海に出るの、怖くない？
+fishermen	怕啊。可是不出海就沒飯吃。怕歸怕，船還是要開。	怖いさ。でも海に出なきゃ食ってけない。怖くても船は出すのさ。
+fishermen	魚價天天在變。行商來的那幾天，價錢最好。	魚の値段は毎日変わる。行商人が来てる間が一番高く売れるよ。
+player	@網要怎麼補？	網はどうやって繕うの？
+fishermen	梭子穿過去、繞一圈、拉緊，一個結一個結打。網眼要一樣大——大了魚會跑，小了連小魚都撈上來，明年就沒魚了。	網針を通して、一周させて、きゅっと締める。ひと結びずつ、網の目を揃えるんだ。大きすぎれば逃げるし、小さすぎれば小魚までかかって、来年の魚がいなくなる。
+fishermen	天沒亮出海，最要緊的是看燈。	夜明け前に船を出す時、一番大事なのは明かりを見ることだ。
+fishermen	岸上的燈籠就是回家的路。起霧的時候，大家都靠村長家門口那盞燈認方向。	岸の灯籠が帰り道を教えてくれる。霧の時はみんな、村長の門の明かりを頼りにするんだよ。
+# ---------- 漁村閒談 · 村婦 ----------
+neighbors	井邊是全村消息最靈通的地方。誰家吵架、誰家生孩子，挑一桶水就全知道了。	村一番の情報通は井戸端だよ。どこの家がけんかしたとか、赤ちゃんが生まれたとか、水をひと桶くめば全部分かるよ。
+neighbors	最近花開得好，賣花的姑娘說，今年的山茶特別紅。	最近は花がよく咲くね。花売りの娘が、今年の椿はとびきり赤いって言ってたよ。
+player	@村裡最近有什麼事嗎？	最近、村で何かあった？
+neighbors	還不是那些……大家都說海那邊不太平。你出門要多小心。	いつもと同じさ。海の方が騒がしいって、みんな言ってるよ。出かける時は気をつけてね。
+neighbors	宅院那邊的人家講究得很，連掃地都要掃成同一個方向。	お屋敷の人たちは細かいよ。ほうきで掃く方向まで揃えなきゃいけないんだから。
+player	@每天都在忙些什麼？	毎日、どんなことをしてるの？
+neighbors	挑水、洗衣、曬魚乾、煮三頓飯，晚上還要補孩子的衣服。手停下來的時候，大概就是睡著的時候。	水くみ、洗濯、干物作り、三度のご飯。夜は子供の服の繕いもある。手が休まるのは、寝てる時くらいね。
+neighbors	曬魚乾要挑大太陽的日子，先抹鹽、再翻面。	干物を作る時はよく晴れた日を選んで、まず塩をすり込んで、裏返すの。
+neighbors	翻得勤，魚乾才不會發臭。這手藝是我婆婆一條魚一條魚教我的。	こまめに返すと生臭くならないのよ。おしゅうとめさんに、一匹ずつ教わったの。
+# ---------- 漁村閒談 · 孩子 ----------
+children	我們在玩捉迷藏！你要不要一起玩？……你太高了，一下就被找到了。	かくれんぼしてるんだ！ 一緒にやる？ でも背が高いからすぐ見つかっちゃうね。
+children	我長大要當劍客！像你一樣！	大きくなったら剣士になるんだ！ お姉ちゃんみたいに！
+player	@你在跑什麼？	どうして走ってるの？
+children	幫村長送信！跑最快的人可以拿到一顆糖喔！	村長さんのお手紙を届けるんだ！ 一番速い子は、あめ玉がもらえるんだよ！
+children	竹林裡有老虎！大人說不可以去。……可是我好想看看。	竹やぶに虎がいるんだ！ 行っちゃ駄目って言われたけど、見たいなあ。
+player	@你們每天都在做什麼？	毎日、何をしてるの？
+children	撿貝殼、幫娘挑小桶的水、跑去碼頭看船回來！……還有被叫去背書，那個最討厭。	貝殻を拾ったり、小さい桶で母ちゃんの水くみを手伝ったり、港に船が戻ってくるのを見に行くよ！ あと、暗唱もさせられるの。あれが一番嫌い。
+children	我會幫賣魚的阿伯剝蝦殼！剝十隻可以吃一隻！	魚屋のおじちゃんのエビむきも手伝うよ。十匹むいたら一匹食べていいんだ！
+children	我現在剝得好快，阿伯說我長大可以去賣魚。	もうすごく速くむけるんだよ。大きくなったら魚屋になれるって、おじちゃんが言ってた！
+# ---------- 漁村閒談 · 村丁 ----------
+guard	巡邏的路線是：海岸、主街、鳥居，再回到海岸。一天走十趟。	見回りは海岸、大通り、鳥居、それからまた海岸。日に十回回るんだ。
+guard	這頂竹笠是我娘編的，下雨天也不怕。	この竹笠は母さんが編んでくれた。雨の日だって平気だよ。
+player	@巡邏都在看什麼？	見回りでは何を見てるの？
+guard	看陌生人、看火燭、看有沒有人偷魚乾……最近，看海。	見慣れない顔、火の元、干物泥棒がいないか。それと最近は、海だ。
+guard	晚上的海邊很安靜，安靜得讓人不舒服。	夜の浜は静かだよ。静かすぎて、ぞっとするくらいにね。
+player	@村丁晚上也要巡嗎？	夜も見回りがあるの？
+guard	要。兩個人一班，半夜換班。敲梆子報時，順便看哪家的燈籠忘了熄——失火可比強盜可怕。	ああ。二人一組で真夜中に交代だ。拍子木で時を告げながら、消し忘れた灯籠がないか見て回る。火事は盗賊より怖いからな。
+guard	我們每個月要練一次槍，對著稻草紮的靶子戳一百下。	月に一度は槍の稽古だ。わらを束ねた的を百回突くんだよ。
+guard	說實話，我戳稻草比戳人在行多了。	正直、人を突くよりわらを突く方が、ずっと得意だよ。
+# ---------- 漁村閒談 · 農夫 ----------
+player	@田裡都種些什麼？	畑では何を育ててるの？
+farmers	南邊是水田種稻，北邊是旱地，種蘿蔔、白菜、南瓜、玉米。輪著種，地才不會累。	南の田んぼは米、北の畑は大根、白菜、かぼちゃ、トウモロコシだ。順々に作れば、土も疲れない。
+farmers	插秧要彎著腰、倒退著走，一排一排插。	田植えは腰をかがめて、後ろに歩きながら、一列ずつ植えるんだ。
+farmers	插太深秧苗會悶死，太淺一陣風就倒——這腰啊，每年春天都要痛上一個月。	深すぎると苗は息が詰まり、浅すぎると風ひとつで倒れる。おかげで毎年春は、ひと月腰が痛いんだ。
+farmers	那幾年田裡什麼都長不出來，大家都以為這塊地死了。	何も育たなかった頃は、みんな、もうこの土地は死んだと思ってた。
+farmers	今年總算冒出新芽了。看著它們一天比一天高，比什麼都高興。	今年はやっと芽が出た。日に日に背が伸びるのを見るのが、何よりうれしいよ。
+farmers	田邊那桶水是從山上的溪挑下來的。	畑のそこの水は、山の小川から運んできたんだ。
+farmers	海邊的井水鹹，澆下去菜會黃，只能一桶一桶從溪邊挑。	浜の井戸水は塩辛くて、まくと野菜が黄色くなる。小川からひと桶ずつ運ぶしかないんだよ。
+player	@種田最怕什麼？	農作業で一番怖いのは？
+farmers	怕旱、怕澇、怕蟲、怕野豬……最怕的是一年忙到頭，收成還不夠吃。	日照り、洪水、虫、イノシシ。だが一番怖いのは、一年働きづめで、食べる分さえとれないことさ。
+farmers	收割的時候，全村都會來幫忙。	刈り入れの時は、村中が手伝いに来るよ。
+farmers	割下來的稻子掛在架子上曬，曬乾了打穀、去殼，才是一碗白飯。你吃的每一粒米，都是這樣來的。	刈った稲をはざに掛けて干して、乾いたら脱穀して、もみ殻を取る。それでやっと一膳のご飯だ。食べる米のひと粒ひと粒がそうなんだよ。
+# ---------- 漁村閒談 · 砍竹人 ----------
+guard	竹子三年成材，砍竹人要懂得等。	竹は三年で一人前だ。竹を切るなら、待つことを覚えなきゃな。
+guard	竹林裡的老虎？……我遠遠看過一次，兩條尾巴，眼睛像燈籠。我就再也不往裡面走了。	竹林の虎？ 遠くから一度見たよ。尾が二本で、目が灯籠みたいだった。それっきり、奥には行ってない。
+player	@竹子都拿來做什麼？	竹は何に使うの？
+guard	蓋房子、編籃子、做水管、紮竹筏。竹子什麼都能做，就是不能吃——竹筍除外。	家に、籠に、水道の管に、いかだ。竹は何にでもなるよ。食べる以外はね。まあ、タケノコは別だ。
+guard	風吹過竹林的聲音，跟海浪一模一樣。	竹林を風が抜ける音は、海の波の音とそっくりなんだ。
+player	@砍竹子有什麼訣竅？	竹を切るこつってある？
+guard	斧頭斜著下，一刀見底。砍完要把竹頭削平，雨水才不會積在裡面，讓整叢竹子爛根。	おのを斜めに入れて、一気に断つ。切り株は平らにそぐんだ。水がたまると、ひと株丸ごと根腐れするからね。
+guard	竹子要選冬天砍。	竹を切るなら冬だよ。
+guard	冬天的竹子水分少、不生蟲，做成竹竿、竹筏能用好多年。春天砍的，一個夏天就蛀空了。	冬の竹は水気が少なく、虫がつかない。さおやいかだにすれば何年ももつ。春に切ったら、ひと夏で虫に食われて空っぽさ。
+# ---------- 漁村戰後 · 村長 ----------
+chief	那天我們擠在我家，聽見海邊一聲龍吼，接著整片天都亮了。大夥兒哭的哭、笑的笑。	あの日は皆うちに身を寄せて、浜から竜のほえる声がひとつ聞こえたと思ったら、空がぱっと明るくなった。みんな泣いたり、笑ったりじゃ。
+chief	這陣子田裡冒出新芽，漁船也一艘一艘出海了。這一切，都多虧了你們。	田畑には新芽が出て、漁船も次々と沖へ出るようになった。すべておぬしらのおかげじゃ。
+# ---------- 漁村戰後 · 女鐵匠 ----------
+smith	那一箭射進龍鱗的時候，我手都在抖——不是怕，是痛快。	あの矢が竜のうろこを貫いた時、手が震えたよ。怖いどころか、胸がすく思いだった。
+smith	現在爐子裡打的都是鋤頭、魚叉。好久沒打過這麼安心的東西了。	今じゃ炉で打つのは鍬やもりばかり。こんなに安心して鉄を打てるのは久しぶりさ。
+# ---------- 漁村戰後 · 藥師 ----------
+herbalist	那天我的藥箱都快見底了，你們一個個帶著傷還往前衝……	あの日は薬箱が空になりかけたよ。みんな傷だらけで前へ出るんだから。
+herbalist	現在來找我的，都是著涼、扭到腳的小毛病。這樣的日子，真好。	今は来る人みんな、風邪だの足をくじいただの、小さなことばかり。こんな暮らしがいいね。
+# ---------- 漁村戰後 · 僧侶 ----------
+monk	阿彌陀佛。那一天，施主從半空落下的那一刀，貧僧到現在還記得。	南無阿弥陀仏。あの日、空から振り下ろされた一太刀を、拙僧は今でも覚えております。
+monk	習武場又熱鬧起來了，村裡的孩子吵著要學棍。施主有空也來指點指點。	稽古場もまたにぎわい、村の子らが棍を教えろとせがみます。お暇な時には、ぜひ稽古をつけてやってください。
+# ---------- 漁村戰後 · 女書生 ----------
+scholar	最後那一刻，大家的臉我都記下來了——一個也沒漏。	最後の瞬間、みんなの顔を記憶に刻みました。一人残らず。
+scholar	《漁村誌》的最後一頁寫好了：「這一天，村子重見天日。」……接下來，我想寫寫這之後的日子。	漁村の記録の最後のページに、こう書きました。この日、村は再び日の光を見た。次は、その後の暮らしを書きたいんです。
+scholar	對了，這整個故事我請人畫成了畫。哪天有空再來找我，我從頭說給你聽。	そうそう、この物語を全部、絵に描いてもらいました。今度お暇な時にいらしてください。初めからお話ししますよ。
+# ---------- 漁村戰後 · 老漁夫 ----------
+fisher	五十年……我終於看著那條龍倒下了。海裡的兄弟們，也該安心了。	五十年。とうとうあの竜が倒れるのを見届けた。海の仲間も、もう安らかに眠れるじゃろう。
+fisher	這陣子海很平，魚也回來了。明天一早出海，要不要一起？	このところ海は穏やかで、魚も戻った。明日の朝、沖へ出るんじゃが、一緒にどうだい？
+# ---------- 漁村戰後 · 行商 ----------
+merchant	聽說了嗎？你們在海邊斬了一條龍！這消息我從東邊一路聽到西邊。	聞いたかい？ あんたたちが浜で竜を斬ったって！ 東から西まで、どこに行ってもその話さ。
+merchant	海路通了，貨也好運了。下回的貨，算你便宜點。	海の道が開けて、荷物も運びやすくなった。次に仕入れる分はまけてやるよ。
+# ---------- 漁村戰後 · 茶屋老闆娘 ----------
+teahouse	那天大家躲在村長家，我泡了一壺又一壺的茶，手都停不下來。	みんなで村長さんの家に隠れてたあの日、何度も何度もお茶をいれたの。手を止められなくて。
+teahouse	現在啊，茶總算泡得出甜味了。來，坐下喝一杯。	今はね、ようやくお茶に甘みが戻ったの。さあ、座って一杯どうぞ。
+# ---------- 漁村戰後 · 守祠的師父 ----------
+keeper	那一日，祠堂的香煙突然穩了，直直地往天上飄。	あの日、突然おやしろの線香の煙が静まり、まっすぐ天に昇った。
+keeper	天地安定了。來上香的人變多了，大多是來還願的。	天地が鎮まったね。線香をあげに来る人も増えた。ほとんどがお礼参りだよ。
+# ---------- 漁村戰後 · 漁夫 ----------
+fishermen	那天我們全擠在村長家，從窗縫看見海邊閃了一下，接著龍就倒了！	あの日はみんな村長の家に押し合いへし合いだ。窓の隙間から浜が光るのが見えて、その次にはもう竜が倒れてたよ！
+fishermen	現在每天都出海，網子沉得拉不起來——魚都回來了！	今じゃ毎日沖に出て、網が重くて引き揚げられないくらいだ。魚が戻ったんだよ！
+# ---------- 漁村戰後 · 村婦 ----------
+neighbors	躲在村長家的時候，我抱著孩子一句話也不敢說……然後天就亮了。	村長さんの家では、子供を抱いて声も出せなかったよ。そしたら、空が明るくなって。
+neighbors	這幾天曬的衣服，一個下午就乾了。好久沒見過這麼好的太陽。	この頃は洗濯物が昼のうちに乾くの。こんないいお日様、久しぶりだね。
+# ---------- 漁村戰後 · 孩子 ----------
+children	我從村長家的窗戶看到了！你跳得好高，然後一刀——唰！	村長さんの窓から見たよ！ すっごく高く跳んで、それから刀で、シュッて！
+children	現在大人都讓我們去海邊玩了！我長大也要學刀！	もう浜で遊んでいいんだって！ 僕も大きくなったら刀を習うんだ！
+# ---------- 漁村戰後 · 村丁 ----------
+guard	那天我守在村長家門口，聽著海邊的吼聲，腿一直在抖。	あの日、村長の家の門を守ってたんだ。浜からほえる声が聞こえてきて、足が震えっぱなしだった。
+guard	現在巡邏只要趕趕野狗，晚上也睡得著了。	今じゃ見回りは野良犬を追い払うくらいで、夜もよく眠れるよ。
+# ---------- 漁村戰後 · 砍竹人 ----------
+guard	那天山上的竹子被龍吼震得沙沙響，我抱著斧頭躲在林子裡。	竜のほえる声で、山の竹までざわざわ震えたよ。おのを抱えて林に隠れてたんだ。
+guard	現在雨不下了，竹子長得又直又硬，正好拿去修船。	雨もやんで、竹はまっすぐ丈夫に育った。船の修理にぴったりだよ。
+# ---------- 漁村戰後 · 農夫 ----------
+farmers	那天大家躲在村長家，龍吼得田裡的水都起了波紋。	村長の家にみんなで避難した日、竜のほえる声で田んぼの水にまで波紋が広がったよ。
+farmers	現在稻子抽穗了，菜也長得肥。今年的收成，會是這十年來最好的一次。	今じゃ稲は穂を出して、野菜も丸々育ってる。今年はこの十年で一番の豊作になるぞ。
+# ---------- 漁村天色 · 女鐵匠 ----------
+smith	天色怎麼暗成這樣……爐火映在牆上都是灰的。	なんて暗い空だい。壁に映る炉の火まで灰色だ。
+smith	又更暗了。我還小的時候，天也是這個顏色……那幾年的雨，該不會又要來了吧？	また暗くなった。子供の頃もこんな空だった。まさか、あの雨がまた降りだすんじゃないだろうね？
+# ---------- 漁村天色 · 藥師 ----------
+herbalist	這天氣……潮得藥材都發霉了。	この天気じゃ、湿気で薬草にまでカビが生えるよ。
+herbalist	天一次比一次暗。那幾年下不停的雨，我可不想再經歷一次。	空がどんどん暗くなる。あの降りやまない雨だけは、もうごめんだよ。
+# ---------- 漁村天色 · 僧侶 ----------
+monk	天色沉了，山上的鐘聲都悶悶的。	空が重くなって、山の鐘の音までこもっています。
+monk	雲壓得這麼低……施主，往事怕是要重演。	雲がこうも低く垂れ込めるとは……あの時のことが繰り返されるやもしれません。
+# ---------- 漁村天色 · 女書生 ----------
+scholar	天暗得要點燈才能寫字……	暗くて、明かりをつけないと字も書けません。
+scholar	《漁村誌》裡寫過：龍來之前，天也是這樣一天比一天暗。	漁村の記録にありました。竜が来る前も、こうして日に日に空が暗くなったと。
+# ---------- 漁村天色 · 老漁夫 ----------
+fisher	海的顏色變了……跟五十年前一樣。	海の色が変わった。五十年前と同じじゃ。
+fisher	天氣這麼糟……是不是又要來了？我這把老骨頭，可不想再看一次。	ひどい空じゃ。また来るのか？ この老いぼれには、もう一度見るのはごめんじゃぞ。
+# ---------- 漁村天色 · 行商 ----------
+merchant	路上的雲低得嚇人，商隊都走得提心吊膽。	道中、怖いくらい雲が低くてね。商隊もびくびくしながら歩いてるよ。
+merchant	東邊的村子都在傳，天這麼暗，是龍要回來了。	東の村じゃもっぱらのうわさだ。この暗い空は、竜が戻る前触れだって。
+# ---------- 漁村天色 · 茶屋老闆娘 ----------
+teahouse	天氣這麼糟，客人都不出門了。	こう天気が悪くちゃ、お客さんも家から出ないわね。
+teahouse	天氣這麼糟……是不是又要來了？我這心裡啊，七上八下的。	ひどいお天気ね。まさか、また来るのかしら。胸がどきどきして落ち着かないわ。
+# ---------- 漁村天色 · 守祠的師父 ----------
+keeper	香煙不往上飄，全壓在地上……	線香の煙が昇らず、地をはっている……
+keeper	天色一次比一次暗。三十年前，也是這樣開始的。	空がまた一段と暗くなった。三十年前も、こうして始まったのだよ。
+# ---------- 漁村天色 · 漁夫 ----------
+shore	天氣這麼糟，是不是又要來了？	こんなひどい空模様だ。また来るのかな？
+fishermen	我爹說，那幾年出海的船，十艘回不來三艘。	親父の話じゃ、あの頃は十隻出れば三隻は戻らなかったそうだ。
+fishermen	又更暗了……今天沒人敢出海。	また暗くなった。今日は誰も怖くて海に出られないよ。
+fishermen	村長說真有什麼事，大家就先躲到他家去。	何かあれば、まず自分の家に避難しろって、村長が言ってたよ。
+# ---------- 漁村天色 · 村婦 ----------
+neighbors	衣服曬了三天都不乾，天怎麼一直陰著……	三日も干したのに洗濯物が乾かない。どうしてずっと曇ってるのかしら。
+neighbors	我娘說那幾年，雨一下就是一整年。	母さんが言ってたよ。あの頃は、降りだすと一年はやまなかったって。
+# ---------- 漁村天色 · 孩子 ----------
+children	天怎麼黑黑的？娘說不可以去海邊玩。	どうしてお空が暗いの？ 母ちゃんが浜で遊んじゃ駄目だって。
+children	大人們都在說……那條龍是不是又要來了？	大人がみんな話してるよ。あの竜、また来るのかな？
+# ---------- 漁村天色 · 村丁 ----------
+guard	這幾天巡邏，天黑得特別早。	ここ何日か、見回りをしてると、ずいぶん日が暮れるのが早い。
+guard	天氣這麼糟……村長交代過，真有什麼事，先把大家帶到他家去。	ひどい天気だ。何かあれば、まずみんなを村長の家に連れていけって、言いつかってるんだ。
+# ---------- 漁村天色 · 砍竹人 ----------
+guard	山上的霧散不掉，竹子濕得砍不動。	山の霧が晴れなくて、竹が湿って切れやしない。
+guard	天氣這麼糟，是不是又要來了？我爹說龍來那年，整片竹林都爛了。	この天気、また来るのか？ 親父の話じゃ、竜が来た年は竹林がすっかり腐っちまったそうだ。
+# ---------- 漁村天色 · 農夫 ----------
+farmers	天這麼暗，秧苗都長不高……	こう暗いんじゃ、苗も伸びないよ。
+farmers	天氣這麼糟，是不是又要來了？那幾年田裡什麼都長不出來，我可不想再過一次。	こんなひどい天気じゃ、また来るんだろうか。田畑に何も育たなかったあの暮らしは、もう二度とごめんだよ。
+# ---------- 補充 · 祠堂與鐵匠鋪 ----------
+keeper	想好了嗎？後門隨時可以為你打開。	決まったかね？ 裏門はいつでも開けられるよ。
+keeper	後院的門已經開了。習武場還是開著，想練就進去練。	裏庭の門は開いている。稽古場も開けてあるから、好きなだけ鍛えていきなさい。
+keeper	{remaining}。別急，慢慢來。	まだやることはあるが、焦らずゆっくり進めなさい。
+keeper	後門開了。練拉索：按 {key} 瞄準，點左鍵鎖定木條，再把滾輪往上滾，就會丟出鉤爪、把自己拉過去。每拉一次都要花精力，拉得越遠花越多，站在木板上可以喘口氣。掉進溝裡就從起點重來。	裏門を開けたよ。まず縄を構えて狙い、左クリックで横木を捉えて、ホイールを上に回す。かぎ爪が飛んで、体を引き寄せるよ。遠くへ渡るほど体力を使うから、足場で息を整えなさい。溝に落ちたら最初からだ。
+keeper	要請師父重新啟動木樁人偶嗎？（活過來的有 {count} 個）	動き出した木人の仕掛けを、もう一度戻しておこうか？
+player	@請師父重新啟動木樁人偶	木人の仕掛けを戻してください。
+keeper	好，想再練的時候跟我說一聲。	いいだろう。また稽古したくなったら声をかけなさい。
+keeper	木人的機關我都重新上好了，它們又變回木樁，站回原來的位置。	木人の仕掛けをすべて巻き直したよ。元の位置で、また木のくいに戻っている。
+keeper	打一下就會再活過來陪你練。已經過的關，不會因此不算。	一度たたけば、また動き出して相手をしてくれるよ。終えた試練の記録も消えないからね。
+monk	準備好了嗎？貧僧隨時奉陪。	支度はよろしいですか？ 拙僧はいつでもお相手しますぞ。
+smith	弓與小刀：按住右鍵瞄準、左鍵放箭，對手還沒走近就打得到他。弓拉得越久，箭射得越重、越準。不過箭只有 {count} 支，射完就只剩腰上的小刀。	弓と小刀だ。右ボタンを押したまま狙って、左で射る。近づかれる前に当てられるよ。長く引き絞るほど、強く正確に飛ぶ。矢の数には限りがあるよ。尽きたら腰の小刀が頼りさ。
+smith	教你兩招槍法：衝刺的時候出槍，整個人連槍帶身衝過去，一排人一起刺穿；跳起來再出槍，從頭頂把槍往下扎進對手，地都會震一下。	槍の技を二つ教えるよ。走りながら突けば、体ごと飛び込んで、並んだ敵をまとめて貫ける。跳んでから突けば、頭上から槍を打ち下ろす。地面まで揺れる一撃さ。
+smith	想換哪一把，現在就跟我說。	どれに替えたいか、今言っておくれ。
+smith	……等等，你背包裡那是虎皮跟虎牙？竹林那頭雙尾虎的？拿來給我，我幫你把兵器重新鍛一遍。	待ちな。袋の中のそれ、竹林の二つ尾の虎の皮と牙かい？ 貸しな。得物を鍛え直してやるよ。
+smith	虎皮、虎牙湊齊了（虎皮 {pelts} 張、虎牙 {fangs} 顆）再來，我幫你把兵器重新鍛一遍。	虎の皮と牙が揃ったらまたおいで。得物を鍛え直してやるよ。
+smith	要換傢伙嗎？	得物を替えるかい？
+player	@問問兵器的用法	武器の使い方を教えて。
+player	@升級兵器	武器を鍛えてほしいの。
+smith	要帶哪一組兵器？還是要升級？	どの得物にする？ それとも鍛え直すかい？
+smith	鍛過的火氣還在刃上，這把一樣比一般的利。	鍛えた火の気が刃に残ってる。こいつも並のものより切れるよ。
+smith	材料好像不太夠……虎皮、虎牙湊齊了再來。	材料が足りないみたいだね。虎の皮と牙が揃ったらおいで。
+smith	虎皮剪成條纏在握把上，虎牙磨成粉混進淬火的水裡——好了，你看。	虎の皮を細く切って柄に巻く。牙は粉にして焼き入れの水に混ぜる。ほら、できたよ。
+smith	刃口透著一點橘光，那是雙尾虎的火氣。刀、槍、弓我都一起鍛過了，下手會比以前重一些。	刃がほんのりだいだい色に光ってるだろ。二つ尾の虎の火の気さ。刀も槍も弓も全部鍛えたよ。前より一撃が重くなるはずだ。
+player	@……真的在發光。	ほんとに、光ってる。
+smith	別小看那點光，砍下去的時候就知道了。	その光を甘く見ないことだね。斬ってみりゃ分かるよ。
+# ---------- 漁村地圖與跑腿 ----------
+guard	對了，你是外地來的吧？村子不大，可是巷子彎來彎去的。我這裡有一張全村的地圖，是從後山頂上畫下來的。	そうだ、よそから来たんだろう？ 村は小さいけど、路地が入り組んでる。裏山のてっぺんから描いた村の地図が一枚あるよ。
+guard	要收下漁村的地圖嗎？	村の地図を持っていくかい？
+player	@收下，謝謝	いただきます。ありがとう。
+guard	好吧，迷路了再來找我。我每天都在主街上巡。	そうか。迷ったらまた声をかけてくれ。毎日、大通りを見回ってるよ。
+guard	拿去吧。漁港、市街、村長的宅院、後山的竹林和山頂的祠堂都畫在上面了。	ほら、持っていきな。港も町並みも村長の屋敷も、裏山の竹林も山頂のおやしろも描いてある。
+guard	想看的時候按【{key}】打開。竹林裡那頭老虎的窩我也標了，沒事別靠近。	見たい時は、地図のキーで開いてくれ。竹林の虎の巣も印をつけた。用がなければ近づくなよ。
+florist	啊，對了！這是我在後山摘花的時候順手拔的……	あっ、そうだ！ 裏山で花を摘んだ時に、ついでに抜いたんですけど……
+florist	這不知道是什麼草，送你吧！	何の草か分からないけど、よかったらどうぞ！
+player	@收下	受け取るね。
+florist	嘿嘿，說不定是什麼好東西呢！	ふふっ、案外いいものかもしれませんよ！
+boy	謝謝你幫我跑腿！老闆還誇我動作快，嘿嘿。	お使い、手伝ってくれてありがとう！ 仕事が早いって、お店の人に褒められちゃった！
+boy	包裹拿到了嗎？快送去海邊那排最西邊的房子，交給穿{receiverColor}衣服的人！	荷物は受け取った？ 浜の並びの一番西の家で、緑の服の人に早く渡して！
+boy	包裹在東邊盡頭那間房子！中間那排、最東邊的那間，找門口穿{senderColor}衣服的老闆。	荷物は東の突き当たりだよ！ 真ん中の列の一番東の家で、入り口にいる青い服の店主さんを捜してね。
+boy	啊！你看起來很可靠……可以幫我一個忙嗎？	あっ、頼りになりそうな人だ！ お願いをひとつ、聞いてくれない？
+boy	老闆要我把一個包裹從東邊盡頭那間房子送到海邊的房子，可是我還有三個地方要跑，根本來不及！	東の端の家から浜の家まで、荷物を届けてくれって頼まれたんだ。でも、ほかにも三か所回らなきゃ。間に合わないよ！
+boy	要幫跑腿的男孩送包裹嗎？	代わりに荷物を届けてくれる？
+player	@好，交給我	いいよ、任せて。
+player	@現在沒空	今はちょっと忙しいの。
+boy	好吧……那我自己跑。唉，腳都要斷了。	そっか。じゃあ自分で走るよ。ああ、もう足が棒だよ。
+boy	太好了！東邊盡頭那間房子——中間那排、最東邊的那間，門口穿{senderColor}衣服的老闆會把包裹交給你。	やったあ！ 東の突き当たり、真ん中の列の一番東の家だよ。入り口にいる青い服の店主さんが、荷物を渡してくれるよ。
+boy	送到海邊那排最西邊的房子，交給穿{receiverColor}衣服的人，他們會給你跑腿錢，有 {reward} 文喔！	浜の並びの一番西の家で、緑の服の人に渡してね。お駄賃も、ちゃんともらえるよ！
+man	包裹送到啦？謝謝你，下次有事再拜託你。	もう届けたのかい？ ありがとう。また何かあったら頼むよ。
+man	包裹就麻煩你了，送到海邊那排最西邊的房子，交給穿{receiverColor}衣服的那位。	荷物は頼んだよ。浜の並びの一番西の家で、緑の服の人に渡してくれ。
+man	喔！你是那孩子找來幫忙的？	おお、あの子が頼んだ助っ人かい？
+man	那孩子一天到晚跑來跑去，總算找到幫手了。	あの子は一日中駆け回ってるからな。ようやく助っ人が見つかったか。
+man	這幾天貨多，忙都忙不過來。	ここのところ荷物が多くて、手が回らないよ。
+man	要是有人能幫忙送個貨就好了……	誰か配達を手伝ってくれるといいんだがなあ。
+player	@收下包裹	荷物、受け取ります。
+man	送到海邊那排最西邊的房子，交給門口穿{receiverColor}衣服的那位就行了。路上小心！	浜の並びの一番西の家で、入り口にいる緑の服の人に渡せばいい。気をつけてな！
+youngman	上次的包裹謝謝你啦，東西都好好的。	この前は荷物をありがとう。中身も無事だったよ。
+youngman	哎呀，這包裹……是東邊那家託你送來的？	おや、その包みは……東の店から頼まれたのかい？
+youngman	海風真舒服。	潮風が気持ちいいな。
+youngman	東邊那家說要送東西過來，怎麼還沒到呢……	東の店から荷物が届くはずなんだが、まだかなあ。
+youngman	要把包裹交給{receiver}嗎？	その荷物、うちに渡してくれるかい？
+player	@交出包裹	お届け物です。
+youngman	從東邊盡頭一路走到這裡，辛苦你了。	東の端から、はるばるご苦労さま。
+youngman	這是跑腿錢，{reward} 文，收下吧。	これがお駄賃だよ。受け取って。
+# ---------- 魚市、茶屋、行商與釣魚 ----------
+youngman	你身上沒有魚啊。去棧橋末端跟老漁夫一起釣吧，釣到了拿來，我照市價收。	魚はまだないみたいだね。桟橋の先であのじいさんと釣ってきなよ。ここに持ってくれば相場で買い取るよ。
+youngman	喔？釣到魚了！讓我看看……嗯，挺新鮮的。要賣哪些？	おっ、釣れたんだね！ どれどれ。うん、新鮮だ。どれを売る？
+youngman	{sale}文。還有別的要賣嗎？	はい、お代だよ。ほかにも売るかい？
+youngman	{sale}文。這些錢拿去村裡逛逛吧——行商那裡有外地的貨，茶屋的糰子也不錯。	はい、お代だよ。村を見て回りなよ。行商人の珍しい品も、茶屋の団子もおすすめだ。
+teahouse	要不要來點甜的？剛做好的糰子和大福，吃了身子會輕快些。藥草也有一些，是我上山採的。	甘いものはいかが？ できたてのお団子と大福よ。食べると体が軽くなるわ。山で摘んだ薬草も少しあるの。
+teahouse	哎呀，錢不太夠呢，還差 {missing} 文。去棧橋那邊釣幾條魚，拿給岸邊的年輕漁夫換錢吧。	あら、お金が少し足りないわね。桟橋で魚を釣って、岸辺の若い漁師さんに買い取ってもらうといいわ。
+teahouse	糰子的力氣還在你身上呢，吃太多可會撐著的。	まだお団子の力が残ってるわよ。食べすぎるとお腹が苦しくなるわ。
+teahouse	三色糰子，請慢用。……吃完身上暖暖的吧？這股力氣會先幫你擋下一些傷，擋完或倒下就沒了。	三色団子、ごゆっくり。体がぽかぽかするでしょう？ その力が少しの間、傷から守ってくれるの。使い切るか倒れたら、なくなるわよ。
+teahouse	大福的力氣還沒用完呢，先去跑一跑再來吧。	大福の力がまだ残ってるわ。ひと走りして、またいらっしゃい。
+teahouse	豆大福，紅豆是自家熬的。精力條後面多出來的那一截先用，用完就沒了，不會自己回來喔。	豆大福よ。小豆はうちで煮たの。増えた分のスタミナから先に使われるわ。使い切ったら自然には戻らないからね。
+teahouse	藥草一株，拿好。湊夠了就拿去藥鋪給藥師換藥水。（身上的藥草：{count}）	薬草をひと株、はいどうぞ。揃ったら薬屋さんで薬に替えてもらってね。
+merchant	對了，我這次帶了些外地的好貨——帽子、圍巾，還有給你那條鉤索換的新繩子。用錢買，買過的隨時可以換回來。	そうだ、今回はよそからいい品を仕入れたよ。帽子、襟巻き、それにかぎ縄の替えの縄もある。お金で買えば、いつでも付け替えられるよ。
+merchant	喔？雙尾虎的虎皮跟虎牙！這可是好東西，外地的大戶人家搶著要。要賣幾樣？——要是想拿去鐵匠鋪鍛刀，就先留著。	おっ、二つ尾の虎の皮と牙か！ よそのお大尽がこぞって欲しがる品だ。どれを売る？ 鍛冶屋で刀を鍛えるなら、取っときなよ。
+merchant	帽子在這邊。戴上看看？	帽子はこっちだ。かぶってみるかい？
+merchant	圍巾在這邊，都是素面的好布。海風大，脖子可得圍暖一點。	襟巻きだよ。どれも無地のいい布さ。潮風が強いから、首は暖かくしておかないとね。
+merchant	鉤索的繩子和鉤爪。換了顏色，甩出去也比較氣派。	かぎ縄の縄とかぎ爪だ。色が変われば、振り回すのもさまになるよ。
+merchant	你現在就是這樣啊。	今もその格好だよ。
+merchant	換回原本的麻繩了。樸素也不錯。	元の麻縄に戻したよ。素朴なのもいいね。
+merchant	換回原本的樣子了。	元の格好に戻したよ。
+merchant	{item}已經穿戴在身上囉。	それならもう身につけてるよ。
+merchant	這個要 {price} 文，你還差 {missing} 文。聽說棧橋那邊的魚很好釣，岸邊的年輕漁夫會收。	これを買うには、まだ少し足りないね。桟橋は魚がよく釣れるそうだ。岸辺の若い漁師が買い取ってくれるよ。
+merchant	成交！{item}，下次甩鉤索的時候就看得到了。	まいど！ 次にかぎ縄を投げた時、分かるよ。
+merchant	成交！{item}，很適合你。	まいど！ よく似合ってるよ。
+merchant	換上{item}了。	ほら、付け替えたよ。
+merchant	還想看看什麼？	ほかには何が見たい？
+merchant	你身上沒有虎皮啊。	虎の皮を持ってないね。
+merchant	你身上沒有虎牙啊。	虎の牙を持ってないね。
+merchant	你身上沒有虎皮、虎牙啊。	虎の皮も牙も持ってないね。
+merchant	{goods}，一共 {price} 文，成交！下回再打跑那隻老虎，記得再拿來給我。	まとめて買い取ったよ、まいど！ また虎を追い払ったら、忘れずに持ってきてくれよ。
+fisher	……你也想釣釣看？我旁邊還空著。想釣就跟我說一聲，或是站到我旁邊的魚簍那裡按 {key}。	おぬしも釣ってみるか？ 隣が空いとるぞ。釣りたくなったら声をかけるか、横のびくのそばで、調べるボタンを押すんじゃ。
+fisher	浮標一沉下去就是魚咬鉤了。這時候照著順序按下出現的數字，手要快、不能按錯，不然魚就跑了。	浮きが沈んだら、魚が食いついた合図じゃ。出てくる数字を順番に、素早く間違えずに押すんじゃぞ。でないと逃げられる。
+fisher	越大的魚越難纏，要按的數字越多。釣上來的魚拿去岸邊，給補網的那個年輕人，他照市價收。	大物ほど手強くて、押す数字も多くなる。釣った魚は岸で網を繕っとる若いのに持っていけ。相場で買ってくれる。
+player	@好，我試試看。	うん、やってみるね。
+fisher	你的魚簍裡有 {fish} 條了，不錯嘛。	びくに魚がたまってきたのう。なかなかやるな。
+fisher	拿去岸邊給補網的年輕人吧，他會用錢跟你換。	岸で網を繕っとる若いのに持っていくといい。買い取ってくれるぞ。
+fisher	怎麼樣，要不要在我旁邊釣一會兒？	どうじゃ、隣でしばらく釣っていくか？
+fisher	嗯，想釣的時候再來。魚可不等人喔。	うむ、釣りたくなったらまたおいで。魚は待ってくれんぞ。
+# ---------- 水田與住戶 ----------
+chief	翻土要翻得深，菜根才扎得穩。	土は深く耕すんじゃ。そうすりゃ野菜の根がしっかり張る。
+player	@你在種什麼？	何を植えてるんですか？
+chief	那兩壟是剛翻好的，下個月種蘿蔔。旁邊那幾壟紅蘿蔔，再半個月就能拔了。	そこのふたうねは耕したばかりで、来月大根を植える。隣のニンジンは、あと半月もすれば抜けるよ。
+chief	這把鍬跟了我三十年，比我兒子還聽話。	この鍬とは三十年の付き合いでな。せがれよりも言うことを聞くんじゃ。
+boy	我在拔草！雜草不拔掉，菜就長不大。	草むしりだよ！ 雑草を抜かないと野菜が育たないんだ。
+player	@你一個人拔得完嗎？	一人で全部抜けるの？
+boy	拔不完！所以爺爺說，拔完這一壟才可以去海邊玩……	無理だよ！ だから、ここのうねを抜き終わるまで浜で遊んじゃ駄目だって、じいちゃんが……
+boy	草怎麼越拔越多啊……	なんで抜けば抜くほど増えるんだよ……
+chief	喲，年輕人，來看田的？這塊地荒了好些年，今年總算又長出東西來了。	おや、若いの。畑を見に来たか？ 何年も荒れたままじゃったが、今年ようやく実り始めたんじゃ。
+player	@田裡種了好多東西。	いろいろ育ててるんですね。
+chief	南邊是水田，北邊種菜。只是我這把老腰不中用，菜熟了都來不及收……	南は田んぼで北は野菜じゃ。だが、わしの腰が言うことを聞かんでな。野菜が育っても収穫が追いつかん。
+chief	插著小紅旗的高麗菜還有 {left} 顆，割下來就行。	赤い旗のついたキャベツがまだ残っとる。根元から切ればいいんじゃよ。
+chief	多虧了你，今天的菜都收好了。晚上我老伴要醃一大缸。	おかげで今日の収穫は終わりじゃ。今夜はばあさんが、かめいっぱいの漬物を作るぞ。
+chief	今天天氣好，正適合翻土。	ええ天気じゃ。土を耕すにはぴったりじゃな。
+chief	要幫老農夫收菜嗎？	野菜の収穫を手伝ってくれるかね？
+player	@幫忙收菜	収穫を手伝います。
+player	@下次吧	また今度ね。
+chief	好、好，不勉強。	そうかそうか。無理にとは言わんよ。
+chief	老樣子，插著小紅旗的那六顆，麻煩你了。	いつものように、赤い旗のついた六つを頼むぞ。
+chief	太好了！靠小路那兩壟、插著小紅旗的六顆高麗菜已經熟了。	助かるよ！ 小道沿いのふたうねに、赤い旗を立てたキャベツが六つ。もう食べ頃じゃ。
+chief	走到菜旁邊按 {key} 就能割下來。收完了，我包點錢給你當謝禮。	野菜に近づいて、調べるボタンで切り取れる。終わったら、お礼に少し包もう。
+woman	哎呀，別踩進田裡喔，泥巴可深了。	あら、田んぼには入らないでね。泥が深いのよ。
+player	@你在做什麼？	何をしてるの？
+woman	插秧呀。這塊田晚了一個月才整好，得趕在雨季前插完……一個人插，腰都快斷了。	田植えよ。田んぼの準備がひと月も遅れたから、雨の季節に間に合わせなきゃ。一人じゃ腰が折れそうよ。
+woman	插著竹籤的地方還有 {left} 個，站在小路上伸手就搆得到。	竹ぐしの立ってるところがまだ残ってるわ。小道から手を伸ばせば届くわよ。
+woman	插得真整齊！你是不是以前種過田呀？	きれいに並んでる！ 前にも田植えしたことがあるの？
+woman	一把秧苗分成三四根，一次插一叢，間隔要一樣。	苗は三、四本ずつに分けて、ひと株ずつ等間隔に植えるのよ。
+woman	要幫農婦插秧嗎？	田植えを手伝ってくれる？
+player	@幫忙插秧	田植え、手伝うよ。
+woman	沒關係，我慢慢插。	大丈夫。のんびり植えるわ。
+woman	竹籤那幾個位置，一樣麻煩你了。	いつもの竹ぐしのところ、またお願いね。
+woman	真的嗎？太好了！靠小路那邊，我插了六根竹籤做記號。	本当に？ 助かるわ！ 小道沿いに竹ぐしを六本、目印に立ててあるの。
+woman	站在小路上伸手就搆得到，按 {key} 把秧苗插下去。插歪了也沒關係，秧苗自己會站直的。	小道から手を伸ばせば届くわ。調べるボタンで苗を植えてね。斜めでも大丈夫。苗が自分でまっすぐに伸びるから。
+woman	剛從市場回來，今天的蘿蔔便宜。	今、市場から戻ったところよ。今日は大根が安くてね。
+player	@籃子裡裝了什麼？	籠の中は何？
+woman	蘿蔔、魚乾，還有一把蔥。晚上煮一鍋湯，給上工回來的人暖暖身子。	大根と干物、あとはネギがひと束。夜は汁物を作って、仕事帰りのみんなに温まってもらうの。
+woman	這排房子好幾間都空了，年輕人都搬去城裡了。	この並びも空き家がいくつもあるの。若い人は町に出ちゃったからね。
+man	這幾天浪大，船都拉上岸了。	ここ数日は波が高くてな。船は全部、陸に上げてあるよ。
+player	@不出海的時候做什麼？	海に出ない時は何をするの？
+man	補補屋頂、劈點柴，到處走走。閒下來反而渾身不自在。	屋根を繕ったり、まきを割ったり、ぶらついたりさ。暇だとかえって落ち着かなくてね。
+man	等風一停，我第一個出海。	風がやんだら、真っ先に船を出すぞ。
+fisher	我啊，每天就是東家坐坐、西家聊聊。	わしは毎日、あっちの家でひと休み、こっちの家で立ち話じゃ。
+player	@不用出海嗎？	海には出なくていいの？
+fisher	腰不行了，船交給兒子。現在換我顧家——顧別人的家，哈哈。	腰を悪くして、船は息子に任せたよ。今はわしが留守番だ。よその家のな。はははっ。
+fisher	這間的主人去年搬走了，我還常來看看，免得屋頂漏水。	ここのあるじは去年引っ越したんじゃ。雨漏りしないように、今もよく見に来てるよ。
+oldwoman	門口的落葉一天不掃，就堆得跟小山一樣。	玄関の落ち葉は、一日掃かないだけで山になるよ。
+player	@這幾間房子沒人住嗎？	この辺の家は、誰も住んでないの？
+oldwoman	主人家出遠門了，託我照看。房子空著也要掃，人回來的時候才住得下去。	遠出するので留守を頼まれたのさ。空き家も掃除しておかないと、帰ってきた時に住めないだろう。
+oldwoman	掃把呢？……哎，又被孩子拿去當刀玩了，只好用手擦。	ほうきはどこだい？ また子供が刀の代わりに持っていったね。手で拭くしかないか。
+child	抓不到我！抓不到我！	つかまらないよ！ こっちだよ！
+player	@你在跟誰玩？	誰と遊んでるの？
+child	跟風玩！……其他人都被叫回去背書了，只剩我一個。	風とだよ！ みんな本の暗唱に呼び戻されちゃって、僕一人なんだ。
+child	這間空房子裡有鬼喔！……騙你的，嘿嘿。	この空き家、お化けが出るよ！ なーんてね、えへへ。
+florist	我嫁到山另一頭的鎮上，難得回來一趟。	山の向こうの町に嫁いで、久しぶりに帰ってきたの。
+player	@村子變了嗎？	村は変わった？
+florist	房子還是那幾間，人倒是少了。小時候這條路上全是孩子跑來跑去的。	家はそのままだけど、人が減ったわね。子供の頃、この道は走り回る子でいっぱいだったわ。
+florist	娘說我瘦了，硬要我多住幾天。	母ったら、私がやせたからって、あと何日か泊まっていけって聞かないの。
+# ---------- 女書生 · 漁村誌 ----------
+scholar	這是祠堂裡的第一幅畫。很多年前，海上來了一條黑龍。	これがおやしろの一枚目の絵です。遠い昔、海に一匹の黒い竜が現れました。
+scholar	一開始只是偶爾一場暴雨；後來雨整年都沒停過，田淹了，船也出不了海。	初めは時折激しい雨が降るだけでした。やがて一年中降りやまず、田は水に沈み、船も沖に出られなくなりました。
+scholar	村裡的人去求一位路過的道人——玄清道人。他站上浪頭，一劍把黑龍逼進了海底。	村人たちは通りがかった道士、げんせい様に助けを求めました。あの方は波の上に立ち、一太刀で黒い竜を海の底へ追いやりました。
+scholar	村子擺了好幾天的酒謝他。他喝醉了，笑著說要在這裡終老。	村では何日も宴を開きました。あの方はすっかり酔って、ここで骨を埋めようと笑いました。
+scholar	可是龍走了沒多久，地底竄出了百足。田裡一年接著一年欠收，大家又開始挨餓。	ところが竜が去って間もなく、地の底から大ムカデが現れました。不作が何年も続き、人々は再び飢え始めました。
+scholar	畫上寫著：道人力戰百足，終究不敵。——那不是真的。	絵には、道士は力の限りムカデと戦い、ついに敗れたとあります。けれど、それは事実ではありません。
+scholar	百足其實快被他打倒了。就在最後一刻，黑龍回來了，直直撲向村子。	本当はムカデを倒す寸前でした。まさにその時、黒い竜が戻り、まっすぐ村に襲いかかったのです。
+scholar	他這才明白：那條龍，是衝著他來的。	そこでようやく気づいたのです。竜が狙っていたのは、自分だと。
+scholar	所以他把百足趕到孤島，自己躲進一幅畫裡。龍找不到他，就再也沒來過。	そこでムカデを孤島へ追い、ご自身は一枚の絵に身を隠しました。竜はあの方を見失い、二度と村に来なくなりました。
+scholar	至於黑衣人……根本沒有什麼黑衣人。他只是不想再待在村子裡，怕把龍引回來。	黒ずくめの者たちですか？ そんな者はいませんでした。竜を呼び戻すのが怖くて、村にとどまりたくなかったのです。
+scholar	後來他在道場收徒，盼著有人能陪他打倒那條龍。我、藥師、武僧、老漁夫、鐵匠家的丫頭都跟他過過招——每個人，都只差一根稻草。	やがて道場に弟子を取り、竜を共に討つ仲間を求めました。私も、薬屋も、武僧も、老漁師も、鍛冶屋の娘も、あの方と手合わせしました。みんな、わら一本の差でした。
+scholar	直到你來了，米格爾。	あなたが来るまではね、ミゲル。
+scholar	道場、孤島、畫裡——你一次又一次跟他過招。每打倒他一次，天就暗一點，大家都怕又回到從前。	道場で、孤島で、絵の中で、何度もあなたは戦いました。あの方を倒すたびに空は暗くなり、人々はあの頃に戻ることを恐れました。
+scholar	可是他終於點頭了：這一次，帶大家一起出海。	でも、あの方はとうとううなずきました。今度こそ、皆を連れて海へ出ようと。
+scholar	那天我們全到了海邊。老漁夫的魚叉、鐵匠的箭、藥師的藥、武僧的棍，還有道人的掌。	あの日、私たちは浜に集まりました。老漁師のもり、鍛冶屋の矢、薬屋の薬、武僧の棍、そして道士の手のひら。
+scholar	黑龍只剩一口氣的時候，又怒吼著站了起來。可是沒有一個人往後退。	黒い竜は虫の息でしたが、再びほえ、立ち上がりました。それでも、誰一人、後ろへは退きませんでした。
+scholar	然後你跳了起來，一刀——	そしてあなたは高く跳び、ひと振りで……
+scholar	《漁村誌》的最後一頁，我是這樣寫的：「這一天，村子重見天日。」	漁村の記録の最後のページに、私はこう記しました。この日、村は再び日の光を見た。
+player	@再說一次那個故事	あの話、もう一度聞かせて。
+player	@把整個故事說給我聽	最初から全部、聞かせてほしいな。
+scholar	好，再說一次。這次你可要記牢了。	ええ、もう一度。今度はしっかり覚えてくださいね。
+scholar	好。坐下吧——這個故事，要從那場下不停的雨說起。	ええ、座ってください。このお話は、あの降りやまない雨から始まります。
+# ---------- 漁村問答與交易 ----------
+player	@跟你說說道人的事	あの道士のことで、話があるの。
+player	@閒聊	ちょっとおしゃべりしない？
+player	@看看商品	商品を見せてくれる？
+player	@賣魚	魚を売りたいの。
+player	@看看甜點	甘いものを見せて。
+player	@看看貨	品物を見ていい？
+herbalist	成交！治癒藥水一瓶。受傷時按 {key} 喝下去，喝的時候會走得比較慢。倒下之後藥水會補回來。	まいど。傷薬を一本だね。けがをしたら、表示のボタンで飲むんだよ。飲む間は歩みが遅くなるからね。倒れた後はまた補充されるよ。
+herbalist	成交！精力藥水一瓶。跑不動的時候按 {key} 喝下去，精力馬上全滿。	まいど。活力の薬を一本だね。走れなくなったら、表示のボタンで飲むと、すぐにスタミナが全快するよ。
+herbalist	草藥不夠喔，治癒藥水要 {count} 株草藥。	傷薬を作るには薬草が足りないね。必要な数を揃えておいで。
+herbalist	草藥不夠喔，精力藥水要 {count} 株草藥。	活力の薬を作るには薬草が足りないね。必要な数を揃えておいで。
+villagers	還想聊點什麼？	ほかにも何か話す？
+shops	好，你慢慢看。	どうぞ、ごゆっくり。

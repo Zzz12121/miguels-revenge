@@ -109,7 +109,8 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     void Update()
     {
         if (Playing) return;
-        if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked) { jumpAt = float.NegativeInfinity; return; }
+        if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked ||
+            motor == null || motor.ActionsLocked) { jumpAt = float.NegativeInfinity; return; }
         bool sprintHeld = InputBindings.Held(GameAction.Sprint);
         if (sprintHeld && InputBindings.Pressed(GameAction.Jump)) jumpAt = Time.unscaledTime;
         if (sprintHeld && InputBindings.Pressed(GameAction.Attack) && Time.unscaledTime - jumpAt <= comboWindow)
@@ -124,7 +125,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
     bool CanStart()
     {
         if (Time.unscaledTime < nextUse || motor == null || combat == null || health == null || health.IsDead) return false;
-        if (!motor.inputEnabled || motor.IsStunned || combat.bowMode || SkillAimCancellation.IsAiming) return false;
+        if (combat.bowMode || !PlayerSkillAvailability.CanStartWeaponMove(motor, visualDriver)) return false;
         var slide = GetComponent<ShieldSlideStrike>();
         if (slide != null && slide.Playing) return false;
         foreach (var skill in FindObjectsByType<VoidRendSkillDemo>(FindObjectsInactive.Exclude))

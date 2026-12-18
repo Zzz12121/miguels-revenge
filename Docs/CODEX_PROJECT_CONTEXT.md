@@ -1,5 +1,10 @@
 # Codex project context
 
+## 2026-12-18 道場山門預覽
+
+- 快速遊戲與正式流程共用 `DojoArena_ArchitecturePreview`。山門外的松樹、楓樹、矮牆、旗布、草石和遠山由 `DojoApproachScenery` 配置，編輯模式的 Scene 視窗會顯示同一套布置。需要對準入口時可用 `Tools > Inkbound Town > Focus Dojo Entrance`。
+- 預覽不建立場景物件。動態環境粒子、腳印、大門與橋面替換仍在遊戲內顯示。
+
 ## 2026-12-07 tutorial navigation, resume and restart
 
 - Keyboard movement is now WASD only: removed arrow-key movement from `ThirdPersonController`, `VikingBoat`, the generic `Player/Move` input action and legacy Horizontal/Vertical keyboard axes. UI navigation and tutorial Up are retained. A live input probe verified zero movement for all four arrows, correct WASD directions and the tutorial's previous-training shortcut; compilation and Console had no errors.

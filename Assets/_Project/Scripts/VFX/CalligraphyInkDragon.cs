@@ -32,33 +32,9 @@ public sealed partial class CalligraphyInkDragon : MonoBehaviour
     float damage;
     Vector3 pursuitPosition,pursuitDirection;
     float nextContact,passUntil;
-    // 每條龍依自己的衝刺方向拉升折返，再依序進場。
-    /// <summary>每隻龍兩次衝刺之間隔多久（畫中世界設：龍的數量 × 每隻錯開的秒數，讓全部的龍一隻接一隻輪流）</summary>
-    [System.NonSerialized] public float chargeInterval=12.5f;
-    // 蓄力（鎖定後頭往後縮一下）+ 衝過去至少要花的時間：鎖定那一刻起到打中至少 0.75 秒，看到龍縮頭再往旁邊跑來得及
-    const float AimSeconds=1.1f,CoilSeconds=.3f,MinLungeSeconds=.45f,ChargeSpeedScale=1.6f,PassBeyond=12f;
-    int chargeState;          // 0 回掠、1 鎖定前搖、3 蓄力、2 衝刺
-    float chargeT,nextChargeAt,chargeSpeed;
-    Vector3 chargeTarget,chargeDir;
-    bool ChargeMode=>paintingWorld && !giant;
-    /// <summary>同一個畫中世界：下一隻龍最早什麼時候可以開始鎖定（兩次衝刺至少隔 MinChargeGap 秒，不會兩隻一起衝）</summary>
-    static readonly System.Collections.Generic.Dictionary<CalligraphyPaintingWorld,float> chargeSlot=new();
-    const float MinChargeGap=2.4f;
-    /// <summary>同一個畫中世界現在正在蓄力 / 衝刺的那一隻：牠掠過目標之前，下一隻鎖定完也要先等著（不會兩隻一起衝）</summary>
-    static readonly System.Collections.Generic.Dictionary<CalligraphyPaintingWorld,CalligraphyInkDragon> lunging=new();
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetChargeSlots(){chargeSlot.Clear();lunging.Clear();}
-    bool OtherLunging()=>lunging.TryGetValue(paintingWorld,out var d) && d && d!=this && d.chargeState>=2;
-    void ReleaseLunge(){if(lunging.TryGetValue(paintingWorld,out var d) && (d==this || !d))lunging.Remove(paintingWorld);}
-    bool TakeChargeSlot()
-    {
-        chargeSlot.TryGetValue(paintingWorld,out float free);
-        if(Time.time<free)return false;
-        chargeSlot[paintingWorld]=Time.time+MinChargeGap;
-        return true;
-    }
-    /// <summary>現在這一下碰到會不會痛：畫中世界的龍只有在衝刺的時候才會</summary>
-    bool ChargeHurts=>!ChargeMode || chargeState==2;
+    PaintingDragonSwim swim;
+    internal bool Passing=>paintingWorld && swim.Passing;
+    internal int PassCount=>swim.Passes;
     public bool IsHoming=>!giant;
     public Vector3 TrackedPosition=>target;
     public float BodyScale=>scale;
@@ -66,20 +42,28 @@ public sealed partial class CalligraphyInkDragon : MonoBehaviour
     public bool TelegraphVisible=>warning && warning.enabled;
     public bool IsDiving=>diving;
     public float LegThicknessMultiplier=>paintingWorld?3:1;
-    public bool CanDamage=>!paintingWorld || paintingWorld.DragonsCanDamage;
-    public void Initialize(CalligraphyInkField field,PlayerHealth victim,Vector3 from,Vector3 to,float size,float wait,bool large,float damageAmount=0,float diveSpeed=26,float blastRadius=6,CalligraphyPaintingWorld paintingOwner=null)
+    public bool CanDamage=>!paintingWorld || (swim.Passing && paintingWorld.DragonsCanDamage);
+
+    internal void InitializePainting(CalligraphyInkField field,PlayerHealth victim,CalligraphyPaintingWorld owner,
+        int index,int count,float size,float damageAmount)
     {
-        ink=field;player=victim;start=from;target=to;scale=size;delay=wait;giant=large;paintingWorld=paintingOwner;
+        paintingWorld=owner;
+        var center=victim.transform.position+Vector3.up;
+        swim.Begin(center,index,count);
+        diving=true;
+        Initialize(field,victim,swim.Position,center,size,0,false,damageAmount);
+    }
+
+    public void Initialize(CalligraphyInkField field,PlayerHealth victim,Vector3 from,Vector3 to,float size,float wait,bool large,float damageAmount=0,float diveSpeed=26,float blastRadius=6)
+    {
+        ink=field;player=victim;start=from;target=to;scale=size;delay=wait;giant=large;
         damage=damageAmount>0?damageAmount:large?35:15;speed=large?Mathf.Max(.1f,diveSpeed):18;impactRadius=blastRadius;
-        axis=(target-start).normalized;side=Vector3.Cross(axis,Vector3.up).normalized;if(side.sqrMagnitude<.01f)side=Vector3.right;
+        axis=paintingWorld?swim.Heading:(target-start).normalized;
+        side=Vector3.Cross(axis,Vector3.up).normalized;if(side.sqrMagnitude<.01f)side=Vector3.right;
         flightDuration=Vector3.Distance(start,target)/speed;previous=from;
         pursuitPosition=from;pursuitDirection=axis;
         for(int i=0;i<Rings;i++)centers[i]=Path(-i*.045f);
-        if(ChargeMode)
-        {
-            SetFlight();
-            if(MakeRiverSpirit(from))return;
-        }
+        if(paintingWorld && MakeRiverSpirit(from))return;
         mesh=CalligraphyGeometry.Loft(new Vector3[Rings],MakeRadii(),Sides);mesh.MarkDynamic();
         body=CalligraphyGeometry.MeshObject("Continuous ink spine",transform,mesh,ink.sculptureMaterial);
         var h=new GameObject("Horned dragon head");h.transform.SetParent(transform,false);head=h.transform;
@@ -144,170 +128,29 @@ public sealed partial class CalligraphyInkDragon : MonoBehaviour
             if(warning)for(int i=0;i<warning.positionCount;i++)warning.SetPosition(i,warning.GetPosition(i)+shift);
         }
         diving=true;travel=0;
-        // 第一次衝：也要排隊（排不到就先滑翔）
-        if(ChargeMode){if(TakeChargeSlot()){chargeState=1;chargeT=0;}else{chargeState=0;chargeT=0;nextChargeAt=age;}}
     }
-    // Keep the committed sweep straight through the victim. Beyond the body the
-    // snout levels out so the full run-out remains visible above the paper.
-    Vector3 coast,departureAxis,bankAxis;
-    float homeAt,flightSeed,roll;
-    int sorties;
-    internal float RunOut {get;private set;}
-    internal float LateralReach {get;private set;}
-    internal float Climb {get;private set;}
-    internal int Flybacks=>sorties;
-    float PassDistance=>PassBeyond+flightSeed*3.6f;
-    void SetFlight()
+
+    void Swim(float dt)
     {
-        flightSeed=Mathf.Repeat(.179f+transform.GetSiblingIndex()*.618034f,.999f);
-    }
-    void Bank(Vector3 tangent,float dt)
-    {
-        float turn=Vector3.Dot(Vector3.Cross(pursuitDirection,tangent),Vector3.up);
-        float bank=Mathf.Clamp(-turn/Mathf.Max(.001f,dt)*22,-37,37);
-        roll=Mathf.Lerp(roll,bank,1-Mathf.Exp(-dt*4.3f));
-        pursuitDirection=tangent;
-    }
-    void BeginFlyback()
-    {
-        coast=pursuitPosition;
-        departureAxis=Vector3.ProjectOnPlane(chargeDir,Vector3.up);
-        if(departureAxis.sqrMagnitude<.001f)departureAxis=Vector3.forward;
-        else departureAxis.Normalize();
-        float side=(transform.GetSiblingIndex()+sorties)%2==0?1:-1;
-        bankAxis=Vector3.Cross(Vector3.up,departureAxis)*side;
-        homeAt=age;
-        RunOut=Vector3.Dot(coast-chargeTarget,departureAxis);
-        sorties++;
-        chargeState=0;chargeT=0;
-        nextChargeAt=age+chargeInterval;
-        ReleaseLunge();
-    }
-    void FlyBack(Vector3 playerNow,float dt)
-    {
-        if(sorties==0)
+        bool wasPassing=swim.Passing;
+        float before=swim.SecondsFromPass;
+        swim.Step(target,age,dt);
+        pursuitPosition=swim.Position;
+        pursuitDirection=swim.Heading;
+        if(!wasPassing && swim.Passing)
         {
-            // An opening slot may already be occupied. Glide into position.
-            Bank(Vector3.RotateTowards(pursuitDirection,(playerNow-pursuitPosition).normalized,dt,0),dt);
-            pursuitPosition+=pursuitDirection*speed*.24f*dt;
-            return;
+            damaged=false;
+            CalligraphyAudio.DragonDive(pursuitPosition,false);
+            whoosh=age;
         }
-        float t=Mathf.Clamp01((age-homeAt)/Mathf.Max(1,chargeInterval));
-        float spread=12.4f+7.9f*flightSeed;
-        float height=7.14f+5.61f*flightSeed;
-        var f=departureAxis;var lateral=bankAxis;var up=Vector3.up;
-        // Do not drag the completed part of the path after a moving player. Only
-        // the last approach sees the new position, with a bounded correction.
-        var anchor=chargeTarget;
-        var crest=anchor+f*(25.2f+flightSeed*4.8f)+lateral*(spread*.63f)+up*height;
-        var pass=anchor+lateral*(spread*.76f)+up*(3.1f+flightSeed*2.91f);
-        var far=anchor-f*(24.1f+flightSeed*5.3f)-lateral*(spread*.59f)+up*(height+3.8f);
-        var goal=anchor-f*19.4f+lateral*(spread*.87f)+up*(height*.63f)
-            +Vector3.ClampMagnitude(playerNow-anchor,12);
-        var a=coast;var b=crest;
-        var m=chargeSpeed*(f*.93f+up*.31f);
-        var n=lateral*9.31f+up*2.35f-f*3.51f;
-        float begin=0,end=.147f;
-        var dive=-f*13.67f-lateral*4.8f-up*.61f;
-        var rise=-lateral*1.83f+up*5.47f-f*6.41f;
-        if(t>=.147f)
+        if(before<0 && swim.SecondsFromPass>=0)
         {
-            a=crest;b=pass;m=n;n=dive;begin=.147f;end=.41f;
-            if(t>=.41f)
-            {
-                a=pass;b=far;m=dive;n=rise;begin=.41f;end=.652f;
-                if(t>=.652f)
-                {
-                    a=far;b=goal;m=rise;n=(playerNow-goal).normalized*6.53f;begin=.652f;end=1;
-                }
-            }
-        }
-        float u=(t-begin)/(end-begin);
-        float handle=(end-begin)*chargeInterval/3;
-        var point=InkGesture.Curve(a,a+m*handle,b-n*handle,b,u);
-        if(t>=1)point=pursuitPosition+(playerNow-pursuitPosition).normalized*(dt*3);
-        var delta=point-pursuitPosition;
-        if(delta.sqrMagnitude>1e-8f)Bank(delta.normalized,dt);
-        pursuitPosition=point;
-        LateralReach=Mathf.Max(LateralReach,Mathf.Abs(Vector3.Dot(point-anchor,lateral)));
-        Climb=Mathf.Max(Climb,point.y-anchor.y);
-    }
-    void Approach(float dt)
-    {
-        // Staggered arrivals move in broad descending curves instead of hanging
-        // motionless in the distance until their first turn.
-        float u=Mathf.Clamp01(age/Mathf.Max(.01f,delay));
-        float bend=(transform.GetSiblingIndex()%2==0?1:-1)*Mathf.Min(13,delay*2.07f);
-        Vector3 inbound=(target-start).normalized;
-        var cross=Vector3.Cross(inbound,Vector3.up).normalized;
-        var point=start+cross*(bend*Mathf.Sin(u*Mathf.PI))+
-            Vector3.up*(Mathf.Sin(u*Mathf.PI*1.25f)*Mathf.Abs(bend)*.53f)+
-            inbound*(u*Mathf.Min(17,delay*2.41f));
-        var delta=point-pursuitPosition;
-        if(delta.sqrMagnitude>.0000001f)Bank(Vector3.RotateTowards(pursuitDirection,delta.normalized,dt*1.69f,0),dt);
-        pursuitPosition=point;
-    }
-    void ChargeStep(float dt)
-    {
-        Vector3 pl=player.transform.position+Vector3.up;
-        chargeT+=dt;
-        Vector3 desired;
-        float sp=speed,turn=2.3f;
-        switch(chargeState)
-        {
-            case 0:
-            {
-                FlyBack(pl,dt);
-                if(age>=nextChargeAt && TakeChargeSlot())
-                {
-                    chargeState=1;chargeT=0;
-                    CalligraphyAudio.DragonDive(pursuitPosition,false);
-                }
-                return;
-            }
-            case 1:
-                desired=(pl-pursuitPosition).normalized;
-                sp=speed*.3f;turn=5f;
-                if(chargeT>=AimSeconds && !OtherLunging())
-                {
-                    // 記下玩家這一刻的位置，之後方向就不再改
-                    chargeTarget=pl;chargeDir=(chargeTarget-pursuitPosition).normalized;
-                    pursuitDirection=chargeDir;chargeState=3;chargeT=0;damaged=false;lunging[paintingWorld]=this;
-                    InkFoley.Play(InkFoley.Sound.Sigh,pursuitPosition,.481f,1.16f);
-                }
-                break;
-            case 3:
-                // 蓄力：頭往後縮一點（看到這一下就該閃了）
-                desired=chargeDir;sp=-speed*.12f;turn=0;
-                if(chargeT>=CoilSeconds)
-                {
-                    float dist=Vector3.Distance(pursuitPosition,chargeTarget);
-                    chargeSpeed=Mathf.Clamp(dist/MinLungeSeconds,speed*.5f,speed*ChargeSpeedScale);
-                    chargeState=2;chargeT=0;damaged=false;
-                    InkFoley.Play(InkFoley.Sound.Wake,pursuitPosition,.674f,1.27f);
-                }
-                break;
-            default:
-                desired=chargeDir;sp=chargeSpeed;turn=0;
-                if(Vector3.Dot(pursuitPosition-chargeTarget,chargeDir)>PassDistance || chargeT>4f)
-                {
-                    BeginFlyback();
-                    return;
-                }
-                break;
-        }
-        if(turn>0)pursuitDirection=Vector3.RotateTowards(pursuitDirection,desired,turn*dt,0).normalized;
-        roll=Mathf.MoveTowards(roll,0,dt*62);
-        pursuitPosition+=pursuitDirection*sp*dt;
-        if(chargeState==2)
-        {
-            float past=Vector3.Dot(pursuitPosition-chargeTarget,chargeDir);
-            if(past>1.72f)
-            {
-                float ground=chargeTarget.y-.49f;
-                float rise=Mathf.Max(0,past-2.16f);
-                pursuitPosition.y=Mathf.Max(ground,pursuitPosition.y)+rise*dt*.044f*chargeSpeed;
-            }
+            float u=Mathf.InverseLerp(before,swim.SecondsFromPass,0);
+            ripplePoint=Vector3.Lerp(previous,pursuitPosition,u);
+            ripplePoint.y=player.FeetY+.054f;
+            rippleDirection=pursuitDirection;
+            crossedAt=age;
+            InkFoley.Play(InkFoley.Sound.Wake,pursuitPosition,.674f,1.27f);
         }
     }
 
@@ -334,8 +177,7 @@ public sealed partial class CalligraphyInkDragon : MonoBehaviour
         if(!giant && player)
         {
             target=player.transform.position+Vector3.up;
-            if(ChargeMode&&!diving)Approach(Time.deltaTime);
-            else if(diving && ChargeMode)ChargeStep(Time.deltaTime);
+            if(paintingWorld)Swim(Time.deltaTime);
             else if(diving)
             {
                 Vector3 desired=(target-pursuitPosition).normalized;
@@ -353,7 +195,7 @@ public sealed partial class CalligraphyInkDragon : MonoBehaviour
             }
             axis=pursuitDirection;side=Vector3.Cross(axis,Vector3.up).normalized;
             if(side.sqrMagnitude<.01f)side=Vector3.right;
-            if(Time.time>=nextContact)damaged=false;
+            if(!paintingWorld && Time.time>=nextContact)damaged=false;
         }
         else for(int i=0;i<Rings;i++)
         {
@@ -435,10 +277,9 @@ public sealed partial class CalligraphyInkDragon : MonoBehaviour
         {
             emitClock=.28f;ink.Emit(centers[18],-axis*2,.6f*scale,1.8f);
         }
-        if(diving && !damaged && player && CanDamage && ChargeHurts)
+        if(diving && !damaged && player && CanDamage)
         {
-            // Only a released diving projectile can be split. The five domain dragons
-            // have their own flight cycle and must return for their next attack.
+            // The separate falling dragon can be split. Swimming dragons keep their course.
             if(giant&&!Impacted&&PlayerInkArts.ScatterIncoming(previous,centers[0],1.8f*scale))
             {
                 ink.Burst(centers[0],1.21f,16);
@@ -459,5 +300,90 @@ public sealed partial class CalligraphyInkDragon : MonoBehaviour
             {damaged=true;CalligraphyPlayerHitGate.Hit(player,damage,(player.transform.position-target).normalized*2,"被墨龍撞擊波擊倒",target,source:transform);}
         }
         if(Impacted && age-impactAge>Rings*bodyDelay*scale+.8f)Destroy(gameObject);
+    }
+}
+
+// One unbroken curve from one close pass to the next. Only the timing of the
+// crossings is shared. Each dragon has its own turn, height and swimming rhythm.
+internal struct PaintingDragonSwim
+{
+    float period,spacing,offset,seed,bearing,bend;
+    Vector3 focus,velocity;
+    public Vector3 Position {get;private set;}
+    public Vector3 Heading {get;private set;}
+    public int Passes {get;private set;}
+    public float SecondsFromPass {get;private set;}
+    public bool Passing=>(Passes>0 || SecondsFromPass<0) && Mathf.Abs(SecondsFromPass)<Mathf.Min(.5f,spacing*.33f);
+
+    public void Begin(Vector3 center,int index,int count)
+    {
+        period=Mathf.Clamp(count*2.02f,5.8f,12f);
+        spacing=period/count;
+        offset=period-Mathf.Min(2.1f,spacing*.72f)-index*spacing;
+        seed=.53f+index*2.39996f;
+        focus=center;
+        velocity=Vector3.zero;
+        Passes=0;
+        bend=Turn(0);
+        // Start at different points along the curves, keeping the spawn bearings evenly spaced.
+        bearing=0;
+        var local=Curve(0,offset/period);
+        bearing=index*2*Mathf.PI/count-Mathf.Atan2(local.z,local.x);
+        Position=focus+Curve(0,offset/period);
+        Heading=(focus+Curve(.01f,Clock(.01f)/period)-Position).normalized;
+        SecondsFromPass=offset>period*.5f?offset-period:offset;
+    }
+
+    // Bounded changes of pace keep adjacent passes apart without making anyone wait.
+    float Clock(float age)=>offset+age+Mathf.Min(.18f,spacing*.09f)*
+        Mathf.Sin(age*.68f+seed)*Mathf.SmoothStep(0,1,age*.7f);
+    float Turn(int lap)
+    {
+        float phase=seed+lap*2.31f;
+        return Mathf.Sign(Mathf.Cos(phase))*(1.56f+.187f*Mathf.Sin(phase*1.73f));
+    }
+
+    Vector3 Curve(float age,float u)
+    {
+        float a=u*Mathf.PI,s=Mathf.Sin(a),c=Mathf.Cos(a);
+        // The head coasts beyond the player before most of the turn happens.
+        // At the far end, sideways motion carries it through the bend at speed.
+        float yaw=bearing+bend*(u-s*c/Mathf.PI);
+        var outward=new Vector3(Mathf.Cos(yaw),0,Mathf.Sin(yaw));
+        var across=new Vector3(-outward.z,0,outward.x);
+        float reach=period*5.35f*s*(1+.168f*c*c);
+        float sway=c*(.91f+.11f*s*s)*Mathf.Sin(age*2.62f+seed);
+        float rise=s*s*(9.2f+3.12f*Mathf.Sin(seed+age*1.16f))+.39f*Mathf.Sin(age*3.21f+seed)-.16f;
+        return outward*reach+across*sway+Vector3.up*rise;
+    }
+
+    public void Step(Vector3 target,float age,float dt)
+    {
+        if(dt<=0)return;
+        float clock=Clock(age);
+        while(clock>=(Passes+1)*period)
+        {
+            // Both the radial and lateral axes reverse at the crossing. The position
+            // and tangent therefore join continuously, even when the next bend changes side.
+            bearing+=bend+Mathf.PI;
+            bend=Turn(++Passes);
+        }
+        float elapsed=clock-Passes*period;
+        SecondsFromPass=elapsed>period*.5f?elapsed-period:elapsed;
+        // Respond to a runner with inertia. Near the body, a last-moment sidestep
+        // should let the head glide past instead of dragging the whole path sideways.
+        float steering=Mathf.SmoothStep(.15f,1,Mathf.Abs(SecondsFromPass)/.85f);
+        var correction=Vector3.ClampMagnitude((target-focus)*4.6f,11.6f);
+        velocity=Vector3.Lerp(velocity,correction*steering,1-Mathf.Exp(-dt*8));
+        // A sprint against the returning dragon must never cancel its swimming speed.
+        var local=Curve(age,elapsed/period);
+        var stroke=local-(Position-focus);
+        var drift=velocity*dt;
+        var along=stroke.normalized;
+        float against=-Vector3.Dot(drift,along);
+        focus+=drift+along*Mathf.Max(0,against-.51f*stroke.magnitude);
+        var point=focus+local;
+        if((point-Position).sqrMagnitude>1e-10f)Heading=(point-Position).normalized;
+        Position=point;
     }
 }

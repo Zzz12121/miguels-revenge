@@ -28,6 +28,7 @@ public sealed partial class InkboundFinale
 
     partial void StartVoices()
     {
+        warned = congratulated = false;
         strings=Track(songLoad,"PaperSong",.52f*GameAudio.MusicVolume);
         wind=Track(windLoad,"PineWind",.698f*GameAudio.SfxVolume);
         musicPaused=false;
@@ -64,6 +65,7 @@ public sealed partial class InkboundFinale
     {
         if(musicPaused||!HasSound)return;
         musicPaused=true;
+        if (speech) speech.Pause();
         strings.Pause();
         wind.Pause();
     }
@@ -78,6 +80,7 @@ public sealed partial class InkboundFinale
         if(musicPaused)
         {
             musicPaused=false;
+            if (speech) speech.UnPause();
             AlignSound(cue);
         }
         // Correct a long hitch or debugger stop together. Do not seek per frame or fight codec packet size.
@@ -89,6 +92,8 @@ public sealed partial class InkboundFinale
     }
     partial void FreeVoices()
     {
+        if (speech) speech.Stop();
+        speech = null;
         if(strings)strings.Stop();
         if(wind)wind.Stop();
         strings=null;wind=null;
