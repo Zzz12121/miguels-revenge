@@ -216,7 +216,7 @@ public class PlayerArrow : MonoBehaviour
             }
             else if (target != null && !target.IsDead)
             {
-                target.TakeDamage(damage, block.point);
+                target.TakeDamage(damage * BossHealth.ArrowScale(target), block.point);
                 HitBloodSpray.Pierce(target, block.point, velocity);   // 命中流血
                 if (shooter != null) shooter.NotifyArrowHit(true);
                 GameAudio.Play("SFX/RPG/knifeSlice", block.point, 0.6f, 1.3f, 0.1f, 1f, 30f);
@@ -253,13 +253,14 @@ public class PlayerArrow : MonoBehaviour
             if (reportAsMove && shooter != null)
             {
                 // 一般招式：沒有強敵上限；跟普攻一樣回報（噴血由 HitBloodSpray 聽 OnHitLanded 處理）
-                t.TakeDamage(blastDamage, point);
-                shooter.ReportSkillHit(blastDamage, t, point, false, countsAsSkill: false, gainsGauge: gaugeBudget == null || gaugeBudget.Take());
+                float dealt = blastDamage * BossHealth.ArrowScale(t);
+                t.TakeDamage(dealt, point);
+                shooter.ReportSkillHit(dealt, t, point, false, countsAsSkill: false, gainsGauge: gaugeBudget == null || gaugeBudget.Take());
                 any = true;
                 continue;
             }
-            if (poisonDps > 0f) ArrowPoison.Apply(t, poisonDps, poisonSeconds);   // 中毒：持續慢慢扣血
-            if (SkillDamageCap.Deal(blastSource, t, blastDamage, point) <= 0f) continue;
+            if (poisonDps > 0f) ArrowPoison.Apply(t, poisonDps, poisonSeconds);   // 箭毒的 Boss 倍率在 ArrowPoison 裡乘   // 中毒：持續慢慢扣血
+            if (SkillDamageCap.Deal(blastSource, t, blastDamage * BossHealth.ArrowScale(t), point) <= 0f) continue;
             HitBloodSpray.Pierce(t, point, (point - at).sqrMagnitude > 1e-4f ? point - at : velocity);
             any = true;
         }
