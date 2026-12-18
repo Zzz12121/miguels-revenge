@@ -70,6 +70,7 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
             Finale=gameObject.AddComponent<InkboundFinale>();
             Finale.Bind(this);
         }
+        PrepareApproach();
     }
     public void ReducePressure()
     {
@@ -85,6 +86,7 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
     public void BeginFight()
     {
         if(FightStarted||!player||player.IsDead||Health.IsDead||Health.Health<=0)return;
+        FinishApproach();
         float remaining=Health.Health;
         elder.BeginEncounter(player,Health);Health.SetHealth(remaining);Health.ShowBar=true;
         elder.EncounterMeleeContact+=BrushHit;
@@ -97,13 +99,13 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
     {
         if(!elder||!player||!Health||Time.deltaTime<=0)return;
         if(Health.IsDead || (Finale && Finale.Playing))return;
-        if(player.IsDead){if(elder.Active)elder.StopBattle();State="Waiting for retry";if(agent.isOnNavMesh)agent.isStopped=true;return;}
+        if(player.IsDead){FinishApproach();if(elder.Active)elder.StopBattle();State="Waiting for retry";StopAgent();return;}
         Vector3 start=elder.transform.position;
         Vector3 target=player.transform.position;
         if(!FightStarted)
         {
-            if(Time.time>decision&&(target-start).sqrMagnitude<discoveryRadius*discoveryRadius&&
-                streets.Clear(start+Vector3.up,target,.15f))BeginFight();
+            UpdateApproach();
+            if(Time.time>decision&&!StoryDialogue.Active&&!GameUI.OverlayOpen&&CanMeetElder(discoveryRadius))BeginFight();
             return;
         }
         ObserveStep(target);
@@ -132,6 +134,7 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
     }
     void Defeated()
     {
+        FinishApproach();
         FightStarted=false;State="Life continues";Health.ShowBar=false;
         elder.EncounterMeleeContact-=BrushHit;elder.EndEncounterDefeated();if(agent.isOnNavMesh)agent.isStopped=true;
         // The existing death owns its particles and animation. Farewell waits for Vanished.
@@ -139,6 +142,7 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
     void ResetAfterDeath()
     {
         if(Health.IsDead)return;
+        FinishApproach();
         resetting=true;awaitingRecovery=false;UltimateTriggered=false;elder.EncounterMeleeContact-=BrushHit;elder.StopBattle();
         Health.ResetHealth();Health.SetHealth(Finale&&Finale.Awakened?Health.SurvivalFloor:entryHealth);Health.ShowBar=false;
         FightStarted=false;State="Exploring";decision=Time.time+3;elder.transform.position=home;StandQuietly();
@@ -146,6 +150,7 @@ public sealed partial class InkboundTownEncounter:MonoBehaviour
         ResetPlan();
         resetting=false;
         if(Finale)Finale.AfterRetry();
+        PrepareApproach();
     }
     void StandQuietly()
     {

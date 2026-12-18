@@ -87,8 +87,20 @@ public abstract class InkSpatter : MonoBehaviour
     float now;
     static readonly Vector3 up = Vector3.up;
 
-    void Awake()
+    void OnEnable()
     {
+        // 重新編譯後舊的批次已不存在。按角色重新登記，避免舊筆跟替代筆一起畫。
+        if (Owner)
+        {
+            ownerKey = (Owner, GetType());
+            if (byOwner.TryGetValue(ownerKey, out var other) && other && other != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            byOwner[ownerKey] = this;
+        }
+        if (wash != null && spray != null) return;
         Tint();
         instanced = SystemInfo.supportsInstancing;
         wash = new InkStripBatch(transform, "骨灰墨 • 霧", WashCapacity, 4);
@@ -103,14 +115,17 @@ public abstract class InkSpatter : MonoBehaviour
         ready = true;
     }
 
-    void OnDestroy()
+    void OnDisable()
     {
+        ready = false;
         // 用 Transform 當 key：Unity 物件被刪掉後 == null，但字典裡的參照本身還在，照樣能移除
         if (ownerKey.Item1 is not null && byOwner.TryGetValue(ownerKey, out var ink) && ink == this) byOwner.Remove(ownerKey);
         wash?.Dispose();
         spray?.Dispose();
+        wash = spray = null;
         if (chipPaint) Destroy(chipPaint);
         if (ghostPaint) Destroy(ghostPaint);
+        chipPaint = ghostPaint = null;
     }
 
     // ───────────────────────── 隨機 ─────────────────────────

@@ -83,9 +83,7 @@ public sealed class InkboundStoryBeats : MonoBehaviour
         var player = PlayerHealth.Find();
         if (player == null || player.IsDead || StoryDialogue.Active || GameUI.OverlayOpen) return;
         if (!StoryProgress.Has(ArrivalFlag)) return;                              // 先讓到達的那句講完
-        Vector3 d = player.transform.position - encounter.elder.transform.position;
-        d.y = 0f;
-        if (d.magnitude > encounter.discoveryRadius + talkExtraDistance) return;
+        if (!encounter.CanMeetElder(encounter.discoveryRadius + talkExtraDistance)) return;
         StartCoroutine(ElderStory(player));
     }
 

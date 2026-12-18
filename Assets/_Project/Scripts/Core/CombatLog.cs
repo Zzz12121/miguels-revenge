@@ -58,7 +58,7 @@ public class CombatLog : MonoBehaviour
     /// <summary>最近一次敗北（這次開遊戲以來；沒有就是 null）</summary>
     public static CombatRecord LastDefeat { get; private set; }
 
-    static string FilePath => PathFor(SaveSystem.ActiveSlot);
+    static string FilePath => SaveSystem.IsStageMode ? null : PathFor(SaveSystem.ActiveSlot);
     /// <summary>那一個存檔欄位的戰鬥紀錄檔（slot &lt; 0 = 沒選欄位）</summary>
     public static string PathFor(int slot) => Path.Combine(SaveSystem.DirectoryPath,
         slot == SaveSystem.QuickSlot ? "combat_history_quick.json" : slot >= 0 ? $"combat_history_{slot + 1}.json" : "combat_history.json");
@@ -83,7 +83,7 @@ public class CombatLog : MonoBehaviour
         if (data != null && loadedPath != null && loadedPath != path) LastDefeat = null;
         loadedPath = path;
         data = new Data();
-        if (Application.isBatchMode) return;
+        if (Application.isBatchMode || SaveSystem.IsStageMode) return;
         try
         {
             // 舊版所有存檔共用一份：第一次讀存檔一的時候搬過去（跟舊的 save.json 一樣當成存檔一的）
@@ -97,13 +97,13 @@ public class CombatLog : MonoBehaviour
 
     static void Save()
     {
-        if (Application.isBatchMode || data == null) return;
+        if (Application.isBatchMode || data == null || SaveSystem.IsStageMode) return;
         try { File.WriteAllText(loadedPath ?? FilePath, JsonUtility.ToJson(data, true)); }
         catch (System.Exception e) { Debug.LogWarning($"[CombatLog] 存不了戰鬥紀錄：{e.Message}"); }
     }
 
     /// <summary>下次用到時重新從檔案讀（刪掉某一欄的紀錄檔之後呼叫，記憶體裡的舊紀錄才不會又被寫回去）</summary>
-    public static void Reload() { data = null; loadedPath = null; }
+    public static void Reload() { data = null; loadedPath = null; LastDefeat = null; }
 
     /// <summary>清掉全部紀錄（測試用）</summary>
     public static void Clear()

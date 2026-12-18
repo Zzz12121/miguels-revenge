@@ -16,6 +16,9 @@ internal sealed class InkSeepage : System.IDisposable
         public Color32 strength;
     }
     readonly Patch[] patches=new Patch[Max];
+    // Footprints and combat spatters recycle the pool. The approach must survive a long detour.
+    readonly List<(Patch ink,float metres)> trail=new();
+    float fadeTrailAt=float.PositiveInfinity;
     readonly List<Vector3> vertices=new(4*Max);
     readonly List<Vector4> masks=new(4*Max);
     readonly List<Color32> tint=new(4*Max);
@@ -57,17 +60,70 @@ internal sealed class InkSeepage : System.IDisposable
 
     static float Snap(float p)=>Mathf.Round(p*Pixels/Extent)*(Extent/Pixels);
 
+    public void ResetTrail()
+    {
+        trail.Clear();
+        fadeTrailAt=float.PositiveInfinity;
+    }
+    public void FadeTrail()=>fadeTrailAt=Time.time;
+
+    // Lay a broken brush belly, a finer split bristle and occasional satellite drops.
+    // All three sink into the same stone and earth shaders as the elder's combat ink.
+    public void TrailStroke(Vector3 foot,Vector3 forward,float metres)
+    {
+        var side=Vector3.Cross(Vector3.up,forward);
+        float seed=Mathf.Repeat(Mathf.Sin(metres*37.12f+5.71f)*941.7f,1);
+        float pressure=Mathf.PerlinNoise(metres*.47f,3.19f);
+        float bend=.18f*Mathf.Sin(metres*.83f)+.074f*Mathf.Sin(metres*1.753f);
+        Vector3 at=foot+side*bend;
+        void Deposit(Vector3 p,float width,float length,float alpha)
+        {
+            trail.Add((new Patch{centre=p,side=side*width,along=forward*length,
+                strength=new Color(alpha,Mathf.Min(1,alpha*1.3f),seed,1),seed=seed},metres));
+        }
+        Deposit(at,.24f+.53f*pressure,1.19f+.53f*seed,.62f+.34f*pressure);
+        float sign=seed<.5f?-1:1;
+        if(seed>.28f)Deposit(at+side*(.28f*sign)+forward*.19f,.079f+.11f*pressure,.83f,.59f);
+        if(pressure>.49f)
+        {
+            Deposit(at-side*(sign*(.37f+.31f*seed)),.11f+.173f*seed,.21f+.234f*pressure,.84f);
+            Deposit(at-side*(sign*(.58f+.23f*seed))+forward*.32f,.093f,.139f,.71f);
+        }
+    }
+
+    void Append(in Patch patch,float age,float scale)
+    {
+        var p=patch.centre;
+        var u=patch.side*scale;var v=patch.along*scale;
+        int j=vertices.Count;
+        vertices.Add(p-u-v);vertices.Add(p+u-v);vertices.Add(p-u+v);vertices.Add(p+u+v);
+        masks.Add(new Vector4(-1,-1,age,patch.seed));masks.Add(new Vector4(1,-1,age,patch.seed));
+        masks.Add(new Vector4(-1,1,age,patch.seed));masks.Add(new Vector4(1,1,age,patch.seed));
+        for(int k=0;k<4;k++)tint.Add(patch.strength);
+        indices.Add(j);indices.Add(j+1);indices.Add(j+2);indices.Add(j+2);indices.Add(j+1);indices.Add(j+3);
+    }
+
     public void Draw(Vector3 target)
     {
         if(!texture)return;
         float t=Time.time;
         var at=new Vector3(Snap(target.x),0,Snap(target.z));
-        if(t>=last)
+        float drying=Mathf.Clamp01((t-fadeTrailAt)/1.27f);
+        if(drying>=1)ResetTrail();
+        if(t>=last&&trail.Count==0)
         {
             if(Active>0){Shader.SetGlobalVector(Region,Vector4.zero);Active=0;}
             return;
         }
         vertices.Clear();indices.Clear();tint.Clear();masks.Clear();
+        foreach(var (ink,metres) in trail)
+        {
+            var p=ink.centre;
+            if(Mathf.Max(Mathf.Abs(at.x-p.x),Mathf.Abs(at.z-p.z))>Extent*.54f)continue;
+            // Only the sheen travels towards the elder. The stain itself stays on the ground.
+            float glint=Mathf.Pow(.5f+.5f*Mathf.Cos(metres*.69f-t*3.18f),5);
+            Append(ink,Mathf.Lerp(.46f-.36f*glint,1,drying),1);
+        }
         for(int i=0;i<Max;i++)
         {
             ref var patch=ref patches[i];
@@ -77,13 +133,7 @@ internal sealed class InkSeepage : System.IDisposable
             if(Mathf.Max(Mathf.Abs(at.x-p.x),Mathf.Abs(at.z-p.z))>Extent*.6f)continue;
             float age=elapsed/patch.duration;
             float r=Mathf.Lerp(.48f,1,Mathf.SmoothStep(0,1,elapsed*9.1f));
-            var u=patch.side*r;var v=patch.along*r;
-            int j=vertices.Count;
-            vertices.Add(p-u-v);vertices.Add(p+u-v);vertices.Add(p-u+v);vertices.Add(p+u+v);
-            masks.Add(new Vector4(-1,-1,age,patch.seed));masks.Add(new Vector4(1,-1,age,patch.seed));
-            masks.Add(new Vector4(-1,1,age,patch.seed));masks.Add(new Vector4(1,1,age,patch.seed));
-            for(int k=0;k<4;k++)tint.Add(patch.strength);
-            indices.Add(j);indices.Add(j+1);indices.Add(j+2);indices.Add(j+2);indices.Add(j+1);indices.Add(j+3);
+            Append(patch,age,r);
         }
         Active=vertices.Count/4;
         if(Active==0){Shader.SetGlobalVector(Region,Vector4.zero);return;}

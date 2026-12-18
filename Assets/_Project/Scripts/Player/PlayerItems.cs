@@ -114,6 +114,21 @@ public class PlayerItems : MonoBehaviour
     /// </summary>
     public void RefillAll() => RefillPotions();
 
+    // 以持有上限判斷已領取的數量。換場景、讀檔都不會把喝掉的藥補回來。
+    internal void EnsureQuickSupplies()
+    {
+        EnsureCapacity(HealingPotion, HealingPotionMax);
+        EnsureCapacity(StaminaPotion, StaminaPotionMax);
+
+        void EnsureCapacity(string item, string maxKey)
+        {
+            int stock = Count(item), capacity = Count(maxKey);
+            if (stock > capacity) Inventory.AddResource(maxKey, stock - capacity);
+            int missing = 2 - Mathf.Max(stock, capacity);
+            if (missing > 0) Add(item, missing);
+        }
+    }
+
     /// <summary>把 item 補到 maxKey 記的數量；舊存檔沒記總數（手上比總數多）就把總數補上。回傳有沒有補</summary>
     bool Refill(string item, string maxKey)
     {

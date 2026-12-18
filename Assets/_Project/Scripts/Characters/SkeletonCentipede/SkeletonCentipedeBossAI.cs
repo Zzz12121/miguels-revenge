@@ -155,7 +155,7 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
     bool dead, phase2, dashing, dashHit;
     bool phase3, phase3Pending, isClone;
     float damageMultiplier = 1f;
-    readonly System.Collections.Generic.List<SkeletonCentipedeBossAI> clones = new System.Collections.Generic.List<SkeletonCentipedeBossAI>();
+    System.Collections.Generic.List<SkeletonCentipedeBossAI> clones = new System.Collections.Generic.List<SkeletonCentipedeBossAI>();
     Vector3 dashDir;
     float inArenaTimer;
     float nextSweep, nextTail, nextDash, nextRanged, nextEncircle, nextBatSwarm;
@@ -204,8 +204,7 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
         while (Stunned && FightActive) yield return null;
         stunRoutine = null;
         ClearStun();
-        // 僵持結束：重新開始思考（不再開場吼叫），技能冷卻照舊
-        if (FightActive && !dead && brain == null) brain = StartCoroutine(Brain(false));
+        // 僵持正常結束或中途被停用，都由 Update 在能行動時接回同一條攻擊流程。
     }
 
     /// <summary>解除僵持（結束、死亡、玩家倒下、重置時都會呼叫；StopAllCoroutines 不會跑 finally，所以要另外清）</summary>
@@ -245,6 +244,7 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
     void OnDestroy()
     {
         if (health != null) health.OnDied -= OnBossDied;
+        UnbindPlayer();
     }
 
     void MeasureBody()
@@ -269,6 +269,10 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
 
     void OnEnable()
     {
+        // 重載腳本會遺失委派，普通挑飛則只會暫停元件。兩種情況都只訂閱一次。
+        health.OnDied -= OnBossDied;
+        health.OnDied += OnBossDied;
+        if (player) BindPlayer();
         driver.AttackImpact += OnAttackImpact;
         driver.DashStart += OnDashStart;
         driver.DashEnd += OnDashEnd;
@@ -286,18 +290,30 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
         health.OnDamaged -= OnBossDamaged;
         if (rangedVfx != null) rangedVfx.ProjectileHit -= OnProjectileHit;
         ClearStun();
-        if (player != null) { player.OnDied -= OnPlayerDied; player.OnRespawned -= OnPlayerRespawned; }
+        // 暫時關閉 AI 不會停止 Unity 的協程，停用整隻角色才會。
+        if (!gameObject.activeInHierarchy)
+        {
+            brain = null;
+            UnbindPlayer();
+        }
     }
 
-    void Start()
+    void UnbindPlayer()
     {
-        player = PlayerHealth.Find();
+        if (!player) return;
+        player.OnDied -= OnPlayerDied;
+        player.OnRespawned -= OnPlayerRespawned;
+    }
+
+    void BindPlayer()
+    {
+        UnbindPlayer();
+        if (!player) player = PlayerHealth.Find();
         if (player != null)
         {
             player.OnDied += OnPlayerDied;
             player.OnRespawned += OnPlayerRespawned;
         }
-        driver.SetMoveSpeed(0f);
         if (rangedVfx != null)
         {
             rangedProjectileSpeed = rangedVfx.projectileSpeed;
@@ -310,10 +326,17 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
         if (player != null) lastPlayerPos = player.transform.position;
     }
 
+    void Start()
+    {
+        BindPlayer();
+        driver.SetMoveSpeed(0f);
+    }
+
     void Update()
     {
-        TrackPlayerVelocity();
         if (dead) return;
+        if (!player) BindPlayer();
+        TrackPlayerVelocity();
 
         if (!FightActive)
         {
@@ -327,7 +350,15 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
             return;
         }
 
-        if (Stunned) return;   // 僵持中：不移動（StunRoutine 處理）
+        if (Stunned || stunRoutine != null) return;
+
+        // 開戰旗標可能比攻擊協程活得久（僵持期間被挑飛、停用或重載腳本）。
+        // 直接從目前血量、階段與冷卻繼續，不再吼叫或重複觸發開戰事件。
+        if (brain == null && PlayerAlive && Time.deltaTime > 0f && !SkillBusy)
+        {
+            dashing = false;
+            brain = StartCoroutine(Brain(false));
+        }
 
         if (dashing)
         {
@@ -371,6 +402,13 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
 
     IEnumerator Brain(bool opening)
     {
+        if (!opening && inPhaseChange)
+        {
+            // 換階段中斷時，還有分身就等分身倒下，否則解除過場無敵。
+            if (phase3 && !isClone && AnyCloneAlive()) yield return RestBehindClones();
+            health.Invulnerable = false;
+            inPhaseChange = false;
+        }
         if (opening && !isClone)
         {
             CurrentAction = "開場吼叫";
@@ -789,6 +827,7 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
         FightActive = false;
         dashing = false;
         StopAllCoroutines();
+        brain = null;
         if (encircle != null) encircle.Stop();
         driver.PlayDeath();
         CurrentAction = "擊敗";
@@ -816,8 +855,8 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
         if (dead) return;
         FightActive = false;
         dashing = false;
-        if (brain != null) StopCoroutine(brain);
         StopAllCoroutines();
+        brain = null;
         if (encircle != null) encircle.Stop();
         driver.SetMoveSpeed(0f);
         CurrentAction = "等待玩家";
@@ -826,6 +865,7 @@ public class SkeletonCentipedeBossAI : MonoBehaviour
     void OnPlayerRespawned()
     {
         if (dead || isClone) return; // 分身由本體清掉
+        if (FightActive || brain != null || stunRoutine != null) OnPlayerDied();
         // 重新來過：回到起點、補滿血，玩家再進場就重新開打
         transform.SetPositionAndRotation(homePos, homeRot);
         health.ResetHealth();

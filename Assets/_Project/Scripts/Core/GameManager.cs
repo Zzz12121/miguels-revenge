@@ -116,7 +116,7 @@ public class GameManager : MonoBehaviour
     public bool IsGameOver { get; private set; }
     public bool IsGameWon { get; private set; }
     /// <summary>暫停 / Game Over / 通關畫面開著</summary>
-    public bool IsOverlayOpen => overlay != null;
+    public bool IsOverlayOpen => overlay != null || stageMenu != null;
     public bool InMainMenu => SceneManager.GetActiveScene().name == mainMenuScene;
 
     /// <summary>新關卡載入完成（參數是場景名稱）</summary>
@@ -126,6 +126,11 @@ public class GameManager : MonoBehaviour
     /// <summary>進入目前這一關時玩家的狀態（換關卡時帶過去、重新開始本關時還原）</summary>
     PlayerState levelEntryState;
     Canvas overlay;
+    Canvas stageMenu;
+    GameObject previousSelection;
+    int closedStageMenuAt = -1;
+    internal bool StageMenuClosedThisFrame => closedStageMenuAt == Time.frameCount;
+    string selectedStage;
     float overlayPrevTimeScale = 1f;
     ThirdPersonCamera disabledCamera;
     Coroutine pendingEnding;
@@ -151,6 +156,34 @@ public class GameManager : MonoBehaviour
         Lives = maxLives;
     }
 
+#if UNITY_EDITOR
+    // Play 中編譯會清空靜態資料。把目前這一局暫存在仍存活的元件，不碰硬碟存檔。
+    int reloadSlot;
+    string reloadProgress;
+    PlayerState reloadPlayer;
+    void OnEnable()
+    {
+        if (!Instance) Instance = this;
+        if (Instance != this) return;
+        UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += BeforeReload;
+        if (string.IsNullOrEmpty(reloadProgress)) return;
+        SaveSystem.ActiveSlot = reloadSlot;
+        StoryProgress.Apply(JsonUtility.FromJson<StoryProgress>(reloadProgress));
+        reloadPlayer?.ApplyInventory(PlayerState.FindPlayer());
+        reloadPlayer = null;
+        reloadProgress = null;
+    }
+
+    void BeforeReload()
+    {
+        reloadSlot = SaveSystem.ActiveSlot;
+        reloadProgress = JsonUtility.ToJson(StoryProgress.Capture());
+        reloadPlayer = PlayerState.Capture(PlayerState.FindPlayer());
+    }
+
+    void OnDisable() => UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= BeforeReload;
+#endif
+
     void Start()
     {
         // 直接從某一關按 Play 也顯示關卡標題、播音樂，並記下進關時的狀態（重新開始本關用）
@@ -174,13 +207,30 @@ public class GameManager : MonoBehaviour
 
     // ================= 遊戲流程：開始 / 重新開始 / 主選單 =================
 
+    // 新的一局或切換存檔才清除。一般換場照常保留四招各自的蓄能。
+    void ResetRun()
+    {
+        Lives = maxLives;
+        PlayTime = 0f;
+        levelEntryState = storyStartState = null;
+        savedSpotScene = null;
+        VillageOpening.Pending = false;
+        DojoGateArrival.Pending = false;
+        ApothecaryPotionGift.Pending = false;
+        VillageReturn.ResetRun();
+        BossRematch.ResetRun();
+        InkboundTownJourney.ClearCarry();
+        selectedStage = null;
+        SkillGauge.Clear();
+    }
+
     /// <summary>開新遊戲（主選單的「開始遊戲」、Game Over / 通關的「重新開始」）：命和時間重設，從第一關開始</summary>
     public void StartNewGame()
     {
         if (IsLoading || levels.Length == 0) return;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null; // 新遊戲：用場景裡玩家原本的數值
+        if (SaveSystem.FullLoadout) SaveSystem.ActiveSlot = -1;
+        ResetRun();
+        StoryProgress.ResetForNewGame();
         LoadScene(levels[0].sceneName, false);
     }
 
@@ -189,6 +239,7 @@ public class GameManager : MonoBehaviour
     /// <summary>存檔：目前這一關 + 命 + 時間 + 玩家現在的狀態 + 劇情進度；reason = 這次為什麼存（主畫面選存檔時顯示「上次存檔」）</summary>
     public bool SaveGame(string reason = null)
     {
+        if (SaveSystem.ActiveSlot < 0) return false;
         var level = FindLevel(SceneManager.GetActiveScene().name);
         if (level == null || InkboundFinale.TransactionOpen) return false;
         // Once the defeat is committed, a saved game must never spawn a second elder.
@@ -220,6 +271,7 @@ public class GameManager : MonoBehaviour
         var cc = p.GetComponent<CharacterController>();
         if (cc != null) cc.enabled = false;
         p.transform.SetPositionAndRotation(savedSpot + Vector3.up * 0.05f, Quaternion.Euler(0f, savedYaw, 0f));
+        SaveSpot.Remember(savedSpot, savedYaw);
         if (cc != null) cc.enabled = true;
         p.GetComponent<ThirdPersonController>()?.ResetMotion();
         var cam = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : null;
@@ -251,11 +303,11 @@ public class GameManager : MonoBehaviour
         if (IsLoading) return false;
         var data = SaveSystem.Load();
         if (data == null || FindLevel(data.sceneName) == null) return false;
+        ResetRun();
         Lives = Mathf.Max(1, data.lives);
         PlayTime = data.playTime;
         levelEntryState = data.player;
         StoryProgress.Apply(data.story);
-        VillageOpening.Pending = false;
         savedSpotScene = data.hasPosition ? data.sceneName : null;
         savedSpot = data.position;
         savedYaw = data.yaw;
@@ -309,6 +361,7 @@ public class GameManager : MonoBehaviour
     {
         if (IsGameOver || IsGameWon) return false;
         StoryProgress.Current.defeats++;   // 這個存檔總共倒下幾次（下一次存檔時寫進去）
+        if (SaveSystem.IsStageMode) return true; // 選關可重試，不轉往舊關卡的 Game Over 流程。
         Lives = Mathf.Max(0, Lives - 1);
         if (Lives > 0) return true;
         IsGameOver = true;
@@ -438,13 +491,34 @@ public class GameManager : MonoBehaviour
         LoadProgress = 1f;
         yield return null; // 等新場景的 Start 都跑完
 
+        if (sceneName == mainMenuScene && SaveSystem.IsStageMode)
+        {
+            // 等上一場的戰鬥紀錄結算完才退出關卡模式，避免寫進其他欄位。
+            SaveSystem.ActiveSlot = -1;
+            ResetRun();
+            StoryProgress.ResetForNewGame();
+            CombatLog.Reload();
+        }
         if (FindLevel(sceneName) != null)
         {
             var player = PlayerState.FindPlayer();
             if (levelEntryState != null) levelEntryState.Apply(player);
-            else levelEntryState = PlayerState.Capture(player);
+            // 新局先發起始裝備再拍下重試狀態。舊的快速存檔只補尚未解鎖的項目。
+            if (SaveSystem.FullLoadout && player)
+            {
+                if (!PlayerLoadout.BowUnlocked)
+                    PlayerLoadout.RestoreSaved(PlayerLoadout.Current, PlayerLoadout.LastMelee, true, PlayerLoadout.MaxArrows);
+                player.GetComponent<PlayerItems>()?.EnsureQuickSupplies();
+            }
+            if (levelEntryState == null) levelEntryState = PlayerState.Capture(player);
             UnknownScrollPickup.RestoreCheckpoint(player);
             if (sceneName == StoryStartScene) storyStartState = PlayerState.Capture(player);
+            // 先落在真正的重生點、補好死亡重試資源，再寫入這次進關的存檔。
+            if (sceneName == BossRematch.IslandScene)
+            {
+                FindAnyObjectByType<IslandCycle>()?.PrepareArrival(savedSpotScene == sceneName);
+                VillageReturn.RestoreIslandResources(PlayerHealth.Find());
+            }
             // 讀檔：回到存檔時站的地方（只有這一次；之後重新挑戰、換場景照原本的出生點）
             if (savedSpotScene == sceneName) PlaceAtSavedSpot();
             savedSpotScene = null;
@@ -493,6 +567,12 @@ public class GameManager : MonoBehaviour
         if (IsLoading) return;
         var kb = Keyboard.current;
         bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || PadInput.PausePressed; // 手把 Start
+        if (stageMenu)
+        {
+            if (pausePressed || PadInput.CancelPressed) CloseStageMenu();
+            return;
+        }
+        if (StageMenuClosedThisFrame) return;
 
         // 設定畫面開著時 Esc / Start 由設定畫面自己處理（返回暫停選單）
         if (ControlsSettingsMenu.IsOpen || ControlsSettingsMenu.ClosedThisFrame) return;
@@ -519,10 +599,8 @@ public class GameManager : MonoBehaviour
     public void StartStoryGame()
     {
         if (IsLoading || string.IsNullOrEmpty(StoryStartScene)) return;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null;
-        storyStartState = null;
+        if (SaveSystem.FullLoadout) SaveSystem.ActiveSlot = -1;
+        ResetRun();
         StoryProgress.ResetForNewGame();
         VillageOpening.Pending = true;   // 第一次進漁村：漁村的景 → 閃過以前的回憶 → 在行商面前醒來
         LoadScene(StoryStartScene, false);
@@ -533,9 +611,8 @@ public class GameManager : MonoBehaviour
     {
         if (IsLoading) return;
         SaveSystem.ActiveSlot = -1;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null;
+        ResetRun();
+        StoryProgress.ResetForNewGame();
         LoadScene(TutorialDirector.SceneName, false);
     }
 
@@ -549,17 +626,81 @@ public class GameManager : MonoBehaviour
         SaveSystem.DeleteSlot(SaveSystem.QuickSlot);
         CombatLog.Reload();
         SaveSystem.ActiveSlot = SaveSystem.QuickSlot;
-        Lives = maxLives;
-        PlayTime = 0f;
-        levelEntryState = null;
-        storyStartState = null;
-        savedSpotScene = null;
+        PrepareDirectEntry();
+        DojoGateArrival.Prepare(openGate: false);
+        LoadScene(DojoGateArrival.DojoScene, false);
+    }
+
+    void PrepareDirectEntry()
+    {
+        ResetRun();
         StoryProgress.ResetForNewGame();
         StoryProgress.Current.openingSeen = true;
         VillageProgress.GateUnlocked = true;
-        VillageOpening.Pending = false;
-        DojoGateArrival.Prepare(openGate: false);
-        LoadScene(DojoGateArrival.DojoScene, false);
+        PlayerLoadout.RestoreSaved(WeaponLoadout.Greatsword, WeaponLoadout.Greatsword, true, PlayerLoadout.MaxArrows);
+    }
+
+    static bool SelectableStage(string scene) => scene == DojoGateArrival.DojoScene ||
+        scene == BossRematch.IslandScene || scene == InkboundTownJourney.Scene;
+
+    string StageName(string scene) => scene switch
+    {
+        DojoGateArrival.DojoScene => "道場",
+        BossRematch.IslandScene => "橋上　霧海孤島",
+        InkboundTownJourney.Scene => "墨中故城",
+        _ => FindLevel(scene)?.title ?? scene
+    };
+
+    internal void ShowStageSelection()
+    {
+        if (IsLoading || stageMenu || StageMenuClosedThisFrame) return;
+        // 暫時收起上層選單，保留教學進度、暫停前的時間倍率和鏡頭。
+        previousSelection = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+        if (overlay) overlay.gameObject.SetActive(false);
+        stageMenu = CreateOverlay("StageSelection", "關卡模式", MenuSkin.Ink, "全武器　治癒、精力藥水各兩瓶　不存檔",
+            (StageName(DojoGateArrival.DojoScene), () => StartStageGame(DojoGateArrival.DojoScene)),
+            (StageName(BossRematch.IslandScene), () => StartStageGame(BossRematch.IslandScene)),
+            (StageName(InkboundTownJourney.Scene), () => StartStageGame(InkboundTownJourney.Scene)),
+            ("返回", CloseStageMenu));
+        if (ConfirmHeld()) StartCoroutine(ArmMenu(stageMenu));
+    }
+
+    void CloseStageMenu()
+    {
+        if (!stageMenu || IsLoading) return;
+        stageMenu.gameObject.SetActive(false);
+        Destroy(stageMenu.gameObject);
+        stageMenu = null;
+        closedStageMenuAt = Time.frameCount;
+        if (overlay) overlay.gameObject.SetActive(true);
+        if (previousSelection && previousSelection.activeInHierarchy)
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(previousSelection);
+        previousSelection = null;
+    }
+
+    public void StartStageGame(string scene)
+    {
+        if (IsLoading || !SelectableStage(scene) || !Application.CanStreamedLevelBeLoaded(scene)) return;
+        TutorialDirector.Instance?.PrepareToLeave();
+        SaveSystem.ActiveSlot = SaveSystem.StageSlot;
+        CombatLog.Reload();
+        PrepareDirectEntry();
+        selectedStage = scene;
+        if (scene == DojoGateArrival.DojoScene)
+            DojoGateArrival.Prepare(openGate: false);
+        else
+        {
+            // 從吊橋起點進島，石碑尚未啟用。直接進故城時，百足已經倒下。
+            StoryProgress.Current.cycleStep = 1;
+            if (scene == InkboundTownJourney.Scene)
+            {
+                BossRematch.CentipedeBeaten();
+                StoryProgress.Current.centipedeDefeated = true;
+                InkboundTownJourney.Register();
+            }
+        }
+        if (InMainMenu) StoryLoadingScreen.Begin(this, scene);
+        LoadScene(scene, false);
     }
 
     /// <summary>快速遊戲有存檔：接著上一次的快速遊戲玩（讀不到就開新的）</summary>
@@ -589,11 +730,10 @@ public class GameManager : MonoBehaviour
             options.Add(("重新開始快速遊戲", () => LeaveTutorial(StartQuickGame)));
         }
         else options.Add(("快速遊戲模式", () => LeaveTutorial(StartQuickGame)));
+        options.Add(("關卡模式", ShowStageSelection));
         options.Add((canResume ? "回到新手訓練" : "再次新手訓練", fourth));
         OpenOverlay("教學完成", MenuSkin.Ink, "選擇接下來的旅程", options.ToArray());
-        // 結束教學的同一次 Enter 不要接著觸發第一個選項。
-        if (Keyboard.current != null && Keyboard.current.enterKey.isPressed)
-            StartCoroutine(ArmTutorialCompletion(overlay));
+        if (ConfirmHeld()) StartCoroutine(ArmMenu(overlay));
     }
 
     void LeaveTutorial(UnityEngine.Events.UnityAction next)
@@ -610,14 +750,22 @@ public class GameManager : MonoBehaviour
         CloseOverlay(true);
     }
 
-    IEnumerator ArmTutorialCompletion(Canvas menu)
+    // 同一次確認只進一層選單，包含鍵盤、手把和自訂的主畫面按鍵。
+    static bool ConfirmHeld()
+    {
+        var keys = Keyboard.current;
+        return (keys != null && (keys.enterKey.isPressed || keys.numpadEnterKey.isPressed || keys.spaceKey.isPressed))
+            || PadInput.Pad?.buttonSouth.isPressed == true;
+    }
+
+    IEnumerator ArmMenu(Canvas menu)
     {
         var buttons = menu.GetComponentsInChildren<Button>();
         foreach (var button in buttons) button.interactable = false;
         UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
-        while (Keyboard.current != null && Keyboard.current.enterKey.isPressed) yield return null;
+        while (menu && ConfirmHeld()) yield return null;
         yield return null;
-        if (menu == null || menu != overlay) yield break;
+        if (!menu || (menu != overlay && menu != stageMenu)) yield break;
         foreach (var button in buttons) button.interactable = true;
         if (buttons.Length > 0) buttons[0].Select();
     }
@@ -643,6 +791,20 @@ public class GameManager : MonoBehaviour
                 ("回主選單", GoToMainMenu),
                 ("設定", OpenSettings),
                 ("結束新手教學", EndTutorial));
+            IsPaused = true;
+            return;
+        }
+        if (SaveSystem.IsStageMode)
+        {
+            string scene = SceneManager.GetActiveScene().name;
+            string retry = SelectableStage(scene) ? scene : selectedStage;
+            UIKit.Washi = true;
+            OpenOverlay("暫　停", MenuSkin.Ink, "關卡模式　" + StageName(scene),
+                ("繼續遊戲", Resume),
+                ("重新挑戰", () => StartStageGame(retry)),
+                ("重新選關", ShowStageSelection),
+                ("設定", OpenSettings),
+                ("回主選單", GoToMainMenu));
             IsPaused = true;
             return;
         }
@@ -751,8 +913,14 @@ public class GameManager : MonoBehaviour
         }
         UIKit.ShowCursor();
 
-        overlay = UIKit.CreateCanvas("GameFlowOverlay", 100, transform);
-        var root = overlay.transform;
+        overlay = CreateOverlay("GameFlowOverlay", title, titleColor, subtitle, buttons);
+    }
+
+    Canvas CreateOverlay(string canvasName, string title, Color titleColor, string subtitle,
+                         params (string label, UnityEngine.Events.UnityAction action)[] buttons)
+    {
+        var menu = UIKit.CreateCanvas(canvasName, 100, transform);
+        var root = menu.transform;
         // 主畫面風格（MenuSkin）：所有選單（暫停、Game Over、通關）都寫在一張直的破皮紙上，按鈕是破布（選到時被風吹）
         bool skin = MenuSkin.Available;
         UIKit.Panel("Dim", root, skin ? MenuSkin.Dim : UIKit.Washi ? new Color(0.05f, 0.03f, 0.02f, 0.6f) : new Color(0f, 0f, 0f, 0.7f)).raycastTarget = true;
@@ -807,10 +975,14 @@ public class GameManager : MonoBehaviour
             if (sub != null) sub.color = new Color(0.42f, 0.31f, 0.2f);
         }
         if (first != null) first.Select(); // 可以直接按 Enter
+        return menu;
     }
 
     void CloseOverlay(bool restoreGameplay)
     {
+        if (stageMenu) Destroy(stageMenu.gameObject);
+        stageMenu = null;
+        previousSelection = null;
         if (overlay != null) Destroy(overlay.gameObject);
         overlay = null;
         IsPaused = false;

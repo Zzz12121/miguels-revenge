@@ -382,12 +382,20 @@ def hero():
     im.save(os.path.join(OUT, 'Hero.png'), optimize=True)
 
 
+MENU_ITEMS = [('Menu_Start', '開始遊戲', 10), ('Menu_Tutorial', '新手教學', 10),
+              ('Menu_Stages', '關卡模式', 10), ('Menu_Options', '選項', 88), ('Menu_Quit', '離開遊戲', 10)]
+
+
+def menu_item(name, text, spacing):
+    save_rgba(rough_text(text, os.path.join(FONTS, 'kaiu.ttf'), 78, (0.07, 0.06, 0.06),
+                         seed=sum(map(ord, name)) % 1000, rough=0.55, spacing=spacing), name + '.png')
+
+
 def text_assets():
-    ink = (0.07, 0.06, 0.06)
     title_set()
     save_rgba(rough_text('神使之復仇', os.path.join(FONTS, 'kaiu.ttf'), 56, (0.55, 0.11, 0.07), seed=62, rough=0.6, spacing=22), 'Subtitle.png')
-    for name, text, sp in [('Menu_Start', '開始遊戲', 10), ('Menu_Tutorial', '新手教學', 10), ('Menu_Options', '選項', 88), ('Menu_Quit', '離開遊戲', 10)]:
-        save_rgba(rough_text(text, os.path.join(FONTS, 'kaiu.ttf'), 78, ink, seed=sum(map(ord, name)) % 1000, rough=0.55, spacing=sp), name + '.png')
+    for item in MENU_ITEMS:
+        menu_item(*item)
 
 
 def preview(path):
@@ -417,9 +425,9 @@ def preview(path):
     put('TitleClaws.png', 540, 250, th)
     put('TitleSlash.png', 540, 250, th)
     put('Subtitle.png', 470, 355, 64)
-    put('BrushStroke.png', 380, 540, 105, 0.9, width=560)
-    for i, n in enumerate(['Menu_Start', 'Menu_Tutorial', 'Menu_Options', 'Menu_Quit']):
-        put(n + '.png', 330, 540 + i * 115, 92)
+    put('BrushStroke.png', 380, 484, 105, 0.9, width=560)
+    for i, (name, _, _) in enumerate(MENU_ITEMS):
+        put(name + '.png', 330, 484 + i * 106, 92)
     canvas.convert('RGB').save(path, quality=90)
 
 

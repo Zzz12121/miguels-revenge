@@ -108,15 +108,7 @@ public class PlayerState
             if (comboDamage != null && comboDamage.Length > 0) combat.comboDamage = (float[])comboDamage.Clone();
         }
 
-        if (resourceNames != null && resourceNames.Length > 0)
-        {
-            var inv = player.GetComponent<PlayerInventory>();
-            if (inv == null) inv = player.AddComponent<PlayerInventory>();
-            var all = new Dictionary<string, int>();
-            for (int i = 0; i < resourceNames.Length && i < resourceAmounts.Length; i++)
-                all[resourceNames[i]] = resourceAmounts[i];
-            inv.SetAll(all);
-        }
+        ApplyInventory(player);
 
         if (upgradePath != 0 || (perks != null && perks.Length > 0))
         {
@@ -124,5 +116,16 @@ public class PlayerState
             if (perks != null) foreach (int p in perks) list.Add((PlayerPerks.Perk)p);
             PlayerPerks.For(player).SetAll((PlayerPerks.Path)upgradePath, basicUpgrade, list);
         }
+    }
+
+    internal void ApplyInventory(GameObject player)
+    {
+        if (!player || resourceNames == null || resourceAmounts == null) return;
+        var inv = player.GetComponent<PlayerInventory>();
+        if (!inv) inv = player.AddComponent<PlayerInventory>();
+        var all = new Dictionary<string, int>();
+        for (int i = 0; i < resourceNames.Length && i < resourceAmounts.Length; i++)
+            all[resourceNames[i]] = resourceAmounts[i];
+        inv.SetAll(all);
     }
 }

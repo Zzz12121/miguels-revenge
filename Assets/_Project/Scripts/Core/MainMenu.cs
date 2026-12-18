@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 主選單（MainMenu 場景）：水墨風格的標題畫面（構圖參考 Hades II：標題、選項在左，主角在右）。
 ///   - 左邊：「Miguel's Revenge」標題（「Miguel」被三道朱紅的爪痕抓破、「Revenge」被一刀斜斜砍開）、副標「神使之復仇」，
-///     下面四個選項：開始遊戲、新手教學、選項、離開遊戲
+///     下方依序為開始遊戲、新手教學、關卡模式、選項、離開遊戲
 ///   - 右邊：主角舉刀（第三批人物照的去背圖），背後一團潑墨、一輪朱紅色的日，和一尊巨大的道士水墨法相（拿巨筆的道士，巨筆劃過紅日）
 ///   - 背景：舊宣紙上淡淡的遊戲裡的古畫（祠堂的海上鬥龍、百足現世、與民同醉）和弔玄清的詩，墨點慢慢飄
 ///   - 進場：墨從中間暈開 → 日、道士法相、主角浮現 → 標題浮現 → 一爪抓破 Miguel → 一刀砍開 Revenge（標題震一下）→ 選項依序出現；
@@ -52,7 +52,7 @@ public class MainMenu : MonoBehaviour
     // 標題四件組顯示的高度（make_menu_art.py 的 TITLE_DISPLAY_HEIGHT）：字跟以前一樣大，上下多留空間給爪痕、刀痕
     const float TitleHeight = 270f;
     // 版面（1920x1080、左上原點的像素）
-    const float TitleY = 250f, SubtitleY = 355f, ItemY0 = 540f, ItemStep = 115f;
+    const float TitleY = 250f, SubtitleY = 355f, ItemY0 = 484f, ItemStep = 106f;
     const float ClawAt = 2.1f, SlashAt = 2.55f;
     readonly List<(RawImage img, Vector2 pos, float alpha, float phase)> paintings = new List<(RawImage, Vector2, float, float)>();
     readonly List<Particle> particles = new List<Particle>();
@@ -220,11 +220,11 @@ public class MainMenu : MonoBehaviour
         slash = Filled("TitleSlash", Image.FillMethod.Horizontal, (int)Image.OriginHorizontal.Left); // 從左往右一刀砍過去
         subtitle = Layer("Subtitle", "Subtitle", 470f, SubtitleY, 64f, 0f);
 
-        // 四個選項：後面一筆朱紅（選到才刷開）
+        // 選到的選項後面刷開一筆朱紅。
         var strokeTex = Tex("BrushStroke");
         Sprite strokeSprite = strokeTex != null ? Sprite.Create(strokeTex, new Rect(0, 0, strokeTex.width, strokeTex.height), new Vector2(0.5f, 0.5f)) : null;
-        string[] names = { "Menu_Start", "Menu_Tutorial", "Menu_Options", "Menu_Quit" };
-        System.Action[] actions = { OnStart, OnTutorial, OnOptions, OnQuit };
+        string[] names = { "Menu_Start", "Menu_Tutorial", "Menu_Stages", "Menu_Options", "Menu_Quit" };
+        System.Action[] actions = { OnStart, OnTutorial, OnStages, OnOptions, OnQuit };
         items = new Item[names.Length];
         for (int i = 0; i < names.Length; i++)
         {
@@ -616,6 +616,8 @@ public class MainMenu : MonoBehaviour
     void HandleInput(float t)
     {
         if (leaving || ControlsSettingsMenu.IsOpen || ControlsSettingsMenu.ClosedThisFrame || t < 1.6f) return;
+        var gm = GameManager.Instance;
+        if (gm && (gm.IsOverlayOpen || gm.StageMenuClosedThisFrame || gm.IsLoading)) return;
         if (panelOpen) { HandlePanelInput(); return; }
         var kb = Keyboard.current;
         var pad = Gamepad.current;
@@ -703,6 +705,12 @@ public class MainMenu : MonoBehaviour
     }
 
     void Confirm() => items[selected].action?.Invoke();
+
+    void OnStages()
+    {
+        GameAudio.Play("SFX/RPG/metalClick", Vector3.zero, 0.8f, 1.1f, 0f, 0f);
+        GameManager.Instance?.ShowStageSelection();
+    }
 
     void OnStart()
     {
