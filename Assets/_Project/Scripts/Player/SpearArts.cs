@@ -74,6 +74,9 @@ public sealed partial class SpearArts : MonoBehaviour
     public float PinRemaining => Playing && playingMove == Move.Pin ? pinCooldown : Mathf.Max(0f, nextPin - Time.unscaledTime);
     /// <summary>正在出釘槍亂拳（教學判定用）</summary>
     public bool PinPlaying => Playing && playingMove == Move.Pin;
+    /// <summary>正在出破陣突刺 / 大招燃槍處刑（教學判定用）</summary>
+    public bool ChargePlaying => Playing && playingMove == Move.Charge;
+    public bool UltimatePlaying => Playing && playingMove == Move.Ultimate;
 
     ThirdPersonController motor;
     PlayerCombat combat;

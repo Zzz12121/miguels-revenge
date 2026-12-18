@@ -74,10 +74,17 @@ public sealed partial class FinalChapterProbe
         FinishTake();
         body.OnDealtHit-=DidHit;
         int supply=Stock;
+        // 卷軸在共通操作裡，排在三種武器之前。
+        for(int i=0;i<classRoom.StepCount;i++)
+        {
+            classRoom.JumpTo(i);
+            if(classRoom.StepTitle.Contains("卷軸"))break;
+        }
+        int scrollStep=classRoom.StepIndex;
         Check(classRoom.StepTitle.Contains("卷軸")&&P.GetComponent<PlayerItems>().PractisingScroll,"preview scroll without inventory");
         yield return Shot("training-scroll");
         yield return Tap(Binding(GameAction.UseScroll));
-        yield return Until(()=>classRoom.StepIndex==start+4,3,"scroll practice advances");
+        yield return Until(()=>classRoom.StepIndex==scrollStep+1,3,"scroll practice advances");
         Check(Stock==supply&&!P.GetComponent<PlayerItems>().PractisingScroll&&!InkboundFinale.InSequence,"practice kept inventory and returned to items");
         if(mode=="schools")
         {

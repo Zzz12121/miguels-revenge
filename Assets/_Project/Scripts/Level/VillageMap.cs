@@ -145,6 +145,24 @@ public class VillageMapGiver : MonoBehaviour
 public class VillageMapScreen : MonoBehaviour
 {
     public static bool IsOpen { get; private set; }
+    /// <summary>新手教學練習中：背包裡沒有地圖也打得開，玩家不在漁村所以不畫「你在這裡」</summary>
+    static bool practice;
+    static bool CanOpen => VillageMap.Owned || practice;
+
+    /// <summary>新手教學：放一個真的地圖畫面（不動背包、不寫存檔）</summary>
+    public static void BeginPractice()
+    {
+        practice = true;
+        if (FindAnyObjectByType<VillageMapScreen>() == null) new GameObject("VillageMapScreen (Practice)").AddComponent<VillageMapScreen>();
+    }
+
+    public static void EndPractice()
+    {
+        if (!practice) return;
+        practice = false;
+        var screen = FindAnyObjectByType<VillageMapScreen>();
+        if (screen != null) Destroy(screen.gameObject);   // OnDisable 會關掉地圖、恢復時間
+    }
 
     int current = -1; // -1 = 全村，0.. = regions
     float savedTimeScale = 1f;
@@ -158,7 +176,7 @@ public class VillageMapScreen : MonoBehaviour
     static Texture2D dot;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() => IsOpen = false;
+    static void ResetStatics() => IsOpen = practice = false;
 
     void Start()
     {
@@ -208,7 +226,7 @@ public class VillageMapScreen : MonoBehaviour
         }
 
         if (!InputBindings.Pressed(GameAction.VillageMap) || GameUI.OverlayOpen || StoryDialogue.Active || Time.timeScale <= 0f) return;
-        if (!VillageMap.Owned) { Notify("還沒有地圖（巡邏的村丁那裡拿得到）"); return; }
+        if (!CanOpen) { Notify("還沒有地圖（巡邏的村丁那裡拿得到）"); return; }
         if (VillageMap.Load() == null) { Notify("地圖還沒畫好（Resources/VillageMap 沒有空拍圖）"); return; }
         Open();
     }
@@ -331,7 +349,7 @@ public class VillageMapScreen : MonoBehaviour
                 GameUI.Shadowed(lr, p.label, labelStyle, Color.white);
             }
         // 玩家：紅色的點 + 面向
-        if (player != null && ToScreen(cur, img, player.position.x, player.position.z, out var pp))
+        if (player != null && !practice && ToScreen(cur, img, player.position.x, player.position.z, out var pp))
         {
             float d = 18f * s;
             Vector3 f = player.forward;
@@ -353,7 +371,7 @@ public class VillageMapScreen : MonoBehaviour
     /// <summary>左下角（操作說明「F1」那一格上面）一張稍微斜放的摺紙地圖，旁邊寫打開的按鍵；劇情、選單、轉場時不畫</summary>
     void DrawPaperIcon()
     {
-        if (!VillageMap.Owned || GameUI.OverlayOpen || StoryDialogue.Active || PaintingSlideshow.Active || Time.timeScale <= 0f) return;
+        if (!CanOpen || GameUI.OverlayOpen || StoryDialogue.Active || PaintingSlideshow.Active || Time.timeScale <= 0f) return;
         if (Event.current.type != EventType.Repaint) return;
         if (paper == null) paper = MakePaper();
         // 跟 F1 操作說明一起照螢幕大小放大（GameUI.Hud）：下面都是放大前的像素

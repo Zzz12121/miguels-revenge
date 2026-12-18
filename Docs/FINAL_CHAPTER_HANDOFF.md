@@ -44,7 +44,7 @@
 | 4 斷嶽 | 扣 10 格，冷卻 6.42 秒。朝前重劈再推出裂浪。免控、防硬直、承受真實傷害，可被打死。 | `SwordFootwork` 隔離控制和受擊動作，`SetSkillInvulnerability` 僅給 2、3。翻滾取消、死亡、停用、跨場景均應釋放。 |
 | 中斷與攔截 | 2、3 造成有效傷害時可斷老者起手。已發出的攻擊保留，直到劍路或花瓣真的碰上。 | `CalligraphyEncounterControl.ReceiveSwordArt`、`InkboundBrushArts.Winding`、`InkboundSpace.Across`。保留領域、巨筆事件、瞬移途中和結局的流程保護。玩家進入道場領域後沿用原技能限制。 |
 | 技能蓄能 | 普攻每命中一個目標，大招和 2、3、4 各加 1 格，各存 10 格。施放只扣該招。滿格依序放踏風、回斬、墨蓮，三招分別剩 7、4、10 格。大招仍可用。 | `SkillGauge.Value` 與 `Ready` 只看大招。戰技用 `Pips`、`CanAfford` 和 `SpendPips`。技能下方的刻度顯示各自存量，金線標出一次消耗。大招已滿時仍能替戰技蓄能。 |
-| 新手訓練 | 35 個主項，另有 11-2 盾反。教學自動補滿各招。弓連段、繞背斬一次最多累積 2 格。 | `Level/Tutorial/TutorialDirector.cs`。第 24 項需實際接回斬，第 25、26 項為墨蓮與斷嶽，第 27 項用真實綁鍵試按卷軸。只預覽提示，不寫背包、勝利或存檔。 |
+| 新手訓練 | 39 項：共通操作 22、大刀 7、弓與小刀 5、長槍 4、實戰 1。教學自動補滿各招。弓連段、繞背斬一次最多累積 2 格。 | `Level/Tutorial/TutorialDirector.cs`。大刀的踏風需實際接回斬，接著是墨蓮與斷嶽。卷軸在共通操作裡，用真實綁鍵試按。只預覽提示，不寫背包、勝利或存檔。 |
 | 百足與傳送 | 百足死亡後撿卷，再靠近符印按互動進城。離場只讓顯示模型沉入，實體留在地面。抵達用故城出生點。 | `ForestInkboundPortal.Acquire / RestoreVisual / Release`。已移除抵達前 18m 高空落下的流程。未調低地圖死亡高度。 |
 | 血量及卷軸 | 首輪 22,500，11,250 逃入畫，1,125 覺醒。連續兩拍金光和卷軸輕顫，右下持續顯示「卷軸感應到一縷劍意」與按鍵。 | 原版 15,000 × 1.5。兩個正式 Prefab 與 `DojoMasterBoss.cs` 已同步。後續輪用 `BossRematch.HealthScale`，5% 以當輪最大值計算。門檻要求玩家主動按下使用鍵，提前按鍵不會排隊。 |
 | 翻滾與武器連段 | 翻滾鍵依玩家綁定。翻滾、攻擊、翻滾仍能接繞背斬。跳劈、繞背斬、弓與槍的招式不能在其他招式暫停角色動畫時接手。 | 一旦翻滾有位移且成功扣除精力，`ThirdPersonController.UpdateRoll` 會恢復意外停用的 `PlayerVisualAnimator`。新招起手共用 `PlayerSkillAvailability.CanStartWeaponMove`，避免結束時把動畫還原成停用。 |

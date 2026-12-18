@@ -78,6 +78,30 @@ public class Minimap : MonoBehaviour
         new GameObject("Minimap").AddComponent<Minimap>();
     }
 
+    /// <summary>小地圖現在開著</summary>
+    public bool Visible => visible && canvas != null;
+    /// <summary>外框左緣在畫面上的位置（像素）：別的提示讓開用</summary>
+    public float ScreenLeft
+    {
+        get
+        {
+            if (mapRoot == null) return Screen.width;
+            mapRoot.GetWorldCorners(corners);   // 畫布直接蓋在畫面上：世界座標就是像素
+            return corners[0].x;
+        }
+    }
+    static readonly Vector3[] corners = new Vector3[4];
+
+    /// <summary>新手教學：這個場景沒有小地圖，練習時放一個真的（先收著，玩家按了才打開）</summary>
+    public static Minimap ForPractice()
+    {
+        var map = FindAnyObjectByType<Minimap>();
+        if (map != null) return map;
+        map = new GameObject("Minimap").AddComponent<Minimap>();
+        map.visible = false;
+        return map;
+    }
+
     void Start()
     {
         var p = GameObject.FindWithTag("Player");
@@ -170,6 +194,7 @@ public class Minimap : MonoBehaviour
         var label = UIKit.Label("Hint", frame, $"{toggleKey} 小地圖", 18, new Color(1f, 1f, 1f, 0.6f),
                                 new Vector2(0f, -uiSize * 0.5f - 22f), new Vector2(200f, 30f));
         label.raycastTarget = false;
+        canvas.enabled = visible;
     }
 
     static void EnsureSprites()

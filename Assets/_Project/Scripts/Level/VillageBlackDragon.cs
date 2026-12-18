@@ -23,6 +23,7 @@ using UnityEngine.Playables;
 ///     EndAssault 飛回海上
 ///   最後一戰時可以打（ArmForBattle）：血量跟道士差不多（BossHealth，畫面上方有血條），身上沿著骨頭掛幾顆球形碰撞
 ///   （骨盆、背、胸、脖子、頭、尾巴）；在地上時近戰砍得到，飛在天上只有弓箭射得到（太高了刀砍不到）。
+///   剩兩成血時狂暴一次（BeginRage，FinalGathering.Rebound 叫）：前腳砸地 → 噴火，邊噴邊變大到 1.2 倍、補血；之後傷害再 ×1.2
 ///   血量歸零：在天上就一路摔下來砸在地上，在地上就倒下（Death / DeathHitTheGround），不再起來
 ///   擺尾沒有現成的動畫，是在待機動畫上用程式只轉尾巴的骨頭（LateUpdate 每一節繞上方轉一點，越到尾巴尖轉越多），身體只微微扭一下
 ///
@@ -241,6 +242,14 @@ public sealed class VillageBlackDragon : MonoBehaviour
             if (n.EndsWith(" Foot") || n.EndsWith(" Hand") || n.Contains(" Toe")) feet.Add(t);
             else if (n.EndsWith(" Pelvis") || n.EndsWith(" Spine2") || n.EndsWith(" Spine5") || n.EndsWith(" Head") || n.EndsWith(" Neck3") || n.EndsWith(" Tail6")) bodyBones.Add(t);
         }
+        foreach (var t in model.GetComponentsInChildren<Transform>(true))
+        {
+            string n = t.name;
+            if (n.Contains(" Spine") && !n.EndsWith(" Spine")) spineChain.Add(t);
+            else if (n.Contains(" Neck")) neckChain.Add(t);
+            else if (n.EndsWith(" UpperArm")) frontLegs.Add(t);
+            else if (n.EndsWith(" Hand")) frontHands.Add(t);
+        }
         MeasureStride();
         BuildHitBoxes();
 
@@ -318,6 +327,8 @@ public sealed class VillageBlackDragon : MonoBehaviour
     public void ArmForBattle(float maxHealth)
     {
         if (Health == null || Dead) return;
+        Enraged = false;
+        SetGrowth(1f);
         Health.maxHealth = maxHealth;
         Health.ResetHealth();
         Health.Invulnerable = false;
@@ -356,27 +367,271 @@ public sealed class VillageBlackDragon : MonoBehaviour
         poseFade = fade;
     }
 
-    bool roarFrozen;
-    Anim poseBeforeRoar;
+    // ---------------------------------------------------------------- 狂暴：剩兩成血、補回一大截的那段動畫
 
-    /// <summary>畫面暫停（timeScale = 0）時怒吼：動畫改用不受暫停影響的時間播，位置不動。一定要配 EndFrozenRoar</summary>
-    public void BeginFrozenRoar()
+    /// <summary>黑龍打玩家的傷害倍率（砸下來、撞、尾巴、噴火全部）；狂暴之後再乘 EnragedDamage</summary>
+    const float DamageScale = 1.4f, EnragedDamage = 1.2f;
+    /// <summary>狂暴之後的體型</summary>
+    const float EnragedSize = 1.2f;
+    /// <summary>動畫每一段幾秒：站起來（前腳離地）、停在最高點、前腳砸下去、砸完停一下、張嘴蓄力、噴火（邊噴邊變大、補血）、收尾</summary>
+    const float RearTime = 0.95f, RearHold = 0.22f, SlamTime = 0.16f, SlamPause = 0.55f, InhaleTime = 0.6f, RageFireTime = 2.3f, RageEndTime = 0.45f;
+    /// <summary>站起來時脊椎往上彎幾度</summary>
+    const float RearAngle = 62f;
+    /// <summary>噴火時脖子抬起幾度</summary>
+    const float NeckUpAngle = 40f;
+
+    float growth = 1f, rear, rageShake, neckUp;
+    bool rageRise;
+    readonly System.Collections.Generic.List<Transform> spineChain = new System.Collections.Generic.List<Transform>();
+    readonly System.Collections.Generic.List<Transform> neckChain = new System.Collections.Generic.List<Transform>();
+    readonly System.Collections.Generic.List<Transform> frontLegs = new System.Collections.Generic.List<Transform>();
+    readonly System.Collections.Generic.List<Transform> frontHands = new System.Collections.Generic.List<Transform>();
+
+    /// <summary>正在播狂暴的動畫（畫面暫停中，只有龍在動）</summary>
+    public bool Raging { get; private set; }
+    /// <summary>狂暴的噴火噴到哪裡（0 ~ 1）：血條跟著補</summary>
+    public float RageProgress { get; private set; }
+    /// <summary>砸完地、開始張嘴噴火了（鏡頭換到拍全身）</summary>
+    public bool RageFiring { get; private set; }
+    /// <summary>狂暴時站的位置（地面）、面向（水平）：過場的鏡頭照這個擺</summary>
+    public Vector3 RageAt { get; private set; }
+    public Vector3 RageFacing { get; private set; }
+    /// <summary>狂暴動畫的震動（公尺），過場的鏡頭加上去</summary>
+    public float RageShake => rageShake;
+    /// <summary>狂暴了：體型、傷害都變大，直到這一戰結束</summary>
+    public bool Enraged { get; private set; }
+
+    float Hurt(float damage) => damage * DamageScale * (Enraged ? EnragedDamage : 1f);
+
+    /// <summary>體型：k = 原本的幾倍（打得到的範圍、貼地的厚度、步伐一起照比例）</summary>
+    void SetGrowth(float k)
     {
-        if (roarFrozen || Dead) return;
-        roarFrozen = true;
-        poseBeforeRoar = pose;
-        if (graph.IsValid()) graph.SetTimeUpdateMode(DirectorUpdateMode.UnscaledGameTime);
-        Play(Anim.Roar, 0.25f, true);
-        Roar(0.6f, 1f);
+        size *= k / growth;
+        if (runStrideSpeed > 0f) runStrideSpeed *= k / growth;
+        growth = k;
+        transform.localScale = Vector3.one * k;
     }
 
-    /// <summary>畫面恢復：動畫改回平常的時間、接回怒吼之前的動作</summary>
-    public void EndFrozenRoar()
+    /// <summary>過場用的時間：不受 timeScale 影響；暫停選單開著就停住</summary>
+    static float RageDelta => GameUI.OverlayOpen ? 0f : Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+    /// <summary>
+    /// 開始狂暴（呼叫的人把 timeScale 停在 0，等 Raging 變成 false 再恢復）：手上的動作全部停掉，
+    /// 在天上就落到玩家前面的地上 → 前腳抬起來、重重砸到地上 → 往前上方噴火，邊噴邊變大到 1.2 倍。
+    /// 播完從地上繼續打一輪再飛走。這段時間傷不到人
+    /// </summary>
+    public bool BeginRage(Transform target)
     {
-        if (!roarFrozen) return;
-        roarFrozen = false;
+        if (Raging || Dead || downed || !assault || target == null) return false;
+        StopAllCoroutines();
+        ClearAction();
+        Stunned = false;
+        scripted = true;
+        Busy = true;
+        Raging = true;
+        RageFiring = false;
+        RageProgress = 0f;
+        if (graph.IsValid()) graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);   // 動畫自己照 RageDelta 推（Update）
+        StartCoroutine(RageRun(target));
+        return true;
+    }
+
+    /// <summary>動畫中斷（戰鬥結束、倒下）或播完：動畫改回平常的時間</summary>
+    public void EndRage()
+    {
+        if (!Raging) return;
+        Raging = false;
+        rear = rageShake = neckUp = 0f;
+        CombatVFX.UnscaledTime = false;
         if (graph.IsValid()) graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-        if (!Dead) Play(poseBeforeRoar, 0.35f);
+    }
+
+    /// <summary>做到一半的動作收掉：黑影、火、尾巴和身體的扭轉</summary>
+    void ClearAction()
+    {
+        if (shadow != null) Destroy(shadow);
+        if (flame != null) { flame.Stop(true, ParticleSystemStopBehavior.StopEmitting); Destroy(flame.transform.parent.gameObject, 1.5f); flame = null; }
+        tailSwing = bodyTwist = 0f;
+        runRate = 1f;
+    }
+
+    /// <summary>狂暴時站的位置：玩家前面 18 m 左右（原本那個方向優先），不要在海裡、也不要高低差太多</summary>
+    Vector3 RageSpot(Vector3 playerAt)
+    {
+        Vector3 away = transform.position - playerAt;
+        away.y = 0f;
+        float dist = Grounded ? Mathf.Clamp(away.magnitude, size * 0.75f, 30f) : size * 0.8f;
+        away = away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward;
+        float floor = GroundAt(playerAt).y;
+        for (int i = 0; i < 12; i++)
+        {
+            // 0、30、-30、60、-60……度
+            float ang = (i + 1) / 2 * 30f * (i % 2 == 0 ? 1f : -1f);
+            Vector3 at = GroundAt(playerAt + Quaternion.AngleAxis(ang, Vector3.up) * away * dist);
+            if (at.y > seaY && Mathf.Abs(at.y - floor) < 3f) return at;
+        }
+        return GroundAt(playerAt + away * dist);
+    }
+
+    IEnumerator RageRun(Transform target)
+    {
+        bool flying = !Grounded || transform.position.y - GroundAt(transform.position).y > size * 0.35f;
+        Vector3 spot = RageSpot(target.position);
+        Vector3 face = target.position - spot;
+        face.y = 0f;
+        float yawTo = Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : transform.forward).eulerAngles.y;
+        landPoint = spot;
+        RageAt = spot;
+        RageFacing = Quaternion.Euler(0f, yawTo, 0f) * Vector3.forward;
+        Grounded = true;
+        CombatVFX.UnscaledTime = true;
+
+        // 1. 前腳抬起來：在地上就往後退一步站起來；在天上就從正上方落下來（後腳先著地，前腳還舉著）
+        float yawFrom = flying ? yawTo : transform.eulerAngles.y;
+        Vector3 from = flying ? spot + Vector3.up * 18f - face.normalized * 6f : transform.position;
+        float stand = flying ? size * 0.16f : Mathf.Max(0f, transform.position.y - GroundAt(transform.position).y);
+        Vector3 to = spot + Vector3.up * stand;
+        if (flying) transform.SetPositionAndRotation(from, Quaternion.Euler(0f, yawTo, 0f));
+        Play(Anim.Idle, flying ? 0f : 0.25f, true);
+        Roar(0.62f, 1f);
+        rageRise = flying;
+        for (float t = 0f; t < RearTime; t += RageDelta)
+        {
+            float k = Mathf.Clamp01(t / RearTime), s = Mathf.SmoothStep(0f, 1f, k);
+            rear = flying ? 1f : s;
+            Vector3 at = Vector3.Lerp(from, to, flying ? k * k : s);
+            if (!flying) at.y = Mathf.Max(at.y, GroundAt(at).y + stand);
+            transform.SetPositionAndRotation(at, Quaternion.Euler(0f, Mathf.LerpAngle(yawFrom, yawTo, s), 0f));
+            yield return null;
+        }
+        transform.SetPositionAndRotation(to, Quaternion.Euler(0f, yawTo, 0f));
+        rageRise = false;   // 之後後腳貼地
+        rear = 1f;
+        if (flying) { Stomp(transform.position - transform.forward * size * 0.2f, landRadius * 0.6f); rageShake = 0.35f; }
+        for (float t = 0f; t < RearHold; t += RageDelta) { rageShake = Mathf.MoveTowards(rageShake, 0f, RageDelta); yield return null; }
+
+        // 2. 前腳重重砸到地上
+        for (float t = 0f; t < SlamTime; t += RageDelta)
+        {
+            float k = Mathf.Clamp01(t / SlamTime);
+            rear = 1f - k * k;
+            yield return null;
+        }
+        rear = 0f;
+        yield return null;   // 等骨頭擺到地上，塵土才會在腳掌的位置
+        rageShake = 0.9f;
+        Vector3 mid = Vector3.zero;
+        foreach (var h in frontHands) { Vector3 g = GroundAt(h.position); Stomp(g, landRadius * 0.55f); mid += g; }
+        mid = frontHands.Count > 0 ? mid / frontHands.Count : GroundAt(transform.position + transform.forward * size * 0.2f);
+        Stomp(mid, landRadius * 1.5f);
+        GameAudio.Play("SFX/roar_rock_crumble", mid, 1f, 0.5f, 0.03f, 0.7f, 250f);
+        GameAudio.Play("SFX/rock_hit", mid, 1f, 0.4f, 0.03f, 0.7f, 250f);
+        for (float t = 0f; t < SlamPause; t += RageDelta)
+        {
+            rear = -0.1f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.35f));   // 砸下去那一下身體往下沉一點再彈回來
+            rageShake = Mathf.MoveTowards(rageShake, 0f, RageDelta * 1.8f);
+            yield return null;
+        }
+        rear = 0f;
+
+        // 3. 張嘴蓄力，嘴邊冒火星
+        RageFiring = true;
+        Play(Anim.Roar, 0.2f, true);
+        Roar(0.55f, 1f);
+        for (float t = 0f; t < InhaleTime; t += RageDelta)
+        {
+            if (boneHead != null && Random.value < RageDelta * 24f) CombatVFX.Puff(boneHead.position + transform.forward * size * 0.05f, transform.forward + Vector3.up, new Color(1f, 0.55f, 0.15f), true);
+            rageShake = 0.06f;
+            neckUp = Mathf.SmoothStep(0f, 1f, t / InhaleTime);
+            yield return null;
+        }
+
+        // 4. 往前上方噴火（越過玩家頭上，不燒人），邊噴邊變大，血條一起補
+        Enraged = true;
+        var holder = new GameObject("DragonFlameMouth").transform;
+        holder.SetParent(transform, false);
+        AimRageFlame(holder, 0f);
+        flame = MagicVFX.Flame(holder, breathLength / FlameBaseReach);
+        flame.transform.localRotation = Quaternion.identity;   // 跟著嘴的方向
+        var fm = flame.main;
+        fm.useUnscaledTime = true;
+        float puff = 0f;
+        for (float t = 0f; t < RageFireTime;)
+        {
+            float dt = RageDelta;
+            t += dt;
+            if (dt <= 0f) { if (flame.isPlaying) flame.Pause(true); yield return null; continue; }
+            if (flame.isPaused) flame.Play(true);
+            float k = Mathf.Clamp01(t / RageFireTime);
+            RageProgress = k;
+            // 變大：一陣一陣地脹（脹三次），最後停在 1.2 倍
+            float swell = Mathf.Clamp01(k + Mathf.Sin(k * Mathf.PI * 6f) / (Mathf.PI * 6f) * 0.9f);
+            SetGrowth(Mathf.Lerp(1f, EnragedSize, swell));
+            AimRageFlame(holder, Mathf.Sin(t * 2.2f) * 10f);
+            rageShake = 0.12f;
+            puff -= dt;
+            if (puff <= 0f)
+            {
+                puff = 0.16f;
+                GameAudio.Play("SFX/Magic/wind_short", holder.position, 0.7f, 0.32f, 0.1f, 0.6f, 150f);
+                // 傷口冒黑煙癒合、腳邊的沙被震起來
+                CombatVFX.Puff(Vector3.Lerp(AimPoint, boneTailBase != null ? boneTailBase.position : AimPoint, Random.value) + Random.insideUnitSphere * size * 0.05f, Vector3.up, new Color(0.05f, 0.04f, 0.06f));
+                if (frontHands.Count > 0) CombatVFX.Puff(GroundAt(frontHands[Random.Range(0, frontHands.Count)].position) + Vector3.up * 0.2f, Vector3.up, new Color(0.72f, 0.66f, 0.55f));
+            }
+            yield return null;
+        }
+        SetGrowth(EnragedSize);
+        RageProgress = 1f;
+        flame.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        flame = null;
+        Destroy(holder.gameObject, 1.5f);
+        Play(Anim.Idle, 0.4f);
+        for (float t = 0f; t < RageEndTime; t += RageDelta)
+        {
+            rageShake = Mathf.MoveTowards(rageShake, 0f, RageDelta * 0.4f);
+            neckUp = 1f - Mathf.SmoothStep(0f, 1f, t / RageEndTime);
+            yield return null;
+        }
+        EndRage();
+
+        // 時間恢復：喘一口氣，追上去再打一輪，飛回天上
+        yield return null;
+        yield return StayGrounded(1.2f);
+        yield return Rounds(target, 1);
+        yield return TakeOff();
+    }
+
+    void AimRageFlame(Transform holder, float sweep)
+    {
+        Vector3 mouth = boneHead != null ? boneHead.position + transform.forward * size * 0.05f : transform.position + transform.forward * size * 0.3f;
+        holder.SetPositionAndRotation(mouth, transform.rotation * Quaternion.Euler(-16f, sweep, 0f));
+    }
+
+    /// <summary>踩到地上那一下：一圈塵土（傷不到人）</summary>
+    static void Stomp(Vector3 at, float radius)
+    {
+        CombatVFX.Ring(at + Vector3.up * 0.2f, new Color(0.75f, 0.68f, 0.55f), radius);
+        for (int i = 0; i < 12; i++)
+        {
+            float a = i * 30f * Mathf.Deg2Rad;
+            Vector3 o = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            CombatVFX.Puff(at + o * radius * 0.5f + Vector3.up * 0.3f, o + Vector3.up * 1.2f, new Color(0.72f, 0.66f, 0.55f));
+        }
+    }
+
+    /// <summary>站起來的姿勢（疊在動畫上）：脊椎一節一節往上彎，脖子往回彎讓臉還是朝前，前腳收在胸前；後腳留在地上</summary>
+    void RagePose()
+    {
+        Vector3 right = transform.right;
+        if (Mathf.Abs(rear) > 0.001f)
+        {
+            foreach (var b in spineChain) b.rotation = Quaternion.AngleAxis(-RearAngle * rear / spineChain.Count, right) * b.rotation;
+            foreach (var b in neckChain) b.rotation = Quaternion.AngleAxis(RearAngle * 0.75f * rear / neckChain.Count, right) * b.rotation;
+            if (rear > 0f) foreach (var b in frontLegs) b.rotation = Quaternion.AngleAxis(-25f * rear, right) * b.rotation;
+        }
+        // 噴火的時候脖子抬起來（怒吼的動畫頭會壓到地上，把整個身體頂起來）
+        if (neckUp > 0.001f) foreach (var b in neckChain) b.rotation = Quaternion.AngleAxis(-NeckUpAngle * neckUp / neckChain.Count, right) * b.rotation;
+        if (!rageRise) StickToGround(1f);
     }
 
     void Animate(float dt)
@@ -403,8 +658,16 @@ public sealed class VillageBlackDragon : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
-        float anim = roarFrozen ? Time.unscaledDeltaTime : dt;
-        if (anim > 0f) Animate(anim);
+        if (Raging)
+        {
+            // 畫面暫停中：動畫自己推
+            float step = RageDelta;
+            if (step > 0f) Animate(step);
+            if (graph.IsValid()) graph.Evaluate(step);
+        }
+        else if (dt > 0f) Animate(dt);
+        // 這一戰結束了：慢慢縮回原本的大小
+        if (!Enraged && growth > 1f && dt > 0f) SetGrowth(Mathf.MoveTowards(growth, 1f, dt * 0.1f));
         if (dt <= 0f || scripted) return;
         float prev = theta;
         // 橢圓上每一段的長度不一樣：照弧長前進，速度才固定
@@ -591,7 +854,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
     // ---------------------------------------------------------------- 下來地面打一輪
 
     [Header("地面攻擊（最後一戰）")]
-    public float landDamage = 25f, landRadius = 7f;
+    public float landDamage = 25f, landRadius = 7f;   // 傷害都還沒乘 DamageScale（Hurt）
     public float chaseSpeed = 9f, chaseTime = 3.5f, bodyDamage = 18f;
     public float tailDamage = 22f, tailReach = 3.4f;
     GameObject shadow;
@@ -647,7 +910,13 @@ public sealed class VillageBlackDragon : MonoBehaviour
         yield return StayGrounded(2.2f);
 
         // 2、3 重複幾次
-        int rounds = Random.Range(2, 4);
+        yield return Rounds(target, Random.Range(2, 4));
+        yield return TakeOff();
+    }
+
+    /// <summary>在地上追著玩家打 rounds 次：追 → 噴火或擺尾</summary>
+    IEnumerator Rounds(Transform target, int rounds)
+    {
         for (int r = 0; r < rounds; r++)
         {
             yield return Chase(target);
@@ -657,8 +926,6 @@ public sealed class VillageBlackDragon : MonoBehaviour
             if (breath) yield return FireBreath(target);
             else yield return TailSweep();
         }
-
-        yield return TakeOff();
     }
 
     /// <summary>從地上飛回天上：怒吼一聲、拍翅膀往前上方飛，接回盤旋路線（地面攻擊打完、暈眩醒來）</summary>
@@ -697,7 +964,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
     /// </summary>
     public void Stun(float seconds)
     {
-        if (Dead || downed || !assault || (scripted && !Busy) || seconds <= 0f) return;
+        if (Dead || downed || Raging || !assault || (scripted && !Busy) || seconds <= 0f) return;
         if (Stunned)
         {
             stunFor = Mathf.Max(stunFor, seconds);
@@ -824,7 +1091,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
             off.y = 0f;
             if (off.magnitude < 40f) transform.position = next;
             StickToGround(dt);
-            if (boneHead != null && bonePelvis != null) TryHit(boneHead.position, bonePelvis.position, 3.2f, bodyDamage, transform.forward * 10f + Vector3.up * 4f, "被黑龍撞飛了");
+            if (boneHead != null && bonePelvis != null) TryHit(boneHead.position, bonePelvis.position, 3.2f * growth, bodyDamage, transform.forward * 10f + Vector3.up * 4f, "被黑龍撞飛了");
             if (boneHead != null)
             {
                 Vector3 h = target.position - boneHead.position;
@@ -878,6 +1145,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         var holder = new GameObject("DragonFlameMouth").transform;
         holder.SetParent(transform, false);
         flame = MagicVFX.Flame(holder, breathLength / FlameBaseReach);
+        flame.transform.localRotation = Quaternion.identity;   // 跟著嘴的方向（不設的話火永遠往世界的 +Z 噴）
         var roar = GameAudio.Play("SFX/Magic/wind_short", transform.position, 1f, 0.35f, 0.02f, 0.6f, 150f);
         float tick = 0f;
         for (float t = 0f; t < breathTime; t += Time.deltaTime)
@@ -901,7 +1169,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
                 {
                     Vector3 d = hp.transform.position + Vector3.up - mouth;
                     if (d.magnitude < breathLength && Vector3.Angle(dir, d) < breathAngle)
-                        hp.TakeDamage(breathDamage, dir * 2f, true, "被黑龍的火燒倒了", false);
+                        hp.TakeDamage(Hurt(breathDamage), dir * 2f, true, "被黑龍的火燒倒了", false);
                 }
                 // 火裡的村民也被推開（跟尾巴一樣的事件，從嘴到火的盡頭）
                 TailSwept?.Invoke(mouth, mouth + dir * breathLength * 0.8f, 2.5f, dir * 6f + Vector3.up * 3f, -sweepId - 1000);
@@ -959,8 +1227,8 @@ public sealed class VillageBlackDragon : MonoBehaviour
                 // 沿著整條尾巴（每隔幾節一段）判定；村民也一起判定（FinalGathering 擊飛他們）
                 for (int i = 0; i + 3 < tailChain.Count; i += 3)
                 {
-                    if (!hit) hit = TryHit(tailChain[i].position, tailChain[i + 3].position, tailReach, tailDamage, knock, "被黑龍的尾巴掃飛了");
-                    TailSwept?.Invoke(tailChain[i].position, tailChain[i + 3].position, tailReach, knock, sweepId);
+                    if (!hit) hit = TryHit(tailChain[i].position, tailChain[i + 3].position, tailReach * growth, tailDamage, knock, "被黑龍的尾巴掃飛了");
+                    TailSwept?.Invoke(tailChain[i].position, tailChain[i + 3].position, tailReach * growth, knock, sweepId);
                 }
                 if (boneTailTip != null && Random.value < 0.35f)
                     CombatVFX.Puff(new Vector3(boneTailTip.position.x, landPoint.y + 0.3f, boneTailTip.position.z), Vector3.up, new Color(0.72f, 0.66f, 0.55f));
@@ -978,6 +1246,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Raging) { RagePose(); return; }
         if (Mathf.Abs(bodyTwist) > 0.01f && boneChest != null)
             boneChest.rotation = Quaternion.AngleAxis(bodyTwist, Vector3.up) * boneChest.rotation;
         if (Mathf.Abs(tailSwing) < 0.01f || tailChain.Count == 0) return;
@@ -999,6 +1268,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         Dead = true;
         Stunned = false;
         StopAllCoroutines();
+        EndRage();
         if (shadow != null) Destroy(shadow);
         StartCoroutine(DieRun());
     }
@@ -1059,6 +1329,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         StopAllCoroutines();
         downed = true;
         Stunned = false;
+        EndRage();
         if (shadow != null) Destroy(shadow);
         if (flame != null) { flame.Stop(true, ParticleSystemStopBehavior.StopEmitting); flame = null; }
         tailSwing = bodyTwist = 0f;
@@ -1170,7 +1441,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         d.y *= 0.5f;
         if (d.magnitude > reach) return false;
         hitCooldownUntil = Time.time + 1.2f;
-        hp.TakeDamage(damage, knock, false, reason);
+        hp.TakeDamage(Hurt(damage), knock, false, reason);
         ThirdPersonCamera.ShakeMain(0.5f, 0.6f);
         return true;
     }
@@ -1193,7 +1464,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         d.y = 0f;
         if (d.magnitude > radius) return;
         Vector3 away = d.sqrMagnitude > 0.01f ? d.normalized : Vector3.back;
-        hp.TakeDamage(damage, away * 10f + Vector3.up * 6f, false, reason);
+        hp.TakeDamage(Hurt(damage), away * 10f + Vector3.up * 6f, false, reason);
         hitCooldownUntil = Time.time + 1.2f;
     }
 
@@ -1217,6 +1488,9 @@ public sealed class VillageBlackDragon : MonoBehaviour
     {
         if (Dead) return;
         StopAllCoroutines();
+        EndRage();
+        ClearAction();
+        Enraged = false;
         Grounded = false;
         Stunned = false;
         tailSwing = bodyTwist = 0f;
@@ -1283,6 +1557,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
 
     void OnDestroy()
     {
+        if (Raging) CombatVFX.UnscaledTime = false;
         if (Instance == this) Instance = null;
         if (graph.IsValid()) graph.Destroy();
     }

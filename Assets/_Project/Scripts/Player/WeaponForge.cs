@@ -44,9 +44,9 @@ public static class WeaponSkillBalance
     /// <summary>刀劍的全部招式：技能 1 虛空連斬、技能 2~4、跳劈、盾滑、幻影突進。弓大招照「還沒乘這個」的劍大招算，不跟著變</summary>
     public const float Sword = 0.8f;
     /// <summary>長槍大招「燃槍處刑」</summary>
-    public const float SpearUltimate = 0.8f;
+    public const float SpearUltimate = 0.56f;
     /// <summary>長槍的一般招式：破陣突刺、釘槍亂拳</summary>
-    public const float SpearSkill = 1.1f;
+    public const float SpearSkill = 1.21f;
 }
 
 /// <summary>
