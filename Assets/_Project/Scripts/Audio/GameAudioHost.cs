@@ -9,6 +9,7 @@ public class GameAudioHost : MonoBehaviour
     AudioSource music;
     float musicTarget, musicFadeSpeed;
     bool stopWhenSilent;
+    float appliedVolume = 1f;   // 上一幀的 GameAudio.MusicVolume
 
     public void Init(int size)
     {
@@ -74,6 +75,13 @@ public class GameAudioHost : MonoBehaviour
     void Update()
     {
         if (music == null || !music.isPlaying) return;
+        // 在設定裡調音樂音量：馬上變，不要照這首曲子的淡入速度慢慢變
+        if (appliedVolume != GameAudio.MusicVolume)
+        {
+            music.volume = appliedVolume > 0f ? music.volume * GameAudio.MusicVolume / appliedVolume
+                         : stopWhenSilent ? 0f : musicTarget * GameAudio.MusicVolume * InkboundFinale.SceneMusic * PlayerInkArts.Ambience;
+            appliedVolume = GameAudio.MusicVolume;
+        }
         float target = musicTarget * GameAudio.MusicVolume * InkboundFinale.SceneMusic * PlayerInkArts.Ambience;
         music.volume = Mathf.MoveTowards(music.volume, target, (InkboundFinale.Current && InkboundFinale.Current.Playing ? 2f : musicFadeSpeed) * Time.unscaledDeltaTime);
         if (stopWhenSilent && music.volume <= 0.0001f)

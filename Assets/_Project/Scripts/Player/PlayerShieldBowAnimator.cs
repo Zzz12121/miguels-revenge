@@ -35,6 +35,12 @@ public sealed class PlayerShieldBowAnimator : MonoBehaviour
     bool bowAiming, bowShown;
     float redrawAt = float.PositiveInfinity;
 
+    /// <summary>
+    /// 拉弓時照樣播平常的站立 / 走路動畫，不換成 BowDraw（那個站姿兩腳張開、人會矮一截）：
+    /// 弓與小刀的手臂和側身由 PlayerLoadout 擺、腳步由 BowAimFootwork 處理。船戰那一關維持原本的 BowDraw。PlayerLoadout 設定
+    /// </summary>
+    [System.NonSerialized] public bool keepLocomotionWhileAiming;
+
     /// <summary>正在播盾牌 / 弓箭動畫：PlayerVisualAnimator 不要切別的動畫</summary>
     public bool Overriding => current != null;
 
@@ -184,12 +190,20 @@ public sealed class PlayerShieldBowAnimator : MonoBehaviour
     void HandleBowAim(bool aiming)
     {
         bowAiming = aiming;
+        if (keepLocomotionWhileAiming)
+        {
+            if (current == "BowDraw") Release();
+            bowAiming = aiming;
+            return;
+        }
         if (aiming) Play("BowDraw", 0.1f);
         else if (Time.time >= busyUntil) Release();
     }
 
     void HandleBowShot()
     {
+        // 平常射箭不換動畫；連擊技（BowStunts 會先關掉 PlayerVisualAnimator）照舊播放箭
+        if (keepLocomotionWhileAiming && (bowAiming || visual == null || visual.enabled)) return;
         // 已經拉滿：直接放手往下播；沒瞄準就射：從頭快速拉弓放箭
         if (current != "BowDraw") Play("BowDraw", 0.05f, bowReleaseSpeed);
         else animator.speed = bowReleaseSpeed;

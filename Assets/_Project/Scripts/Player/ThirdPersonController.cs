@@ -664,6 +664,9 @@ public class ThirdPersonController : MonoBehaviour
             return;
         }
 
+        // 拉弓瞄準中不能衝刺：按著衝刺也是走路，不扣精力
+        if (!aiControlled && playerCombat && playerCombat.bowMode && playerCombat.IsAimingBow) sprint = false;
+
         // 精力：用完就不能衝刺；衝刺中扣、在地上沒衝刺時（走路或站著）回復（小怪沒有精力）
         var playerStamina = aiControlled ? null : Stamina;
         if (playerStamina != null)

@@ -13,16 +13,17 @@ using UnityEngine;
 /// </summary>
 public static class DialogueVoice
 {
-    /// <summary>語音音量</summary>
+    /// <summary>語音音量（設定裡的「對話」，跟音效音量互不影響）</summary>
     public static float Volume = 1f;
 
     static Dictionary<string, string> index;
     static List<KeyValuePair<string[], string>> patterns; // 有 * 的 key：拆成幾段
     static AudioSource current;
     static AudioClip currentClip;
+    static AudioSource cue;   // 最近一句過場台詞的聲源
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { index = null; patterns = null; current = null; currentClip = null; }
+    static void ResetStatics() { index = null; patterns = null; current = null; currentClip = null; cue = null; }
 
     /// <summary>台詞 → 對照表的 key</summary>
     public static string Key(string line)
@@ -115,11 +116,12 @@ public static class DialogueVoice
     public static bool Speak(string line, Vector3 at, string speaker = null)
     {
         Stop();
-        if (Volume <= 0f || GameAudio.SfxVolume <= 0f) return false;
+        if (Volume <= 0f) return false;
         var clip = Clip(line, speaker);
         if (!clip) return false;
         current = GameAudio.PlayAt(clip, at, Volume, 1f, 0.15f, 60f);
         currentClip = clip;
+        if (current != null) current.volume = Volume;   // PlayAt 會乘上音效音量，對話不要
         return current != null;
     }
 
@@ -137,8 +139,9 @@ public static class DialogueVoice
             source.priority = 24;
         }
         source.clip = clip;
-        source.volume = Volume * GameAudio.SfxVolume;
+        source.volume = Volume;
         source.Play();
+        cue = source;
     }
 
     /// <summary>停掉正在唸的配音（對話結束、跳到下一句時）</summary>
@@ -151,6 +154,13 @@ public static class DialogueVoice
         }
         current = null;
         currentClip = null;
+    }
+
+    /// <summary>設定裡改了語音音量：正在唸的這一句也跟著變</summary>
+    public static void ApplyVolume()
+    {
+        if (Speaking) current.volume = Volume;
+        if (cue) cue.volume = Volume;
     }
 
     /// <summary>還在唸</summary>
