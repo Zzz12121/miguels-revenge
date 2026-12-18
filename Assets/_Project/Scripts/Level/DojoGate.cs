@@ -73,7 +73,9 @@ public class DojoGate : MonoBehaviour
         VillageProgress.GateUnlocked = true; // 跨場景記住：之後回到村子不用再開一次
         if (IsUnlocked) return;
         IsUnlocked = true;
-        if (!silent) GameAudio.Play("SFX/RPG/metalLatch", transform.position, 1f, 0.6f, 0f, 1f, 80f);
+        if (silent) return;
+        GameAudio.Play("SFX/RPG/metalLatch", transform.position, 1f, 0.6f, 0f, 1f, 80f);
+        AutoSave.Request("通過了村子的試煉");
     }
 
     public void Push()

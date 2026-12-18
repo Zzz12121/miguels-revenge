@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 ///
 ///   釘槍亂拳（SpearPin.cs）：攻擊 → 格擋 → 攻擊（每兩下之間 comboWindow 秒內）
 ///     跳到敵人頭上把槍往下釘、定住敵人 → 落到面前左右亂拳（鏡頭拉近）→ 拔槍蓄勢、全力刺進中心 → 往後跳開（鏡頭拉回來）
-///   拿長槍時大刀的「跳劈」（LeapCleaveStrike）、「盾滑」（ShieldSlideStrike）都關掉，換回大刀再打開；
+///   大刀的「跳劈」「盾滑」「幻影突進」「技能 2~4」拿長槍時都不能用（WeaponSkillGate 管每種武器能用哪些招）；
 ///   跳起來按攻擊就是一般的空中攻擊（MeleeCombat，PlayerLoadout.SpecialSpearPose 擺成雙手持槍）
 ///
 ///   長槍大招「燃槍處刑」（SpearUltimate.cs）：拿長槍時技能條的大招（虛空連斬）換成這招：蓄力放開直接把長槍丟出去，
@@ -81,8 +81,6 @@ public sealed partial class SpearArts : MonoBehaviour
     CharacterController body;
     PlayerVisualAnimator visualDriver;
     PlayerWeaponPresenter weapon;
-    LeapCleaveStrike leap;
-    ShieldSlideStrike slide;
     Animator animator;
     LeapCleavePose pose;
     Transform model;
@@ -90,7 +88,7 @@ public sealed partial class SpearArts : MonoBehaviour
     float nextCharge, nextPin, groundOffset;
     ParticleSystem tipTrail;   // 衝刺 / 往下插時槍尖拖的光：招式結束就停掉（掛在槍上不會自己消失）
     float attackAt = float.NegativeInfinity, blockAt = float.NegativeInfinity;   // 攻擊 → 格擋 → 攻擊
-    bool bodyWasEnabled, driverWasEnabled, leapDisabledByUs, slideDisabledByUs;
+    bool bodyWasEnabled, driverWasEnabled;
     Move playingMove;
     Transform rShoulder, lShoulder;
     /// <summary>兩個肩關節的中間比角色原點高多少（招式開始時量；雙手握著插住的槍時用來決定身體放哪）</summary>
@@ -128,7 +126,6 @@ public sealed partial class SpearArts : MonoBehaviour
 
     void Update()
     {
-        UpdateSwordMoves();
         UpdateHold();
         if (Playing) return;
         if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked || motor == null) { attackAt = blockAt = float.NegativeInfinity; return; }
@@ -158,32 +155,12 @@ public sealed partial class SpearArts : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 一個武器兩招：拿長槍時把大刀的跳劈和盾滑關掉（跳起來按攻擊就是長槍的空中攻擊），換回別的武器再打開（只打開自己關掉的）
-    /// </summary>
-    void UpdateSwordMoves()
-    {
-        if (leap == null) leap = GetComponent<LeapCleaveStrike>();
-        if (slide == null) slide = GetComponent<ShieldSlideStrike>();
-        bool spear = Active;
-        if (leap != null)
-        {
-            if (spear && leap.enabled && !leap.Playing) { leap.enabled = false; leapDisabledByUs = true; }
-            else if (!spear && leapDisabledByUs) { leap.enabled = true; leapDisabledByUs = false; }
-        }
-        if (slide != null)
-        {
-            if (spear && slide.enabled && !slide.Playing) { slide.enabled = false; slideDisabledByUs = true; }
-            else if (!spear && slideDisabledByUs) { slide.enabled = true; slideDisabledByUs = false; }
-        }
-    }
-
     bool CanStart()
     {
         if (health == null || health.IsDead || combat == null) return false;
         if (combat.bowMode || !PlayerSkillAvailability.CanStartWeaponMove(motor, visualDriver)) return false;
-        if (slide != null && slide.Playing) return false;
-        if (leap != null && leap.Playing) return false;
+        if (TryGetComponent<ShieldSlideStrike>(out var slide) && slide.Playing) return false;
+        if (TryGetComponent<LeapCleaveStrike>(out var leap) && leap.Playing) return false;
         return !SkillBusy();
     }
 

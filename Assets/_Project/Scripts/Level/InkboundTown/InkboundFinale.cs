@@ -108,7 +108,6 @@ public sealed partial class InkboundFinale : MonoBehaviour
         if (resumed) return;
         UnknownScrollPickup.OfferAtFeet(hero,true);
         ShowAwakening();
-        if (GameManager.Instance && !GameManager.Instance.IsLoading) GameManager.Instance.SaveGame("卷軸正在回應……");
     }
 
     public void AfterRetry()

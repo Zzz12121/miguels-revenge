@@ -132,7 +132,6 @@ public sealed class UnknownScrollPickup : MonoBehaviour
         InputBindings.SuppressActionsThisFrame();
         ItemToast.Show(Title,0,Description);
         GameAudio.Play("SFX/RPG/bookOpen",owner.transform.position,.58f,1.08f,.03f,0);
-        if (GameManager.Instance && !GameManager.Instance.IsLoading) GameManager.Instance.SaveGame("拾得"+Title);
         Destroy(gameObject);
     }
 

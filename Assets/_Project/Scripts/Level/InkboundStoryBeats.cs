@@ -123,9 +123,7 @@ public sealed class InkboundStoryBeats : MonoBehaviour
         }, () => done = true);
         while (!done) yield return null;
 
-        bool first = !StoryProgress.Has(StoryFlag);
         StoryProgress.Set(StoryFlag);
-        if (first) AutoSave.Request(cycles == 0 ? "聽遊墨行者說出真相" : "聽遊墨行者說海上黑龍的往事");
         talking = false;
         if (encounter != null)
         {

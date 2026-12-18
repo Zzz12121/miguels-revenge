@@ -186,7 +186,6 @@ public class CentipedeCredits : MonoBehaviour
         if (before != null) { var e=before(); if(e!=null) yield return e; }
         while(GameUI.OverlayOpen || (GameManager.Instance && GameManager.Instance.IsLoading)) yield return null;
         if (!StoryProgress.Has(ReturnFlag)) StoryProgress.Set(ReturnFlag);
-        GameManager.NextArrivalEvent = "擊敗畫中河鎮的老者，回到漁村";
         VillageOpening.Pending=false;
         var gm=GameManager.Instance;
         if (gm)

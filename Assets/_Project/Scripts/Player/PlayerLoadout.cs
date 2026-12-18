@@ -166,7 +166,8 @@ public class PlayerLoadout : MonoBehaviour
     {
         if (!BowUnlocked || boatLevel || Dead || GameUI.OverlayOpen || Cursor.lockState != CursorLockMode.Locked) return;
         if (!InputBindings.Pressed(GameAction.SwitchWeapon)) return;
-        if (combat.IsAttacking || combat.IsShieldCountering || (GetComponent<ThirdPersonController>()?.SwordFootwork ?? false)) return;   // 出招中不換，免得動作被切斷
+        if (combat.IsAttacking || combat.IsShieldCountering || (GetComponent<ThirdPersonController>()?.SwordFootwork ?? false)
+            || WeaponSkillGate.Busy(gameObject)) return;   // 出招、蓄力、瞄準中不換：動作不會被切斷，也不會拿別的武器放出這一招
         if (ToggleBow())
             GameAudio.Play("SFX/RPG/clothBelt2", transform.position, 0.7f, Current == WeaponLoadout.BowKnife ? 1.25f : 0.95f, 0.05f, 1f, 20f);
     }

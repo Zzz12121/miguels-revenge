@@ -18,7 +18,8 @@ public static class WeaponForge
     public static bool Forged => VillageWallet.Get(ForgedKey) > 0;
     /// <summary>全部武器（大刀、小刀、長槍、弓箭）的基本傷害倍率</summary>
     public const float BaseWeaponDamage = 1.1f;
-    public static float DamageScale => BaseWeaponDamage * (Forged ? 1f + DamageBonus : 1f);
+    /// <summary>手上這組武器的傷害倍率：基本 ×1.1 × 鐵匠鋪升級 × 精熟度（WeaponMastery，每組武器各算各的）</summary>
+    public static float DamageScale => BaseWeaponDamage * (Forged ? 1f + DamageBonus : 1f) * WeaponMastery.CurrentScale;
     public static bool HasMaterials => VillageWallet.Get(TigerLoot.PeltKey) >= PeltCost && VillageWallet.Get(TigerLoot.FangKey) >= FangCost;
 
     /// <summary>扣材料、升級，套到現在的武器上；材料不夠或已經升級過回傳 false</summary>

@@ -199,7 +199,6 @@ public sealed class ForestInkboundPortal : MonoBehaviour
         fallbackCarry=PlayerState.Capture(p.gameObject);InkboundTownJourney.Register();
         State=Stage.Loading;DontDestroyOnLoad(gameObject);SceneManager.sceneLoaded+=Arrived;
         if(Rune)Rune.gameObject.SetActive(false);if(beacon)beacon.SetActive(false);
-        GameManager.NextArrivalEvent="踏入陰陽符陣，來到畫中河鎮";
         if(GameManager.Instance)GameManager.Instance.LoadLevel(InkboundTownJourney.Scene);
         else SceneManager.LoadSceneAsync(InkboundTownJourney.Scene);
     }

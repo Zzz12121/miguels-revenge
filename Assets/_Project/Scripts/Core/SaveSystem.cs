@@ -80,6 +80,8 @@ public class StoryProgress
     /// cycles = 打完幾輪；cycleStep = 這一輪打到哪裡（0 = 該去道場、1 = 道士逃了，該去孤島、2 = 百足倒了，該進畫裡）
     /// </summary>
     public int cycles, cycleStep;
+    /// <summary>武器精熟度（WeaponMastery，照 WeaponLoadout 的順序）：磨練到幾級、過關累積還沒磨練的次數。舊存檔沒有 = 0</summary>
+    public int[] masteryLevel, masteryPending;
     /// <summary>武器（PlayerLoadout）：手上的、切到弓之前的近戰武器、有沒有弓、剩幾支箭</summary>
     public int weapon;
     public int lastMelee;
@@ -116,6 +118,7 @@ public class StoryProgress
             centipedeDefeated = Current.centipedeDefeated,
             elderWins = Current.elderWins, centipedeWins = Current.centipedeWins, lessonsLearned = Current.lessonsLearned,
             cycles = Current.cycles, cycleStep = Current.cycleStep,
+            masteryLevel = (int[])Current.masteryLevel?.Clone(), masteryPending = (int[])Current.masteryPending?.Clone(),
             weapon = (int)PlayerLoadout.Current,
             lastMelee = (int)PlayerLoadout.LastMelee,
             bowUnlocked = PlayerLoadout.BowUnlocked,
@@ -137,6 +140,7 @@ public class StoryProgress
             // 舊存檔沒有「輪」：道士、百足都打倒過的，當成打完那麼多輪
             cycles = s.cycles > 0 ? s.cycles : Mathf.Min(s.elderWins, Mathf.Max(s.centipedeWins, s.centipedeDefeated ? 1 : 0)),
             cycleStep = Mathf.Clamp(s.cycleStep, 0, 2),
+            masteryLevel = (int[])s.masteryLevel?.Clone(), masteryPending = (int[])s.masteryPending?.Clone(),
             flags = s.flags != null ? new List<string>(s.flags) : new List<string>(),
         };
         VillageProgress.GateUnlocked = s.gateUnlocked;

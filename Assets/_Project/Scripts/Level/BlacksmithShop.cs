@@ -6,6 +6,7 @@ using UnityEngine;
 /// 每次對話（包括第一次）都可以選要帶哪一組（PlayerLoadout.Equip），選弓的時候箭補滿 20 支。
 /// 說明只講一次（記在存檔：見過面、每種兵器講過用法），之後換兵器只交貨；想再聽可以選「問問兵器的用法」。
 /// 帶著打跑雙尾虎掉的虎皮、虎牙來，可以請她升級武器（WeaponForge）：每種武器的傷害多 15%，武器微微發橘光（只能升級一次）。
+/// 「磨練武器精熟度」（WeaponMastery）：用過哪組武器在畫中河鎮打倒老者，那組就能磨練一級，傷害 ×1.1（普攻、技能都算，一直疊上去）。
 /// </summary>
 [RequireComponent(typeof(MerchantNPC))]
 public class BlacksmithShop : MonoBehaviour
@@ -15,7 +16,7 @@ public class BlacksmithShop : MonoBehaviour
 
     static string TraitsFlag(WeaponLoadout w) => "smith.traits." + (int)w;
 
-    static string Name(WeaponLoadout w) => w == WeaponLoadout.BowKnife ? "弓與小刀" : w == WeaponLoadout.Spear ? "長槍" : "大刀";
+    static string Name(WeaponLoadout w) => WeaponMastery.Name(w);
 
     static readonly string[] Intro =
     {
@@ -38,7 +39,7 @@ public class BlacksmithShop : MonoBehaviour
                 {
                     "長槍：用戳的，打得最遠，可以站在對手搆不到你的地方出手。",
                     "只是槍頭窄，左右掃不到，要正對著目標；對手貼得太近反而不好使。",
-                    "教你兩招槍法：衝刺的時候出槍，整個人連槍帶身衝過去，一排人一起刺穿；跳起來再出槍，從頭頂把槍往下扎進對手，地都會震一下。",
+                    "教你兩招槍法：衝刺的時候出槍，整個人連槍帶身衝過去，一排人一起刺穿；出一槍、架一下、再出槍，就能把對手釘在地上，貼上去一頓亂拳。",
                 };
             default:
                 return new[]
@@ -78,6 +79,8 @@ public class BlacksmithShop : MonoBehaviour
             lines.Add("……等等，你背包裡那是虎皮跟虎牙？竹林那頭雙尾虎的？拿來給我，我幫你把兵器重新鍛一遍。");
         else if (!WeaponForge.Forged && (VillageWallet.Get(TigerLoot.PeltKey) > 0 || VillageWallet.Get(TigerLoot.FangKey) > 0))
             lines.Add($"虎皮、虎牙湊齊了（虎皮 {WeaponForge.PeltCost} 張、虎牙 {WeaponForge.FangCost} 顆）再來，我幫你把兵器重新鍛一遍。");
+        if (WeaponMastery.PendingTotal > 0)
+            lines.Add("你打贏了一場硬仗？刃口都磨出你的手勢了。來，我幫你順著它磨，會更稱手。");
         lines.Add("要換傢伙嗎？");
         return lines.ToArray();
     }
@@ -86,25 +89,31 @@ public class BlacksmithShop : MonoBehaviour
     {
         bool refill = PlayerLoadout.Current == WeaponLoadout.BowKnife && PlayerLoadout.Arrows < PlayerLoadout.MaxArrows;
         bool canForge = !WeaponForge.Forged && WeaponForge.HasMaterials;
+        int pending = WeaponMastery.PendingTotal;
         var options = new List<string>
         {
             "大刀",
             refill ? $"弓與小刀（補滿 {PlayerLoadout.MaxArrows} 支箭）" : $"弓與小刀（箭 {PlayerLoadout.MaxArrows} 支）",
             "長槍",
-            "問問兵器的用法",
-            "先不換",
         };
-        if (canForge) options.Insert(3, $"升級兵器（虎皮 {WeaponForge.PeltCost}、虎牙 {WeaponForge.FangCost}）");
+        // 有些選項不一定會出現：記下各自的位置，-1 = 這次沒有
+        int forge = -1;
+        if (canForge) { forge = options.Count; options.Add($"升級兵器（虎皮 {WeaponForge.PeltCost}、虎牙 {WeaponForge.FangCost}）"); }
+        int mastery = options.Count;
+        options.Add(pending > 0 ? $"磨練武器精熟度（可以磨練 {pending} 次）" : "看看武器精熟度");
+        int ask = options.Count;
+        options.Add("問問兵器的用法");
+        options.Add("先不換");
         return new DialogueChoice
         {
-            question = canForge ? "要帶哪一組兵器？還是要升級？" : "要帶哪一組兵器？",
+            question = canForge ? "要帶哪一組兵器？還是要升級？" : pending > 0 ? "要帶哪一組兵器？還是先磨練？" : "要帶哪一組兵器？",
             options = options.ToArray(),
             onPick = i =>
             {
-                if (canForge && i == 3) return Forge();
-                int k = canForge && i > 3 ? i - 1 : i;
-                if (k == 3) return Traits(PlayerLoadout.Current);   // 想再聽一次：講手上這把
-                if (k >= 4) return new[] { "好，需要的時候再來。" };
+                if (i == forge) return Forge();
+                if (i == mastery) return Mastery();
+                if (i == ask) return Traits(PlayerLoadout.Current);   // 想再聽一次：講手上這把
+                if (i > ask) return new[] { "好，需要的時候再來。" };
                 var w = i == 0 ? WeaponLoadout.Greatsword : i == 1 ? WeaponLoadout.BowKnife : WeaponLoadout.Spear;
                 bool same = w == PlayerLoadout.Current;
                 PlayerLoadout.Equip(w);
@@ -122,6 +131,33 @@ public class BlacksmithShop : MonoBehaviour
                 if (WeaponForge.Forged) reply.Add("鍛過的火氣還在刃上，這把一樣比一般的利。");
                 return reply.ToArray();
             },
+        };
+    }
+
+    /// <summary>每組武器現在的精熟度：「大刀 2 級（傷害 ×1.21）」</summary>
+    static string MasteryLine() => string.Join("、", System.Array.ConvertAll(WeaponMastery.All,
+        w => WeaponMastery.Level(w) > 0 ? $"{Name(w)} {WeaponMastery.Level(w)} 級（×{WeaponMastery.Scale(w):0.0#}）" : $"{Name(w)} 0 級")) + "。";
+
+    /// <summary>磨練：把過關累積的次數全部換成等級；沒有可以磨的就報現在的精熟度、說怎麼練</summary>
+    string[] Mastery()
+    {
+        var up = new List<string>();
+        foreach (var w in WeaponMastery.All)
+            if (WeaponMastery.Train(w) > 0) up.Add($"{Name(w)} {WeaponMastery.Level(w)} 級");
+        if (up.Count == 0)
+            return new[]
+            {
+                "你現在的精熟度：" + MasteryLine(),
+                "兵器不是擺著就會熟的。帶著它走進畫裡，把那個老頭子打倒，再回來找我。",
+                "用過哪一把，我就替你磨哪一把。每磨一次，普攻跟技能的傷害都會再多一成。",
+            };
+        GameAudio.Play("SFX/RPG/metalLatch", transform.position, 1f, 0.9f, 0f, 1f, 30f);
+        VictoryBanner.ShowSmall("武器精熟", string.Join("　", up), new Color(1f, 0.6f, 0.25f));
+        return new[]
+        {
+            "……嗯，這一下砍得夠深，這一下收得夠快。你的習慣，刃口都替你記著。",
+            "@連這個都看得出來？",
+            "順著你的手勢磨，當然更稱手。現在是：" + MasteryLine(),
         };
     }
 
