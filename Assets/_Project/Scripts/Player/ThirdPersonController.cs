@@ -977,6 +977,9 @@ public class ThirdPersonController : MonoBehaviour
                 rollCommitted=true;rollPending=false;IsRolling=true;nextRollTime=rollStartedAt+rollDuration+rollCooldown;
                 if(!aiControlled)
                 {
+                    // A committed roll owns the pose. Recover a driver left disabled by an interrupted move.
+                    if(playerHealth && TryGetComponent<PlayerVisualAnimator>(out var visual) && !visual.enabled)
+                        visual.enabled=true;
                     GameAudio.Play("SFX/RPG/cloth"+Random.Range(1,5),transform.position,.6f,Random.Range(.9f,1.05f),0f,.3f);
                     GameAudio.Play("SFX/Gen/jump_whoosh_"+Random.Range(1,3),transform.position,.35f,.75f,.05f,.3f);
                 }

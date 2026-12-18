@@ -24,6 +24,13 @@ public sealed class PlayerSkillAvailability : MonoBehaviour
         if(instance)instance.noticeUntil=Time.unscaledTime+2;
         return false;
     }
+    // Weapon combos temporarily disable the character controller and the roll animator.
+    // Never capture another move's disabled state as the state to restore on cleanup.
+    internal static bool CanStartWeaponMove(ThirdPersonController motor,PlayerVisualAnimator driver)
+    {
+        return motor && motor.isActiveAndEnabled && motor.inputEnabled && !motor.ActionsLocked &&
+               !motor.IsStunned && !SkillAimCancellation.IsAiming && (!driver || driver.enabled);
+    }
     /// <summary>
     /// 中斷玩家所有正在放的技能 / 大招 / 招式（被擊倒、進入畫中世界等）：
     /// 瞄準 / 蓄力、虛空連斬、弓大招（含慢動作運鏡）、牽引、跳劈、繞背斬、弓的兩個連擊技

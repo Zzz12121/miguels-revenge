@@ -51,8 +51,22 @@ public sealed partial class FinalChapterProbe
             yield return Until(()=>CalligraphyPaintingWorld.BlocksTether,74,"natural painting cast",true);
             var world=FindAnyObjectByType<CalligraphyPaintingWorld>();
             if(!world)yield break;
+            var playerMesh=P.GetComponent<MeshFilter>();
+            if(playerMesh && playerMesh.sharedMesh)
+                Check(!Array.Exists(world.GetComponentsInChildren<MeshFilter>(true),m=>m.sharedMesh==playerMesh.sharedMesh),
+                    "painting does not copy the player capsule as ground");
             yield return Until(()=>world.Phase==CalligraphyPaintingWorld.WorldPhase.Contained,9,"entry");
             yield return new WaitForSecondsRealtime(.3f);
+            Check(!world.transform.Find("Original ground visible below the transparent support"),
+                "no outside terrain copied into the painting");
+            for(int i=0;i<6;i++)
+            {
+                var sheet=world.transform.Find("Unfolding paper face "+i);
+                Check(sheet&&sheet.TryGetComponent<Renderer>(out var panel)&&panel.enabled&&!panel.forceRenderingOff
+                    &&panel.gameObject.activeInHierarchy&&panel.sharedMaterial&&sheet.localScale.x>=world.radius*1.99f
+                    &&(i>=2||sheet.localScale.y>=world.radius*1.99f),
+                    $"painting sheet {i} covers its side");
+            }
             yield return Until(()=>!StoryDialogue.Active,14,"painting reaction",true);
             // Optional verification shot. Never change the playable camera or combat inputs.
             var view=Camera.main;
@@ -74,46 +88,59 @@ public sealed partial class FinalChapterProbe
             foreach(var d in fleet)if(d&&d.Articulated)count++;
             Check(count==boss.paintingWorld.dragonCount&&count>0,$"ink dragons {count}/{fleet.Length}");
             foreach(var d in fleet)if(d&&d.Articulated)
+            {
                 Check(d.Silhouette<.75f&&!d.TelegraphVisible,$"unmarked, slender spirit {d.Silhouette:F3}");
+                var skin=d.GetComponentInChildren<SkinnedMeshRenderer>();
+                var ink=skin?skin.sharedMaterial:null;
+                Check(ink&&ink.GetVector(InkCraft.Sight).w==0&&ink.GetColor(InkCraft.Body).maxColorComponent<.6f,
+                    "painting dragon uses dark ink without the hero cutout");
+            }
             OpenView();
-            var phases=new int[fleet.Length];
-            int peak=0,peakCommit=0,charges=0,shots=0,over=0;
-            float drift=0,grounded=0,runOut=0,lateral=0,climb=0;
-            int returned=0;
-            var locks=new Vector3[fleet.Length];
-            float next=Time.time;
+            var previous=new Vector3[fleet.Length];
+            var crossings=new int[fleet.Length];
+            var crossedAt=new float[fleet.Length];
+            var origins=new Vector3[fleet.Length];
+            var headings=new Vector3[fleet.Length];
+            int peak=0,passes=0,shots=0,over=0;
+            float grounded=0,runOut=0,minSpeed=float.PositiveInfinity;
+            bool returned=false;
+            float next=Time.time,lastSample=Time.time;
             float end=Time.time+72;
             while(world&&!world.Finished&&Time.time<end)
             {
-                int attack=0,commit=0;Vector3 position=P.transform.position;
+                int close=0;
+                Vector3 position=P.transform.position;
+                float dt=Time.time-lastSample;
                 for(int j=0;j<fleet.Length;j++)
                 {
                     var d=fleet[j];if(!d)continue;
-                    int state=d.ChargePhase;
-                    runOut=Mathf.Max(runOut,d.RunOut);
-                    lateral=Mathf.Max(lateral,d.LateralReach);
-                    climb=Mathf.Max(climb,d.Climb);
-                    if(d.Flybacks>=1&&state==2)returned=1;
-                    if(state==3||state==2)commit++;
-                    if(state==2)attack++;
+                    if(d.Passing)close++;
+                    if(dt>.0001f && dt<.2f)
+                        minSpeed=Mathf.Min(minSpeed,Vector3.Distance(previous[j],d.CrownPosition)/dt);
+                    previous[j]=d.CrownPosition;
                     over=Mathf.Max(over,d.TrailOverflow);
-                    if(state==2&&phases[j]==2)
-                        drift=Mathf.Max(drift,Vector3.Angle(locks[j],d.FlightHeading));
-                    if(state!=phases[j])
+                    if(d.PassCount>crossings[j])
                     {
-                        phases[j]=state;
-                        Note($"dragon {j} phase={state}, dist={Vector3.Distance(position,d.CrownPosition):F2}, hurt={d.CanDamage}, remaining={world.RemainingSeconds:F2}");
-                        if(state==2){charges++;locks[j]=d.FlightHeading;}
-                        if((state==1||state==3||state==2)&&charges<4)
+                        crossings[j]=d.PassCount;
+                        returned|=d.PassCount>1;
+                        crossedAt[j]=Time.time;
+                        origins[j]=d.CrownPosition;
+                        headings[j]=d.FlightHeading;
+                        passes++;
+                        Note($"dragon {j} pass={d.PassCount}, dist={Vector3.Distance(position,d.CrownPosition):F2}, hurt={d.CanDamage}, remaining={world.RemainingSeconds:F2}");
+                        if(passes<=3)
                         {
                             var face=d.FlightHeading;
                             var offset=face*7.8f+Vector3.up*2.17f+Vector3.Cross(Vector3.up,face)*5.47f;
-                            Plate($"dragon-{j}-{state}-{charges}",d.CrownPosition,offset,51);
+                            Plate($"dragon-{j}-pass-{passes}",d.CrownPosition,offset,51);
                         }
                     }
+                    else if(crossings[j]>0 && Time.time-crossedAt[j]<1)
+                        runOut=Mathf.Max(runOut,Vector3.Dot(d.CrownPosition-origins[j],headings[j]));
                 }
+                lastSample=Time.time;
                 if(Controller.IsGrounded)grounded+=Time.deltaTime;
-                peak=Mathf.Max(peak,attack);peakCommit=Mathf.Max(peakCommit,commit);
+                peak=Mathf.Max(peak,close);
                 if(Time.time>=next)
                 {
                     next=Time.time+.72f;
@@ -129,9 +156,9 @@ public sealed partial class FinalChapterProbe
                 if(view)view.fieldOfView=priorFov;
             }
             ReleaseView();
-            Check(peak<=1&&peakCommit<=1&&charges>1&&drift<.24f,$"lunge count={charges}, max={peak}, coiling+striking={peakCommit}, drift={drift:F3}");
-            Check(runOut>10&&lateral>8&&climb>5&&returned==1,
-                $"bank after pass runout={runOut:F2}m lateral={lateral:F2}m climb={climb:F2}m next dive={returned}");
+            Check(peak==1 && passes>1 && returned,$"swimming passes={passes}, simultaneous={peak}, returning={returned}");
+            Check(minSpeed>1 && minSpeed<float.PositiveInfinity && runOut>9,
+                $"continuous swimming min speed={minSpeed:F2}m/s forward travel={runOut:F2}m");
             Check(over==0&&grounded>1,$"batch overflow={over}, foot seconds={grounded:F1}");
             yield return Until(()=>!CalligraphyPaintingWorld.BlocksTether && FreeToUse,13,"dojo restored",true);
             Check(FindObjectsByType<CalligraphyInkDragon>().Length==0,"no lingering spirits");

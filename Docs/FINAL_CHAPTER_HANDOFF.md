@@ -24,7 +24,8 @@
 | 新手訓練 | 35 項。普攻命中每個目標加 1 格，最多 10 格。教學自動補充。弓連段、繞背斬一次最多累積 2 格。 | `Level/Tutorial/TutorialDirector.cs`。第 24 項需實際接回斬，第 25、26 項為墨蓮與斷嶽，第 27 項用真實綁鍵試按卷軸。只預覽提示，不寫背包、勝利或存檔。 |
 | 百足與傳送 | 百足死亡後撿卷，再靠近符印按互動進城。離場只讓顯示模型沉入，實體留在地面。抵達用故城出生點。 | `ForestInkboundPortal.Acquire / RestoreVisual / Release`。已移除抵達前 18m 高空落下的流程。未調低地圖死亡高度。 |
 | 血量及卷軸 | 首輪 22,500，11,250 逃入畫，1,125 覺醒。連續兩拍金光和卷軸輕顫，右下持續顯示「卷軸感應到一縷劍意」與按鍵。 | 原版 15,000 × 1.5。兩個正式 Prefab 與 `DojoMasterBoss.cs` 已同步。後續輪用 `BossRematch.HealthScale`，5% 以當輪最大值計算。門檻要求玩家主動按下使用鍵，提前按鍵不會排隊。 |
-| 老者與畫中世界 | 故城 16 招以抬筆、墨霧、墨滴與穿出時的飛濺傳達方向，移除跑條、牽線和塑膠白芯。領域五龍縮細約 30%，沒有地面預警圈。衝過玩家後向前滑行，拉高側轉再俯衝。 | 故城用 `InkboundBrushArts.*` 和 `InkboundSumi`。五龍循環在 `CalligraphyInkDragon.FlyBack`，抬頭、頭身連動及鬃鱗看 `CalligraphyRiverSpirit`、`InkDragonRig`。 |
+| 翻滾與武器連段 | 翻滾鍵依玩家綁定。翻滾、攻擊、翻滾仍能接繞背斬。跳劈、繞背斬、弓與槍的招式不能在其他招式暫停角色動畫時接手。 | 一旦翻滾有位移且成功扣除精力，`ThirdPersonController.UpdateRoll` 會恢復意外停用的 `PlayerVisualAnimator`。新招起手共用 `PlayerSkillAvailability.CanStartWeaponMove`，避免結束時把動畫還原成停用。 |
+| 老者與畫中世界 | 故城 16 招以抬筆、墨霧、墨滴與穿出時的飛濺傳達方向，移除跑條、牽線和塑膠白芯。領域墨龍錯開近身時間，掠過後游出再迴轉，沒有等待、蓄力與預警圈。龍身維持深墨色，穿過玩家時保持完整。 | 游動看 `PaintingDragonSwim`，姿勢與用墨看 `CalligraphyRiverSpirit`、`InkDragonRig`。故城繼續使用自己的散墨遮罩。`CalligraphyPaintingWorld.BuildSheets` 展開六面宣紙，`BuildSupport` 只建立碰撞面。領域內不複製外場地面或玩家膠囊。 |
 | 水墨與終局 | 家具與居民依接觸位置散成墨滴、薄霧和流體，再向移動中的原形收攏。展卷後老者瞬步，玩家劍指引導劍陣，飛劍交接視角，破盾、巨劍、掌心鼓掌、自動返回與片尾。 | 角色和牆面碰撞保留。終局瞬步及攻防局部加速 2.2 倍。場景沒有被固定廣場綁死。 |
 
 **飛行攻擊的接點**　`VFX/FinalChapter/PlayerInkArts.Contact.cs` 的 `ScatterIncoming` 做相對運動掃掠。一般飛墨、百足遠程彈、俯衝蝙蝠、敵船箭和火球在觸發傷害前呼叫它。故城的飛刃、俯衝墨龍、落雨和回潮分別在 Forms、Flight、Wash 內處理。道場的光束、墜印和前方墨浪以各自生效位置判斷。新增投射物應在套傷害或爆炸前處理，成功後結束該次攻擊，避免同一幀再次命中。近身兵器和已留在地上的殘墨不屬於飛行彈。

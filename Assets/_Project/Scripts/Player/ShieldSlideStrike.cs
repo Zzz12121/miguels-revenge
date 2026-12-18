@@ -105,7 +105,8 @@ public sealed class ShieldSlideStrike : MonoBehaviour
     void Update()
     {
         if (Playing) return;
-        if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked) { step = 0; return; }
+        if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked ||
+            motor == null || motor.ActionsLocked) { step = 0; return; }
         if (step > 0 && Time.unscaledTime - stepAt > comboWindow) step = 0;
 
         bool roll = InputBindings.Pressed(GameAction.Roll);
@@ -124,7 +125,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
     bool CanStart()
     {
         if (Time.unscaledTime < nextUse || motor == null || combat == null || health == null || health.IsDead) return false;
-        if (!motor.inputEnabled || motor.IsStunned || combat.bowMode || SkillAimCancellation.IsAiming) return false;
+        if (combat.bowMode || !PlayerSkillAvailability.CanStartWeaponMove(motor, visualDriver)) return false;
         foreach (var skill in FindObjectsByType<VoidRendSkillDemo>(FindObjectsInactive.Exclude))
             if (skill.IsPlaying) return false;
         return true;

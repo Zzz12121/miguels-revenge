@@ -25,7 +25,13 @@ public sealed partial class FinalChapterProbe
         Note($"roll key={key} travel={controller.rollDistance} duration={controller.rollDuration} protection={controller.rollInvulnerabilityStart:F3}-{controller.rollInvulnerabilityEnd:F3}");
         int rolls=0,hits=0,caseIndex=0;
         float start=0,first=-1;
-        void Rolled(){rolls++;Note($"roll {caseIndex} began {Time.time-start:F3}");}
+        void Rolled()
+        {
+            rolls++;
+            Check(hero.TryGetComponent<PlayerVisualAnimator>(out var visual)&&visual.isActiveAndEnabled,
+                $"roll {caseIndex} has an active animation driver");
+            Note($"roll {caseIndex} began {Time.time-start:F3}");
+        }
         void Received(float damage){hits++;if(first<0)first=Time.time-start;Note($"damage {caseIndex} {damage} at {Time.time-start:F3}");}
         hero.OnDamaged+=Received;
         controller.OnRollStarted+=Rolled;

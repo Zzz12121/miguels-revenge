@@ -155,7 +155,7 @@ public sealed class BowStunts : MonoBehaviour
     bool CanStart(Stunt s)
     {
         if (Time.unscaledTime < nextUseBy[(int)s] || motor == null || health == null || health.IsDead) return false;
-        if (!motor.inputEnabled || motor.IsStunned || SkillAimCancellation.IsAiming) return false;
+        if (!PlayerSkillAvailability.CanStartWeaponMove(motor, visualDriver)) return false;
         if (PlayerLoadout.Current == WeaponLoadout.BowKnife && PlayerLoadout.Arrows <= 0) return false;
         foreach (var skill in FindObjectsByType<VoidRendSkillDemo>(FindObjectsInactive.Exclude))
             if (skill.IsPlaying) return false;

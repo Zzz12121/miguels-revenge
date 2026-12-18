@@ -23,7 +23,6 @@ public sealed partial class CalligraphyPaintingWorld : MonoBehaviour
     readonly List<Transform> panels=new();
     readonly List<Vector3> panelTargets=new();
     readonly List<Quaternion> panelRotations=new();
-    readonly List<CalligraphyInkDragon> dragons=new();
     readonly List<Renderer> inkPatches=new();
     Transform face;
     CalligraphyWorldIsolation isolation;
@@ -61,7 +60,9 @@ public sealed partial class CalligraphyPaintingWorld : MonoBehaviour
         worldCamera=Camera.main;if(worldCamera){originalFarClip=worldCamera.farClipPlane;worldCamera.farClipPlane=Mathf.Max(originalFarClip,radius*4);}
         previousPlayer=lastFootprintPosition=player.transform.position;previousRotation=player.transform.rotation;
         SkillAimCancellation.Cancel();owners.Add(this);
-        BuildLowerGround();BuildSheets();BuildMountains();BuildTrees();BuildRiver();BuildScenery();BuildSkyFace();BuildHangingInk();
+        // The floor belongs to the paper enclosure. Do not import the support mesh:
+        // a single dojo ground tile can be larger than the entire painting.
+        BuildSheets();BuildMountains();BuildTrees();BuildRiver();BuildScenery();BuildSkyFace();BuildHangingInk();
         // Stretch enclosure/backdrop only. Interior scenery retains natural proportions.
         foreach(Transform child in transform)
         {
@@ -75,7 +76,7 @@ public sealed partial class CalligraphyPaintingWorld : MonoBehaviour
     }
     void BuildSupport()
     {
-        // No renderer: feet stay on the invisible plane, with the original landscape below.
+        // Only the player walks on this plane. The painted landscape sits just above the paper floor.
         void Box(string name,Vector3 position,Vector3 size)
         {
             var go=new GameObject(name);go.transform.SetParent(transform,false);go.transform.localPosition=position;
@@ -86,24 +87,6 @@ public sealed partial class CalligraphyPaintingWorld : MonoBehaviour
         {
             Box("Painting X boundary",new Vector3(side*radius,40*sizeMultiplier,0),new Vector3(1,108*sizeMultiplier,radius*2));
             Box("Painting Z boundary",new Vector3(0,40*sizeMultiplier,side*radius),new Vector3(radius*2,108*sizeMultiplier,1));
-        }
-    }
-    void BuildLowerGround()
-    {
-        // Re-render the original supporting mesh lower down; never move its collider or scene object.
-        var hits=Physics.RaycastAll(player.transform.position+Vector3.up*2,Vector3.down,8,~0,QueryTriggerInteraction.Ignore);
-        System.Array.Sort(hits,(a,b)=>a.distance.CompareTo(b.distance));
-        foreach(var hit in hits)
-        {
-            if(hit.collider.GetComponentInParent<IDamageable>()!=null || hit.normal.y<.5f)continue;
-            var mf=hit.collider.GetComponent<MeshFilter>();var source=hit.collider.GetComponent<MeshRenderer>();
-            if(mf && source && mf.sharedMesh)
-            {
-                var go=new GameObject("Original ground visible below the transparent support");go.transform.SetParent(transform,false);
-                go.transform.SetPositionAndRotation(mf.transform.position-Vector3.up*9,mf.transform.rotation);go.transform.localScale=mf.transform.lossyScale;
-                go.AddComponent<MeshFilter>().sharedMesh=mf.sharedMesh;go.AddComponent<MeshRenderer>().sharedMaterials=source.sharedMaterials;
-            }
-            break;
         }
     }
     void BuildHangingInk()
@@ -424,13 +407,11 @@ public sealed partial class CalligraphyPaintingWorld : MonoBehaviour
             StoryDialogue.Play(new[]{StoryDialogue.L("米格爾",player.transform,false,
                 "這……難道是領域嗎？",PlanetStory.PlayerColor)});
             int count=Mathf.Clamp(boss.paintingWorld.dragonCount,0,12);
-            Vector3 target=CalligraphyGeometry.Ground(player.transform.position,player.transform);
             for(int i=0;i<count;i++)
             {
-                float a=i*Mathf.PI*2/count;
-                Vector3 from=target+new Vector3(Mathf.Cos(a)*34.5f,7.5f+i%3*3,Mathf.Sin(a)*34.5f)*sizeMultiplier;
                 var go=new GameObject("Painting dragon "+(i+1));go.transform.SetParent(transform,false);
-                var dragon=go.AddComponent<CalligraphyInkDragon>();dragon.Initialize(ink,player,from,target,boss.paintingDragonScale,1+i*2.5f,false,boss.paintingDragonDamage,paintingOwner:this);dragon.chargeInterval=Mathf.Max(5f,count*2.5f);dragons.Add(dragon);
+                var dragon=go.AddComponent<CalligraphyInkDragon>();
+                dragon.InitializePainting(ink,player,this,i,count,boss.paintingDragonScale,boss.paintingDragonDamage);
             }
         }
         // Wait for a fully opaque outside frame, then remove the painting without a final pop.
@@ -457,7 +438,6 @@ public sealed partial class CalligraphyPaintingWorld : MonoBehaviour
     void OnDisable()
     {
         fallingInk?.Dispose();fallingInk=null;
-        CalligraphyInkDragon.ClearPainting(this);
         ReturnToEntry();
         if(worldCamera)worldCamera.farClipPlane=originalFarClip;
         owners.Remove(this);
