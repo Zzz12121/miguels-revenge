@@ -58,8 +58,12 @@ public class BossHealth : MonoBehaviour, IDamageable
     /// 跟 Invulnerable 分開：Invulnerable 由各個 Boss 的階段流程開關，兩邊不會互相蓋掉。
     /// </summary>
     public bool Untouchable { get; set; }
-    /// <summary>受到的傷害倍率（1 = 原本）。例：墨中故城對戰老頭時設成 1.2，玩家的普攻、技能、箭、毒全部 1.2 倍</summary>
+    /// <summary>受到的傷害倍率（1 = 原本）。例：墨中故城對戰老頭時設成 2，玩家的普攻、技能、箭、毒全部 2 倍</summary>
     public float DamageTakenMultiplier { get; set; } = 1f;
+    /// <summary>玩家的箭（含爆裂箭、箭毒）額外再乘的倍率（1 = 原本），乘在 DamageTakenMultiplier 之上。例：墨中故城對戰老頭時 1.8</summary>
+    public float ArrowDamageMultiplier { get; set; } = 1f;
+    /// <summary>射向 target 的箭要乘的倍率：不是 Boss 就是 1</summary>
+    public static float ArrowScale(IDamageable target) => target is BossHealth boss && boss != null ? boss.ArrowDamageMultiplier : 1f;
     /// <summary>這個目標現在是不是完全不能攻擊</summary>
     public static bool IsUntouchable(IDamageable target)
     {
