@@ -116,6 +116,19 @@ public sealed class ArrowPickup : MonoBehaviour
     /// <summary>現在地上有幾支撿得回來的箭</summary>
     public static int Count { get { all.RemoveAll(p => p == null); return all.Count; } }
 
+    /// <summary>重新開始：插著的、掉在地上的、還在飛的箭全部清掉</summary>
+    public static void ClearAll()
+    {
+        foreach (var a in FindObjectsByType<PlayerArrow>(FindObjectsInactive.Include))
+        {
+            var recover = a.GetComponent<ArrowRecover>();
+            if (recover != null) recover.noPickup = true;   // 刪掉時不要又在地上掉一支
+            Destroy(a.gameObject);
+        }
+        foreach (var p in all.ToArray()) if (p != null) Destroy(p.gameObject);
+        all.Clear();
+    }
+
     float bornAt;
     Transform player;
     float y0;
@@ -190,6 +203,12 @@ public sealed class ArrowPickup : MonoBehaviour
     /// <summary>箭的模型沿 +Z（飛的方向）；箭頭在前面</summary>
     static ArrowPickup Create(Vector3 pos, Quaternion rot)
     {
+        // 落在岸邊隱形牆外面的海裡（例如射中海上的黑龍）：人走不過去，讓海浪把箭沖回岸邊
+        if (InvisibleWallTrim.BeyondShore(pos, out var shore) && GroundBelow(shore, out var sand))
+        {
+            rot = Quaternion.LookRotation(new Vector3(Random.Range(-.4f, .4f), -1f, Random.Range(-.4f, .4f)));
+            pos = sand - rot * Vector3.forward * 0.3f;
+        }
         all.RemoveAll(x => x == null);
         if (all.Count >= MaxPickups) { Destroy(all[0].gameObject); all.RemoveAt(0); }
         var go = new GameObject("ArrowPickup");

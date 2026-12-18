@@ -34,7 +34,7 @@ public sealed partial class SpearArts : MonoBehaviour
     [Tooltip("釘槍亂拳：攻擊 → 格擋 → 攻擊，每兩下之間最多隔幾秒")]
     public float comboWindow = .7f;
     [Tooltip("冷卻時間（秒）：招式整段做完之後才開始算")]
-    public float chargeCooldown = 1.5f, pinCooldown = 5f;
+    public float chargeCooldown = 1.5f, pinCooldown = 6f;
 
     [Header("找目標")]
     public float chargeRadius = 10f;
@@ -133,6 +133,8 @@ public sealed partial class SpearArts : MonoBehaviour
         if (Playing) return;
         if (Time.timeScale <= 0f || GameUI.OverlayOpen || RangeInputSettings.InputBlocked || motor == null) { attackAt = blockAt = float.NegativeInfinity; return; }
         if (!Active) return;
+        // 剛彈反成功（或正在反擊）：這一下攻擊留給盾反（PlayerCombat），不要被釘槍亂拳、破陣突刺接走
+        if (combat != null && (combat.CounterReady || combat.IsShieldCountering)) { attackAt = blockAt = float.NegativeInfinity; return; }
         float now = Time.unscaledTime;
         if (InputBindings.Pressed(GameAction.Block))
             blockAt = now - attackAt <= comboWindow ? now : float.NegativeInfinity;

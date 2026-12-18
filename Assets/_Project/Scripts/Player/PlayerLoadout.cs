@@ -72,6 +72,7 @@ public class PlayerLoadout : MonoBehaviour
     {
         Current = WeaponLoadout.Greatsword;
         Arrows = MaxArrows;
+        restockPending = false;
         BowUnlocked = false;
         ReboundKick = 0f;
         Loose = default;
@@ -144,7 +145,23 @@ public class PlayerLoadout : MonoBehaviour
         lastMelee = melee == WeaponLoadout.BowKnife ? WeaponLoadout.Greatsword : melee;
         Current = current == WeaponLoadout.BowKnife && !bowUnlocked ? lastMelee : current;
         Arrows = arrows < 0 ? MaxArrows : Mathf.Clamp(arrows, 0, MaxArrows);
+        restockPending = false;   // 讀檔：照存檔裡的數量
         if (Instance != null) Instance.Apply();
+        Changed?.Invoke();
+    }
+
+    static bool restockPending;
+
+    /// <summary>重新開始（倒下重來、重新開始本關）：等玩家重生 / 場景重新載入好，箭補滿、之前射出去的箭全部清掉</summary>
+    public static void RestockOnRestart() => restockPending = true;
+
+    void Restock()
+    {
+        if (!restockPending) return;
+        restockPending = false;
+        ArrowPickup.ClearAll();
+        Arrows = MaxArrows;
+        Apply();   // 箭射完換成小刀的：換回弓
         Changed?.Invoke();
     }
 
@@ -231,7 +248,7 @@ public class PlayerLoadout : MonoBehaviour
 
     // 原本：判定中心在前方 1.3 m、半徑 1.4 m（最遠 2.7 m）
     static readonly Stats GreatswordStats = new Stats(1.25f, 1.15f, 1f, .6f);   // 揮砍傷害 ×0.6   // 前方 1.6 m、半徑 1.6 m：最遠約 3.2 m，比原本多 0.5 m
-    static readonly Stats KnifeStats = new Stats(0.72f, 0.75f, 0.6f, 0.7f);    // 最遠約 2 m；出手快 40%、每下傷害 70%
+    static readonly Stats KnifeStats = new Stats(0.72f, 0.75f, 0.6f, 0.42f);    // 最遠約 2 m；出手快 40%、每下傷害 42%（原本 70%，再 ×0.6）
     // time = 出手時間的倍率（相對大刀），乘在 PlayerCombat.attackSpeed（全部武器共用的攻擊速度，現在 1.3 倍）上面
     static readonly Stats SpearStats = new Stats(2.15f, 0.85f, 0.8f, 0.68f);   // 前方 2.8 m、半徑 1.2 m：1.6 ~ 4.0 m，左右窄；比大刀快 20%（再乘攻擊速度 1.3，約原本的 1.6 倍）、每下傷害 68%（原本 85%，普攻再 ×0.8）
 
@@ -353,12 +370,16 @@ public class PlayerLoadout : MonoBehaviour
     {
         if (Instance == this) Instance = null;
         if (guardHooked && combat != null) combat.OnSwordSidestep -= GuardPushed;
+        if (health != null) { health.OnDied -= RestockOnRestart; health.OnRespawned -= Restock; }
     }
 
     void Start()
     {
         boatLevel = FindFirstObjectByType<VikingBoat>() != null;
         Apply();
+        if (health == null) health = GetComponent<PlayerHealth>();
+        if (health != null) { health.OnDied += RestockOnRestart; health.OnRespawned += Restock; }
+        Restock();   // 倒下後重新載入場景的（孤島、道場）在這裡補
     }
 
     float baseHipSpread, baseArrowSpeed;
@@ -925,6 +946,14 @@ public class PlayerLoadout : MonoBehaviour
         return new SpearArtPose { weight = specialW, pull = specialPull, extend = specialExtend, raise = specialRaise, dir = dir };
     }
 
+    /// <summary>長槍的盾反：抬手時往後收，接著往正前方（轉向被彈開的敵人）刺到底，再收回架式</summary>
+    SpearArtPose CounterSpearPose()
+    {
+        combat.CounterPhase(out float pull, out float extend, out float fade);
+        float start = Mathf.Clamp01(Mathf.Max(pull, extend) * 3f);
+        return new SpearArtPose { weight = Mathf.Min(start, fade), pull = pull, extend = extend, raise = 0f, dir = (transform.forward - Vector3.up * 0.04f).normalized };
+    }
+
     /// <summary>手掌中心（手腕往手指方向 60%）：槍桿要穿過這裡，看起來才是握在手裡</summary>
     static Vector3 Palm(Transform wrist, Transform finger) => finger != null ? Vector3.Lerp(wrist.position, finger.position, 0.6f) : wrist.position;
 
@@ -945,6 +974,8 @@ public class PlayerLoadout : MonoBehaviour
         bool artOn = art.weight > 0.001f && melee == Melee.Spear;   // 長槍組合技：一定雙手拿著、照它要的姿勢
         // 長槍的空中攻擊、跳劈、衝刺斬：以前交給大刀的單手動作（看起來變成拿刀），現在一樣雙手拿槍，改成往下 / 往前刺
         if (!artOn && special && melee == Melee.Spear) { art = SpecialSpearPose(dt); artOn = true; }
+        // 盾反的反擊：身體照揮刀的動作，槍雙手往前一刺
+        else if (!artOn && combat.IsShieldCountering && melee == Melee.Spear) { art = CounterSpearPose(); artOn = art.weight > 0.001f; }
         else specialW = specialPull = specialExtend = specialRaise = 0f;
         // 槍離手（丟出去 / 插在敵人身上）、兩手都沒握著：手放開，照動畫擺
         bool looseFree = Loose.weight > 0.5f && Mathf.Max(Loose.rightGrab, Loose.leftGrab) < 0.5f;
@@ -1710,7 +1741,7 @@ public class PlayerLoadout : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             var h = aimHits[i];
-            if (h.collider.transform.IsChildOf(transform)) continue;
+            if (h.collider.transform.IsChildOf(transform) || ArrowPassThrough.On(h.collider)) continue;
             if (boat != null && h.collider.transform.IsChildOf(boat)) continue;
             if (h.distance < best) { best = h.distance; target = h.point; }
         }
@@ -1960,7 +1991,7 @@ public class PlayerLoadout : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             var h = aimHits[i];
-            if (h.collider.transform.IsChildOf(transform)) continue;
+            if (h.collider.transform.IsChildOf(transform) || ArrowPassThrough.On(h.collider)) continue;
             if (boat != null && h.collider.transform.IsChildOf(boat)) continue;
             if (h.distance < best) best = h.distance;
         }
@@ -2118,7 +2149,7 @@ public class PlayerLoadout : MonoBehaviour
     void OnGUI()
     {
         if (!boatLevel && !GameUI.OverlayOpen) DrawBowSkillNotice();
-        if (Current != WeaponLoadout.BowKnife || boatLevel || GameUI.OverlayOpen) return;
+        if (Current != WeaponLoadout.BowKnife || boatLevel || GameUI.OverlayOpen || CinematicView.Playing) return;   // 播動畫時藏起準心和箭數
         DrawAimRings();
         var hp = GetComponent<PlayerHealth>();
         if (hp != null && hp.IsDead) return;

@@ -377,7 +377,12 @@ public class GameManager : MonoBehaviour
     public void LoadLevel(string sceneName) => LoadScene(sceneName, true);
 
     /// <summary>重新開始目前這一關（玩家回到進關時的狀態）</summary>
-    public void ReloadLevel() => LoadScene(SceneManager.GetActiveScene().name, false);
+    public void ReloadLevel()
+    {
+        if (IsLoading) return;
+        PlayerLoadout.RestockOnRestart();   // 箭補滿
+        LoadScene(SceneManager.GetActiveScene().name, false);
+    }
 
     /// <param name="carryPlayer">true = 把現在玩家的狀態帶到新關卡；false = 沿用 levelEntryState</param>
     void LoadScene(string sceneName, bool carryPlayer)
@@ -749,6 +754,7 @@ public class GameManager : MonoBehaviour
     {
         if (IsLoading || string.IsNullOrEmpty(StoryStartScene)) return;
         levelEntryState = storyStartState;
+        PlayerLoadout.RestockOnRestart();   // 箭補滿
         LoadScene(StoryStartScene, false);
     }
 

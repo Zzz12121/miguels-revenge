@@ -51,6 +51,7 @@ public sealed partial class VoidRendSkillDemo
         if (c == null || c.isTrigger) return true;
         if (caster != null && c.transform.IsChildOf(caster)) return true;
         foreach (var v in liftedVictims) if (v.root && c.transform.IsChildOf(v.root)) return true;
+        if (ArrowPassThrough.IsMapEdge(c)) return false;   // 漁村岸邊的隱形牆：箭穿得過去，人不行
         if (c is CharacterController || ArrowPassThrough.On(c)) return true;
         var rb = c.attachedRigidbody;
         if (rb != null && !rb.isKinematic) return true;

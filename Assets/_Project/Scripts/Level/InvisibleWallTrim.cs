@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 漁村的兩組空氣牆改成跟看得到的東西一樣高（場景載入時自動改，不用重建場景；Builder 也改了，重建之後一樣）：
+/// 漁村的空氣牆改成跟看得到的東西一樣高（場景載入時自動改，不用重建場景；Builder 也改了，重建之後一樣）：
 ///
 ///   習武場（祠堂後面，TrainingYard）：四面的看不見的牆（Yard_North / East / West / SouthEast / SouthWest）原本 90 m 高，
 ///     跳不過、拉索也飛不進去；改成只到圍牆屋瓦的頂端（量圍牆模型的高度）：走路照樣被圍牆擋住，跳得過去、拉索飛得過去。
@@ -10,6 +10,9 @@ using UnityEngine.SceneManagement;
 ///
 ///   棧橋：兩側、盡頭的看不見的高牆（Pier_East / Pier_West / Pier_End）拿掉，棧橋邊緣沒有欄杆，走出去就掉進海裡。
 ///     掉進深水（比橋面低 2.2 m，還沒到摔死的高度 PlayerHealth.killY）就把人放回棧橋上離掉下去最近的地方（PierFallRescue）。
+///
+///   岸邊（Bounds/Shore_0～59，離海岸線 12 m、150 m 高）：還是擋著人，但箭、準心、鎖定、鏡頭都穿得過去（ArrowPassThrough），
+///     不然海上的黑龍射不到。箭落在牆外的海裡會被沖回岸邊（BeyondShore，ArrowPickup 用），撿得回來。
 /// </summary>
 public static class InvisibleWallTrim
 {
@@ -29,8 +32,43 @@ public static class InvisibleWallTrim
 
     static void Apply()
     {
+        OpenShore();
         TrimYard();
         TrimPier();
+    }
+
+    // ---------------- 岸邊 ----------------
+
+    const float ShoreWallOut = 12f;   // JapaneseVillageBuilder.WadingDepth：牆在海岸線外 12 m
+    static Transform shoreRoot;
+
+    /// <summary>岸邊的隱形牆：只擋人</summary>
+    static void OpenShore()
+    {
+        var bounds = GameObject.Find("Bounds");
+        if (bounds == null) return;
+        foreach (Transform t in bounds.transform)
+        {
+            if (!t.name.StartsWith("Shore_") || t.GetComponent<Collider>() == null) continue;
+            shoreRoot = bounds.transform;
+            var pass = t.GetComponent<ArrowPassThrough>();
+            if (pass == null) pass = t.gameObject.AddComponent<ArrowPassThrough>();
+            pass.mapEdge = true;
+        }
+    }
+
+    /// <summary>海岸線（跟 JapaneseVillageBuilder.ShoreZ 一樣）：z 小於這個值就是海</summary>
+    static float ShoreZ(float x) => -70f + 9f * Mathf.Sin(x * 0.018f + 0.6f) + 4f * Mathf.Sin(x * 0.05f + 1.1f);
+
+    /// <summary>at 在岸邊隱形牆外面的海裡（人走不到）：washed = 同一段海岸、水邊走得到的位置上方</summary>
+    public static bool BeyondShore(Vector3 at, out Vector3 washed)
+    {
+        washed = at;
+        if (shoreRoot == null || at.y > 0.3f) return false;   // 海面是 y = 0；棧橋、船上的不算
+        if (at.z > ShoreZ(at.x) - ShoreWallOut + 1f) return false;
+        float x = Mathf.Clamp(at.x, -165f, 165f);
+        washed = new Vector3(x, 1f, ShoreZ(x) - Random.Range(0.5f, 3f));
+        return true;
     }
 
     // ---------------- 習武場 ----------------

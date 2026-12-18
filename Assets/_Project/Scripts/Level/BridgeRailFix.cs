@@ -132,7 +132,13 @@ public static class BridgeRailFix
 /// </summary>
 public sealed class ArrowPassThrough : MonoBehaviour
 {
+    [Tooltip("整張地圖的邊界（漁村岸邊的隱形牆）：箭和鏡頭穿得過去，但玩家的招式不能帶著人飛到牆外")]
+    public bool mapEdge;
+
     public static bool On(Collider c) => c != null && c.GetComponent<ArrowPassThrough>() != null;
+
+    /// <summary>這是地圖的邊界：招式帶著玩家移動時還是要當成牆</summary>
+    public static bool IsMapEdge(Collider c) => c != null && c.TryGetComponent<ArrowPassThrough>(out var p) && p.mapEdge;
 }
 
 /// <summary>

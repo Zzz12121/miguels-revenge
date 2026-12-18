@@ -23,7 +23,7 @@ using UnityEngine.Playables;
 ///     EndAssault 飛回海上
 ///   最後一戰時可以打（ArmForBattle）：血量跟道士差不多（BossHealth，畫面上方有血條），身上沿著骨頭掛幾顆球形碰撞
 ///   （骨盆、背、胸、脖子、頭、尾巴）；在地上時近戰砍得到，飛在天上只有弓箭射得到（太高了刀砍不到）。
-///   剩兩成血時狂暴一次（BeginRage，FinalGathering.Rebound 叫）：前腳砸地 → 噴火，邊噴邊變大到 1.2 倍、補血；之後傷害再 ×1.2
+///   剩兩成血時狂暴一次（BeginRage，FinalGathering.Rebound 叫）：前腳砸地 → 咬起震出來的殭屍吞掉 → 噴火，邊噴邊變大到 1.2 倍、補血；之後傷害再 ×1.2
 ///   血量歸零：在天上就一路摔下來砸在地上，在地上就倒下（Death / DeathHitTheGround），不再起來
 ///   擺尾沒有現成的動畫，是在待機動畫上用程式只轉尾巴的骨頭（LateUpdate 每一節繞上方轉一點，越到尾巴尖轉越多），身體只微微扭一下
 ///
@@ -380,6 +380,19 @@ public sealed class VillageBlackDragon : MonoBehaviour
     /// <summary>噴火時脖子抬起幾度</summary>
     const float NeckUpAngle = 40f;
 
+    /// <summary>吃殭屍：幾隻、冒出來幾秒、仰頭、咬下去、叼起來吞掉各幾秒</summary>
+    const int MealCount = 3;
+    const float MealRise = 0.75f, BiteWind = 0.22f, BiteTime = 0.15f, SwallowTime = 0.62f;
+    sealed class Meal { public ZombieFisherman z; public float delay, age; public bool held; }
+    readonly System.Collections.Generic.List<Meal> meals = new System.Collections.Generic.List<Meal>();
+    Meal mouthful;          // 正咬在嘴裡的
+    Vector3 biteAt, mouthLocal;
+    float bite;             // 嘴往 biteAt 伸過去多少（0~1）
+    /// <summary>正在吃殭屍（過場的鏡頭切到頭旁邊）</summary>
+    public bool RageEating { get; private set; }
+
+    /// <summary>過場時身體往鏡頭那邊多轉幾度（BeginRage 之後設定；RageFacing 不變，鏡頭照它擺）</summary>
+    public float RageTurn;
     float growth = 1f, rear, rageShake, neckUp;
     bool rageRise;
     readonly System.Collections.Generic.List<Transform> spineChain = new System.Collections.Generic.List<Transform>();
@@ -429,8 +442,8 @@ public sealed class VillageBlackDragon : MonoBehaviour
         scripted = true;
         Busy = true;
         Raging = true;
-        RageFiring = false;
-        RageProgress = 0f;
+        RageFiring = RageEating = false;
+        RageProgress = RageTurn = 0f;
         if (graph.IsValid()) graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);   // 動畫自己照 RageDelta 推（Update）
         StartCoroutine(RageRun(target));
         return true;
@@ -441,9 +454,17 @@ public sealed class VillageBlackDragon : MonoBehaviour
     {
         if (!Raging) return;
         Raging = false;
-        rear = rageShake = neckUp = 0f;
+        rear = rageShake = neckUp = bite = 0f;
+        RageEating = false;
+        mouthful = null;
+        foreach (var m in meals) if (m.z != null) Destroy(m.z.gameObject);
+        meals.Clear();
         CombatVFX.UnscaledTime = false;
-        if (graph.IsValid()) graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+        if (graph.IsValid())
+        {
+            graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            graph.Play();   // 從 Manual 換回來不會自己繼續播：不叫的話動畫停格，擺尾的角度每一幀疊上去，整條龍捲成一團
+        }
     }
 
     /// <summary>做到一半的動作收掉：黑影、火、尾巴和身體的扭轉</summary>
@@ -501,10 +522,10 @@ public sealed class VillageBlackDragon : MonoBehaviour
             rear = flying ? 1f : s;
             Vector3 at = Vector3.Lerp(from, to, flying ? k * k : s);
             if (!flying) at.y = Mathf.Max(at.y, GroundAt(at).y + stand);
-            transform.SetPositionAndRotation(at, Quaternion.Euler(0f, Mathf.LerpAngle(yawFrom, yawTo, s), 0f));
+            transform.SetPositionAndRotation(at, Quaternion.Euler(0f, Mathf.LerpAngle(yawFrom, yawTo + RageTurn, s), 0f));
             yield return null;
         }
-        transform.SetPositionAndRotation(to, Quaternion.Euler(0f, yawTo, 0f));
+        transform.SetPositionAndRotation(to, Quaternion.Euler(0f, yawTo + RageTurn, 0f));
         rageRise = false;   // 之後後腳貼地
         rear = 1f;
         if (flying) { Stomp(transform.position - transform.forward * size * 0.2f, landRadius * 0.6f); rageShake = 0.35f; }
@@ -526,6 +547,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         Stomp(mid, landRadius * 1.5f);
         GameAudio.Play("SFX/roar_rock_crumble", mid, 1f, 0.5f, 0.03f, 0.7f, 250f);
         GameAudio.Play("SFX/rock_hit", mid, 1f, 0.4f, 0.03f, 0.7f, 250f);
+        ShakeOutMeals();
         for (float t = 0f; t < SlamPause; t += RageDelta)
         {
             rear = -0.1f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.35f));   // 砸下去那一下身體往下沉一點再彈回來
@@ -534,7 +556,10 @@ public sealed class VillageBlackDragon : MonoBehaviour
         }
         rear = 0f;
 
-        // 3. 張嘴蓄力，嘴邊冒火星
+        // 3. 把剛剛震出來的殭屍一隻一隻咬起來吞掉
+        yield return Devour();
+
+        // 4. 張嘴蓄力，嘴邊冒火星
         RageFiring = true;
         Play(Anim.Roar, 0.2f, true);
         Roar(0.55f, 1f);
@@ -546,7 +571,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
             yield return null;
         }
 
-        // 4. 往前上方噴火（越過玩家頭上，不燒人），邊噴邊變大，血條一起補
+        // 5. 往前上方噴火（越過玩家頭上，不燒人），邊噴邊變大，血條一起補
         Enraged = true;
         var holder = new GameObject("DragonFlameMouth").transform;
         holder.SetParent(transform, false);
@@ -601,6 +626,121 @@ public sealed class VillageBlackDragon : MonoBehaviour
         yield return TakeOff();
     }
 
+    /// <summary>砸地把埋在沙裡的殭屍震出來：龍頭前面一排（沒有殭屍的模型就沒有）</summary>
+    void ShakeOutMeals()
+    {
+        if (boneHead == null || neckChain.Count == 0 || !ZombieFisherman.Available) return;
+        Vector3 fwd = transform.forward, right = transform.right;
+        // 嘴：頭骨前面一點（頭朝前的時候量，之後跟著頭骨轉）
+        Vector3 mouth = boneHead.position + fwd * size * 0.05f;
+        mouthLocal = boneHead.InverseTransformPoint(mouth);
+        float ahead = Vector3.Dot(mouth - transform.position, fwd) - size * 0.015f;
+        for (int i = 0; i < MealCount; i++)
+        {
+            float side = i == 0 ? -1f : i == 1 ? 1f : 0f;   // 左、右、中間
+            Vector3 at = GroundAt(transform.position + fwd * (ahead - Mathf.Abs(side) * size * 0.03f) + right * side * size * 0.12f);
+            var z = ZombieFisherman.SpawnMeal(at, fwd + right * side * 0.3f);
+            if (z != null) meals.Add(new Meal { z = z, delay = i * 0.12f });
+        }
+    }
+
+    /// <summary>殭屍的動作（畫面暫停中）：冒出來、被叼在嘴裡</summary>
+    void TickMeals(float dt)
+    {
+        foreach (var m in meals)
+        {
+            if (m.z == null) continue;
+            m.age += dt;
+            m.z.MealTick(dt, Mathf.Clamp01((m.age - m.delay) / MealRise), m.held);
+        }
+    }
+
+    IEnumerator Devour()
+    {
+        if (meals.Count == 0) yield break;
+        RageEating = true;
+        for (float t = 0f; t < MealRise * 0.6f; t += RageDelta) yield return null;   // 等牠們都站起來
+        foreach (var m in meals)
+        {
+            if (m.z == null) continue;
+            float h = m.z.height;
+            biteAt = m.z.transform.position + Vector3.up * h * 0.6f;
+            // 仰頭
+            for (float t = 0f; t < BiteWind; t += RageDelta)
+            {
+                neckUp = 0.45f * Mathf.SmoothStep(0f, 1f, t / BiteWind);
+                yield return null;
+            }
+            // 咬下去
+            for (float t = 0f; t < BiteTime; t += RageDelta)
+            {
+                float k = Mathf.Clamp01(t / BiteTime);
+                bite = k * k;
+                neckUp = 0.45f * (1f - bite);
+                yield return null;
+            }
+            bite = 1f;
+            neckUp = 0f;
+            yield return null;
+            m.held = true;
+            mouthful = m;
+            rageShake = 0.3f;
+            GameAudio.Play("SFX/Gen/hit_heavy_" + Random.Range(1, 3), biteAt, 1f, 0.7f, 0.05f, 0.7f, 150f);
+            for (int i = 0; i < 6; i++) CombatVFX.Puff(biteAt + Random.insideUnitSphere * 0.6f, Random.insideUnitSphere + Vector3.up, new Color(0.12f, 0.2f, 0.16f));
+            // 叼起來甩一下，仰頭吞掉
+            for (float t = 0f; t < SwallowTime; t += RageDelta)
+            {
+                float k = Mathf.Clamp01(t / SwallowTime);
+                bite = 1f - Mathf.SmoothStep(0f, 1f, k / 0.45f);
+                neckUp = Mathf.SmoothStep(0f, 1f, k / 0.5f) * (1f - Mathf.SmoothStep(0f, 1f, (k - 0.8f) / 0.2f) * 0.6f);
+                rageShake = Mathf.MoveTowards(rageShake, 0f, RageDelta * 1.5f);
+                if (m.z != null)
+                {
+                    m.z.transform.localScale = Vector3.one * Mathf.Lerp(1f, 0.15f, Mathf.SmoothStep(0f, 1f, (k - 0.45f) / 0.35f));
+                    if (k > 0.82f)
+                    {
+                        Destroy(m.z.gameObject);
+                        m.z = null;
+                        mouthful = null;
+                        GameAudio.Play("SFX/Ink/ink_splash_s", boneHead.position, 0.9f, 0.5f, 0.05f, 0.7f, 120f);
+                        CombatVFX.Puff(boneHead.position, Vector3.up, new Color(0.05f, 0.04f, 0.06f));
+                    }
+                }
+                yield return null;
+            }
+            bite = 0f;
+            mouthful = null;
+        }
+        // 吞完：頭放回來
+        float up = neckUp;
+        for (float t = 0f; t < 0.2f; t += RageDelta) { neckUp = Mathf.Lerp(up, 0f, t / 0.2f); yield return null; }
+        neckUp = 0f;
+        meals.Clear();
+        RageEating = false;
+    }
+
+    /// <summary>脖子一節一節彎過去，讓嘴碰到 at；w = 彎多少（0~1）</summary>
+    void NeckReach(Vector3 at, float w)
+    {
+        int n = neckChain.Count;
+        if (w <= 0.001f || n == 0 || boneHead == null) return;
+        if (neckRest == null || neckRest.Length != n) neckRest = new Quaternion[n];
+        for (int i = 0; i < n; i++) neckRest[i] = neckChain[i].localRotation;
+        for (int pass = 0; pass < 6; pass++)
+            for (int i = n - 1; i >= 0; i--)
+            {
+                var b = neckChain[i];
+                Quaternion turn = Quaternion.FromToRotation(boneHead.TransformPoint(mouthLocal) - b.position, at - b.position);
+                b.rotation = Quaternion.RotateTowards(Quaternion.identity, turn, 10f) * b.rotation;
+            }
+        for (int i = 0; i < n; i++)
+        {
+            neckChain[i].localRotation = Quaternion.Slerp(neckRest[i], neckChain[i].localRotation, w);
+            bends.Add((neckChain[i], neckRest[i], neckChain[i].localRotation));
+        }
+    }
+    Quaternion[] neckRest;
+
     void AimRageFlame(Transform holder, float sweep)
     {
         Vector3 mouth = boneHead != null ? boneHead.position + transform.forward * size * 0.05f : transform.position + transform.forward * size * 0.3f;
@@ -625,13 +765,20 @@ public sealed class VillageBlackDragon : MonoBehaviour
         Vector3 right = transform.right;
         if (Mathf.Abs(rear) > 0.001f)
         {
-            foreach (var b in spineChain) b.rotation = Quaternion.AngleAxis(-RearAngle * rear / spineChain.Count, right) * b.rotation;
-            foreach (var b in neckChain) b.rotation = Quaternion.AngleAxis(RearAngle * 0.75f * rear / neckChain.Count, right) * b.rotation;
-            if (rear > 0f) foreach (var b in frontLegs) b.rotation = Quaternion.AngleAxis(-25f * rear, right) * b.rotation;
+            foreach (var b in spineChain) Bend(b, -RearAngle * rear / spineChain.Count, right);
+            foreach (var b in neckChain) Bend(b, RearAngle * 0.75f * rear / neckChain.Count, right);
+            if (rear > 0f) foreach (var b in frontLegs) Bend(b, -25f * rear, right);
         }
         // 噴火的時候脖子抬起來（怒吼的動畫頭會壓到地上，把整個身體頂起來）
-        if (neckUp > 0.001f) foreach (var b in neckChain) b.rotation = Quaternion.AngleAxis(-NeckUpAngle * neckUp / neckChain.Count, right) * b.rotation;
+        if (neckUp > 0.001f) foreach (var b in neckChain) Bend(b, -NeckUpAngle * neckUp / neckChain.Count, right);
         if (!rageRise) StickToGround(1f);
+        NeckReach(biteAt, bite);
+        if (mouthful != null && mouthful.z != null)
+        {
+            // 橫咬在嘴裡：腰在嘴的位置，頭腳往兩邊垂
+            Quaternion lie = Quaternion.LookRotation(Vector3.up, Vector3.Cross(Vector3.up, transform.forward)) * Quaternion.Euler(0f, 0f, 12f * Mathf.Sin(Time.unscaledTime * 18f));
+            mouthful.z.transform.SetPositionAndRotation(boneHead.TransformPoint(mouthLocal) - lie * Vector3.up * mouthful.z.height * 0.55f * mouthful.z.transform.localScale.x, lie);
+        }
     }
 
     void Animate(float dt)
@@ -664,6 +811,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
             float step = RageDelta;
             if (step > 0f) Animate(step);
             if (graph.IsValid()) graph.Evaluate(step);
+            TickMeals(step);
         }
         else if (dt > 0f) Animate(dt);
         // 這一戰結束了：慢慢縮回原本的大小
@@ -1174,7 +1322,8 @@ public sealed class VillageBlackDragon : MonoBehaviour
                 // 火裡的村民也被推開（跟尾巴一樣的事件，從嘴到火的盡頭）
                 TailSwept?.Invoke(mouth, mouth + dir * breathLength * 0.8f, 2.5f, dir * 6f + Vector3.up * 3f, -sweepId - 1000);
                 // 地上燒起來
-                if (Physics.Raycast(mouth, dir, out var hit, breathLength, ~0, QueryTriggerInteraction.Ignore) && hit.collider.GetComponentInParent<VillageBlackDragon>() == null)
+                if (Physics.Raycast(mouth, dir, out var hit, breathLength, ~0, QueryTriggerInteraction.Ignore) && hit.collider.GetComponentInParent<VillageBlackDragon>() == null
+                    && !ArrowPassThrough.On(hit.collider))   // 岸邊的隱形牆上不要冒火
                     CombatVFX.Puff(hit.point + Vector3.up * 0.2f, Vector3.up, new Color(1f, 0.45f, 0.1f), true);
             }
             StickToGround(Time.deltaTime);
@@ -1244,11 +1393,34 @@ public sealed class VillageBlackDragon : MonoBehaviour
     float tailSwing, bodyTwist;
     readonly System.Collections.Generic.List<Transform> tailChain = new System.Collections.Generic.List<Transform>();
 
+    // 疊在動畫上的彎曲：記下彎之前、之後的角度。動畫那一幀沒有更新（遊戲暫停、頓幀）時先還原再彎，不會越疊越多
+    readonly System.Collections.Generic.List<(Transform bone, Quaternion before, Quaternion after)> bends
+        = new System.Collections.Generic.List<(Transform, Quaternion, Quaternion)>();
+
+    /// <summary>骨頭繞世界的 axis 多轉 degrees 度（疊在動畫的姿勢上）</summary>
+    void Bend(Transform bone, float degrees, Vector3 axis)
+    {
+        Quaternion before = bone.localRotation;
+        bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
+        bends.Add((bone, before, bone.localRotation));
+    }
+
+    void UndoBends()
+    {
+        for (int i = bends.Count - 1; i >= 0; i--)
+        {
+            var (bone, before, after) = bends[i];
+            if (bone != null && bone.localRotation.Equals(after)) bone.localRotation = before;   // 動畫已經寫過新的姿勢就不用還原
+        }
+        bends.Clear();
+    }
+
     void LateUpdate()
     {
+        UndoBends();
         if (Raging) { RagePose(); return; }
         if (Mathf.Abs(bodyTwist) > 0.01f && boneChest != null)
-            boneChest.rotation = Quaternion.AngleAxis(bodyTwist, Vector3.up) * boneChest.rotation;
+            Bend(boneChest, bodyTwist, Vector3.up);
         if (Mathf.Abs(tailSwing) < 0.01f || tailChain.Count == 0) return;
         // 每一節都繞著世界的上方轉一點，從尾巴根到尾巴尖累加起來 = 整條往一邊捲；越到尾巴尖轉得越多（像鞭子）
         int n = tailChain.Count;
@@ -1256,7 +1428,7 @@ public sealed class VillageBlackDragon : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             float share = (i + 1) / sum;
-            tailChain[i].rotation = Quaternion.AngleAxis(tailSwing * share, Vector3.up) * tailChain[i].rotation;
+            Bend(tailChain[i], tailSwing * share, Vector3.up);
         }
     }
 
