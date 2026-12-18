@@ -186,6 +186,14 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         cc.enabled = false;
         SetFlash(false);
 
+        var carry = PlayerInkArts.DefeatRecoil(this);
+        if (carry.Travel.sqrMagnitude > 0.0001f) LastHitDirection = carry.Travel.normalized;
+        while (carry.Active)
+        {
+            transform.position += carry.AdvanceWithLift(Time.deltaTime);
+            yield return null;
+        }
+
         // 倒下的那一側懸空（被打出橋外 / 懸崖邊）：翻滾著掉下去
         if (rollOffLedges && TryFindLedge(out Vector3 fallDir))
         {

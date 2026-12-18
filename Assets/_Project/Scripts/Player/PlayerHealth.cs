@@ -9,7 +9,8 @@ using UnityEngine;
 [RequireComponent(typeof(ThirdPersonController))]
 public class PlayerHealth : MonoBehaviour
 {
-    public float maxHealth = 100f;
+    public const float BaseMaxHealth = 200f;
+    public float maxHealth = BaseMaxHealth;
     [Tooltip("受傷後的無敵時間 (秒)，避免同一招連續扣血")]
     public float invincibleTime = 0.1f;
     [Tooltip("一般受擊（站著被打出小硬直）之後的保護：到可以翻滾取消（ThirdPersonController.hitRollCancelAfter）之後再多這麼多秒都不會再被打到，" +

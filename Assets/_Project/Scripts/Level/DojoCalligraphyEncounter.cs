@@ -222,6 +222,7 @@ public sealed class DojoCalligraphyEncounter : MonoBehaviour
     }
     IEnumerator Cast(int index,bool melee=false)
     {
+        while(Alive&&Form.SwordReeling)yield return null;
         if(index==2 && melee && !Form.EncounterMeleeInRange){index=(rangedFallback++%2);melee=false;}
         if(!Alive)yield break;Phase=melee?"Brush melee":CalligraphyBossCombat.SkillNames[index];
         if(!Form.CastEncounterSkill(index,melee))yield break;
@@ -238,6 +239,7 @@ public sealed class DojoCalligraphyEncounter : MonoBehaviour
     public int SelectTeleportFollowup()=>Random.value<.5f?2:1;
     public IEnumerator TeleportBehindPlayer()
     {
+        while(Alive&&Form.SwordReeling)yield return null;
         if(!Alive)yield break;Phase="Ink teleport departure";
         Vector3 p=player.transform.position,back=-Flat(player.transform.forward).normalized;
         if(back.sqrMagnitude<.01f)back=Vector3.back;

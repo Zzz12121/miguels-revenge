@@ -278,7 +278,7 @@ public sealed class TutorialDirector : MonoBehaviour
                 ? $"{InputBindings.PadName("leftShoulder")}＋{InputBindings.PadName("rightShoulder")} 選取後放開 → 按住 {InputBindings.PadName("leftShoulder")} 蓄滿 → {InputBindings.PadName("rightShoulder")} 出招"
                 : "按住 1 蓄滿 → 瞄準敵人 → 按滑鼠左鍵");
         AddSkill("技能 2　流影・踏風回斬", GameAction.Skill2, DashKeys);
-        AddSkill("技能 3　墨蓮・回天劍環", GameAction.Skill3, () => $"面向敵人{Press(GameAction.Skill3)}，花瓣會自動合擊");
+        AddSkill("技能 3　墨蓮・回天劍環", GameAction.Skill3, LotusKeys);
         AddSkill("技能 4　天瀑・斷嶽", GameAction.Skill4, () => $"對準前方{Press(GameAction.Skill4)}，自動蓄勢重劈");
 
         Add("卷軸感應", () => $"看到右下卷軸發光時，按 {K(GameAction.UseScroll)} 展卷",
@@ -329,7 +329,17 @@ public sealed class TutorialDirector : MonoBehaviour
         if (arts && arts.Playing && arts.Motion == PlayerInkArts.Form.Return) return "回斬成功";
         if (arts && !arts.Playing && arts.Remaining(PlayerInkArts.Form.Dash) > 0)
             return $"等踏風亮起再試一次，斬出後再按 {key}";
-        return $"推左搖桿選方向，{Press(GameAction.Skill2)}突進，看到「回斬」時再按一次";
+        string direction = Pad ? "推左搖桿" : "用 WASD";
+        return $"{direction}選方向，{Press(GameAction.Skill2)}突進，看到「回斬」再按一次";
+    }
+
+    string LotusKeys()
+    {
+        var arts = player.GetComponent<PlayerInkArts>();
+        if (arts && arts.Playing && arts.Motion == PlayerInkArts.Form.Lotus) return "看花瓣向前合擊，把命中的敵人拉回";
+        float distance = Flat(enemy.transform.position - player.transform.position).magnitude;
+        string aim = distance < 3.5f ? "退幾步，對準騎士" : distance > 5.8f ? "靠近到約五公尺，對準騎士" : "對準騎士";
+        return $"{aim}，{Press(GameAction.Skill3)}讓花瓣合擊";
     }
 
     /// <summary>
@@ -346,8 +356,8 @@ public sealed class TutorialDirector : MonoBehaviour
     void AddSkill(string title, GameAction action, Func<string> keys) =>
         Add(title, keys, action switch
         {
-            GameAction.Skill2 => "消耗 3 格，回斬免費。普攻每次命中加 1 格，教學自動補滿。\n朝移動方向突進，打散沿途飛來的攻擊。前方斬擊能擊退老者。\n兩段都無敵、免控，命中能打斷起手。試著連出兩斬。",
-            GameAction.Skill3 => "消耗 6 格。普攻每次命中加 1 格，教學自動補滿。\n五瓣護身，碰到的飛行攻擊和追擊蝙蝠會被打散。\n施放時無敵、免控。命中可斷起手，最後合擊把目標稍微拉近。",
+            GameAction.Skill2 => "消耗 3 格，回斬免費。普攻每次命中加 1 格，教學自動補滿。\n踏風和回斬期間都無敵、免控，能打散沿途飛來的攻擊。\n斬中前方敵人就能擊飛，趁敵人起手時命中還能打斷出招。",
+            GameAction.Skill3 => "消耗 6 格。普攻每次命中加 1 格，教學自動補滿。\n施放時無敵、免控。五瓣旋轉護身，打散碰到的飛行攻擊與追擊蝙蝠。\n花瓣命中能打斷起手，最後向前合擊才會把敵人拉近。",
             GameAction.Skill4 => "消耗 10 格。普攻每次命中加 1 格，教學自動補滿。\n先重劈，再放出一道向前推進的劍氣。趁敵人收招時出手。\n全程免控，仍會受傷。留足血量，收招前可翻滾離開。",
             _ => "消耗 10 格。普攻每次命中加 1 格，教學自動補滿。\n蓄滿後讓準心對準敵人再出招，瞬身連斬選中的目標。\n提前放開蓄力鍵會取消，不扣格。技能命中不會回格。"
         }, () => SkillDone(action),

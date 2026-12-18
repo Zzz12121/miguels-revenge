@@ -153,6 +153,7 @@ public sealed partial class CalligraphyBrushPresentation : MonoBehaviour
         if(swingClock>=0) { swingClock+=Time.deltaTime; if(swingClock>2.1f) swingClock=-1; }
         Swinging=swingClock>=0 || combatWeight>.1f;
     }
+    internal float SwordLift {get;set;}
     float struckAt=-1f, struckPower, struckTwist;
     Vector3 give;
     internal void YieldToCut(Vector3 direction,bool heavy,float hand)
@@ -231,6 +232,12 @@ public sealed partial class CalligraphyBrushPresentation : MonoBehaviour
         if(combatWeight>0 && combatStroke>=4)SpecialPose(neutral,ref center,ref rotation);
         CutReaction();
         brushPivot.SetPositionAndRotation(transform.TransformPoint(center),transform.rotation*rotation);
+        if(SwordLift>0 && !useAvatarBrushTarget && !InkboundFinale.InSequence)
+        {
+            var rise=Vector3.up*SwordLift;
+            visual.position+=rise;
+            if(!brushPivot.IsChildOf(visual))brushPivot.position+=rise;
+        }
         if(combatWeight>0 && (combatStroke==11 || combatStroke==15))
         {
             float open=Mathf.SmoothStep(0,1,combatPhase/.4f);

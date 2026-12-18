@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Independent damage receiver. Dodge decoys never attack; combat doubles take five distinct hits.</summary>
-public sealed class CalligraphyClone : MonoBehaviour,IDamageable
+public sealed class CalligraphyClone : MonoBehaviour,IDamageable, ISwordArtTarget
 {
     public bool combatClone;
     public int hitsRemaining=5;
@@ -15,6 +15,15 @@ public sealed class CalligraphyClone : MonoBehaviour,IDamageable
     readonly HashSet<long> seen=new();
     float born,fadeStarted,attackClock,emissionClock;
     bool dissolving,hitInSwing;
+    SwordArtRecoil recoil;
+    void ISwordArtTarget.ReceiveSwordArt(Vector3 delta, float lift)
+    {
+        if(!combatClone||dissolving)return;
+        attackClock=0;
+        hitInSwing=false;
+        if(brush)brush.ClearCombatPose();
+        recoil.Begin(delta,lift);
+    }
     Vector3 previousTip;
     CalligraphyBossCombat.MeleeSettings settings=new();
     public bool IsFlanking {get;private set;}
@@ -74,6 +83,7 @@ public sealed class CalligraphyClone : MonoBehaviour,IDamageable
     {
         if(dissolving)return;
         dissolving=true;fadeStarted=Time.time;
+        if(brush)brush.SwordLift=0;
         foreach(var c in GetComponentsInChildren<Collider>())c.enabled=false;
         if(brush)brush.ClearCombatPose();
         if(ink)ink.Burst(transform.position+Vector3.up,1.2f,16);
@@ -87,6 +97,14 @@ public sealed class CalligraphyClone : MonoBehaviour,IDamageable
         foreach(var r in renderers)if(r)CalligraphyGeometry.Tint(r,new Color(.003f,.006f,.009f),appear*.58f,Mathf.Max(dissolve,(1-appear)*.8f));
         if(dissolve>=1){Destroy(gameObject);return;}
         if(dissolving || !combatClone || !player || player.IsDead || CalligraphyPaintingWorld.BlocksTether)return;
+        if(recoil.Active)
+        {
+            var step=recoil.Advance(Time.deltaTime);
+            var goal=CalligraphyGeometry.Ground(transform.position+step,transform);
+            if(Mathf.Abs(goal.y-transform.position.y)<.45f)transform.position=goal;
+            if(brush){brush.SwordLift=recoil.Height;previousTip=brush.brushTip.position;}
+            return;
+        }
         if(IsFlanking){UpdateFlank();return;}
         Vector3 direction=player.transform.position-transform.position;direction.y=0;
         if(direction.sqrMagnitude>.01f)transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),220*Time.deltaTime);

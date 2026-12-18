@@ -115,6 +115,11 @@ public sealed partial class CalligraphyBossCombat : MonoBehaviour,IDamageable
     void Update()
     {
         if(dying){UpdateDeath();return;}
+        if(SwordReeling&&(!player||player.IsDead))
+        {
+            recoil=default;
+            if(brush)brush.SwordLift=0;
+        }
         if(!Active || !player || player.IsDead || Time.deltaTime<=0)return;
         if(SwordReeling)
         {
@@ -303,7 +308,8 @@ public sealed partial class CalligraphyBossCombat : MonoBehaviour,IDamageable
     }
     public void CancelCast()
     {
-        recoilTime=0;
+        recoil=default;
+        if(brush)brush.SwordLift=0;
         if(TownArts)TownArts.Abort();
         CancelProximityWave();nextProximityWave=Time.time+2;
         if(avatarUltimate){avatarUltimate.Cleanup();Destroy(avatarUltimate.gameObject);avatarUltimate=null;}

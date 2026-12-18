@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>Range-only damage receiver. Deliberately has no enemy AI or outgoing attacks.</summary>
 [DisallowMultipleComponent]
-public sealed class CalligraphyPracticeTarget : MonoBehaviour, IDamageable
+public sealed class CalligraphyPracticeTarget : MonoBehaviour, IDamageable, ISwordArtTarget
 {
     public float DamageTaken { get; private set; }
     [Min(1)] public float maximumHealth = 5000f;
@@ -10,6 +10,14 @@ public sealed class CalligraphyPracticeTarget : MonoBehaviour, IDamageable
     public float Health { get; private set; }
     float lastDamage = float.NegativeInfinity;
     float barHeight = 2.5f;
+    SwordArtRecoil recoil;
+    VoidRendMovingTarget patrol;
+    void ISwordArtTarget.ReceiveSwordArt(Vector3 delta, float lift)
+    {
+        if (TryGetComponent<TetherThrownMotion>(out var tether) && tether.IsActive) return;
+        patrol = GetComponent<VoidRendMovingTarget>();
+        recoil.Begin(delta, lift);
+    }
     void Awake()
     {
         Health = maximumHealth;
@@ -19,6 +27,10 @@ public sealed class CalligraphyPracticeTarget : MonoBehaviour, IDamageable
     void Update()
     {
         if (Time.time - lastDamage >= resetAfterSeconds) Health = maximumHealth;
+        if (!recoil.Active) return;
+        Vector3 step = recoil.AdvanceWithLift(Time.deltaTime);
+        transform.position += step;
+        if (patrol) patrol.OffsetRoute(step);
     }
     void OnGUI()
     {

@@ -10,7 +10,7 @@ using UnityEngine;
 /// 動作：Animator 的狀態 Locomotion（平常：空手站 / 走路）、Combat（架勢 / 走 / 跑）、Attack1、Attack2、Block、Jump、InAir。
 /// </summary>
 [DisallowMultipleComponent]
-public class MonkSparring : MonoBehaviour, IDamageable
+public class MonkSparring : MonoBehaviour, IDamageable, ISwordArtTarget
 {
     public Animator animator;
     public int roundsRequired = 5;
@@ -176,6 +176,12 @@ public class MonkSparring : MonoBehaviour, IDamageable
         GameAudio.Play("SFX/RPG/metalLatch", transform.position, 0.9f, 1f, 0f, 1f, 40f);
     }
 
+    SwordArtRecoil swordRecoil;
+    void ISwordArtTarget.ReceiveSwordArt(Vector3 delta, float lift)
+    {
+        if (Fighting && !InQinggong) swordRecoil.Begin(delta, lift);
+    }
+
     void Update()
     {
         if (!Appeared) return;
@@ -201,6 +207,11 @@ public class MonkSparring : MonoBehaviour, IDamageable
             Vector3 left = arenaCenter - transform.position;
             left.y = 0f;
             if (left.sqrMagnitude < 0.04f) Arrived = true;
+        }
+        else if (swordRecoil.Active && !InQinggong)
+        {
+            MoveTo(transform.position + swordRecoil.Advance(Time.deltaTime));
+            transform.position += Vector3.up * swordRecoil.Height;
         }
         else if (InQinggong)
         {

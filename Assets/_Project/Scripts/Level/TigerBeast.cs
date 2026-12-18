@@ -15,7 +15,7 @@ using UnityEngine;
 /// 不會死。模型是 Tripo 的四足骨架（沒有動畫），所有動作都是在 LateUpdate 用程式擺骨頭：
 /// 每幀先把骨頭放回原本的姿勢，再依狀態疊上走路 / 奔跑的步伐、趴下、吼叫、飛撲、揮爪。
 /// </summary>
-public class TigerBeast : MonoBehaviour, IDamageable
+public class TigerBeast : MonoBehaviour, IDamageable, ISwordArtTarget
 {
     [Header("模型")]
     [Tooltip("模型的根（骨頭都在底下）")]
@@ -365,8 +365,18 @@ public class TigerBeast : MonoBehaviour, IDamageable
         ThirdPersonCamera.ShakeMain(0.25f, 0.9f);
     }
 
+    SwordArtRecoil swordRecoil;
+    void ISwordArtTarget.ReceiveSwordArt(Vector3 delta, float lift)
+    {
+        if (Current is not (State.Chase or State.Windup or State.Swipe or State.Recover)) return;
+        swordRecoil.Begin(delta, lift);
+        recoverDur = .42f;
+        SetState(State.Recover);
+    }
+
     void StartFlee()
     {
+        swordRecoil = default;
         SetState(State.Fleeing);
         StoryProgress.Set(CycleFlag);
         GameAudio.Play("SFX/dragon_roar", transform.position, 1f, 0.72f, 0f, 1f, 80f);
@@ -578,7 +588,12 @@ public class TigerBeast : MonoBehaviour, IDamageable
                 break;
         }
 
-        if (Current != State.Pounce) SnapToGround(dt * 12f);
+        if (swordRecoil.Active)
+        {
+            transform.position += swordRecoil.Advance(dt);
+            SnapToGround(1f);
+        }
+        else if (Current != State.Pounce) SnapToGround(dt * 12f);
         // 步伐照實際的移動走：往前、橫著走、原地轉身都會踏步（轉身時前腳和後腳往相反的方向挪）
         Vector3 delta = transform.position - lastPos;
         delta.y = 0f;
@@ -799,6 +814,7 @@ public class TigerBeast : MonoBehaviour, IDamageable
             if (swipeW > 0.001f && paw >= 0 && paw < 2) plantW[paw] *= 1f - Mathf.SmoothStep(0f, 1f, swipeW);
             PlantFeet(plantW, up, fwd);
         }
+        model.position += up * swordRecoil.Height;
     }
 
     readonly float[] plantW = new float[4];

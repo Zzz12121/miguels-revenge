@@ -10,6 +10,7 @@ public class PlayerState
 {
     public float health;
     public float maxHealth;
+    public float baseMaxHealth;
     public float walkSpeed;
     public float sprintSpeed;
     public float damageMultiplier;
@@ -39,6 +40,7 @@ public class PlayerState
         if (hp != null)
         {
             s.maxHealth = hp.maxHealth;
+            s.baseMaxHealth = PlayerHealth.BaseMaxHealth;
             s.health = hp.IsDead ? hp.maxHealth : hp.Health;
         }
         var ctrl = player.GetComponent<ThirdPersonController>();
@@ -85,7 +87,12 @@ public class PlayerState
         if (player == null) return;
 
         var hp = player.GetComponent<PlayerHealth>();
-        if (hp != null && maxHealth > 0f) hp.SetHealth(maxHealth, health > 0f ? health : maxHealth);
+        if (hp != null && maxHealth > 0f)
+        {
+            // 舊存檔的基礎生命是 100。保留剩餘血量比例，換關時不重複加倍。
+            float scale = PlayerHealth.BaseMaxHealth / (baseMaxHealth > 0f ? baseMaxHealth : 100f);
+            hp.SetHealth(maxHealth * scale, (health > 0f ? health : maxHealth) * scale);
+        }
 
         var ctrl = player.GetComponent<ThirdPersonController>();
         if (ctrl != null && walkSpeed > 0f)

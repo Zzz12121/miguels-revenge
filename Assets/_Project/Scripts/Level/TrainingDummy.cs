@@ -8,7 +8,7 @@ using UnityEngine;
 /// 動作：Animator 播待機 / 走路（參數 Speed），推擊、受擊、鞠躬在 LateUpdate 用程式擺骨頭疊上去。
 /// </summary>
 [DisallowMultipleComponent]
-public class TrainingDummy : MonoBehaviour, IDamageable
+public class TrainingDummy : MonoBehaviour, IDamageable, ISwordArtTarget
 {
     [Header("過關")]
     public int hitsRequired = 6;
@@ -58,6 +58,12 @@ public class TrainingDummy : MonoBehaviour, IDamageable
     Quaternion homeRot;
     float groundY, phaseTime, cooldown, lastHit = float.NegativeInfinity, recoil, wakeT = -1f, bow;
     Vector3 fighterScale;
+    SwordArtRecoil swordRecoil;
+
+    void ISwordArtTarget.ReceiveSwordArt(Vector3 delta, float lift)
+    {
+        if (IsAwake && !Cleared) swordRecoil.Begin(delta, lift);
+    }
 
     Transform spine, armL, armR, foreL, foreR;
 
@@ -137,6 +143,7 @@ public class TrainingDummy : MonoBehaviour, IDamageable
     /// </summary>
     public void ResetDummy()
     {
+        swordRecoil = default;
         Hits = 0;
         IsAwake = false;
         phase = Phase.Idle;
@@ -188,7 +195,12 @@ public class TrainingDummy : MonoBehaviour, IDamageable
         }
 
         float speed = 0f;
-        if (player != null && !player.IsDead)
+        if (swordRecoil.Active)
+        {
+            MoveTo(transform.position + swordRecoil.Advance(Time.deltaTime));
+            transform.position += Vector3.up * swordRecoil.Height;
+        }
+        else if (player != null && !player.IsDead)
         {
             Vector3 toPlayer = player.transform.position - transform.position;
             toPlayer.y = 0f;
