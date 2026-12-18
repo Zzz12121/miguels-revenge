@@ -21,6 +21,7 @@ public static class InkboundTownJourney
     }
     public static void Carry(BossHealth health)
     {Register();Pending=true;MaximumHealth=health.maxHealth;RemainingHealth=Mathf.Max(1,health.Health);}
+    internal static void ClearCarry() => Pending=false;
     public static void Register()
     {
         var manager=GameManager.Instance;if(!manager||manager.FindLevel(Scene)!=null)return;

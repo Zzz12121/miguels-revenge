@@ -103,6 +103,12 @@ public class VillageReturn : MonoBehaviour
     {
         string scene = SceneManager.GetActiveScene().name;
         if (!InStoryScene(scene)) return;
+        if (SaveSystem.IsStageMode && scene == DojoGateArrival.DojoScene && GameManager.Instance)
+        {
+            player.respawnDelay = 60f;
+            StartCoroutine(RetryDojoStage(player));
+            return;
+        }
         if (scene == BridgeRestartScene)
         {
             // 霧海孤島：從吊橋上重新來過（不抬回村子、不 Game Over）
@@ -128,6 +134,16 @@ public class VillageReturn : MonoBehaviour
         // 不要在原地重生（PlayerHealth 在 OnDied 之後才讀 respawnDelay）：載入村子之前都不會復活
         player.respawnDelay = 60f;
         StartCoroutine(CarryBack());
+    }
+
+    // 跟孤島一樣由死亡畫面接載入畫面，避免站在已經關起來的道場大門外。
+    IEnumerator RetryDojoStage(PlayerHealth fallen)
+    {
+        carrying = true;
+        yield return WaitDeathScreen();
+        if (fallen && fallen.IsDead && SaveSystem.IsStageMode && GameManager.Instance)
+            GameManager.Instance.StartStageGame(DojoGateArrival.DojoScene);
+        carrying = false;
     }
 
     void OnPlayerRespawned()

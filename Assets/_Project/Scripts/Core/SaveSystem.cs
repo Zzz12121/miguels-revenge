@@ -184,10 +184,14 @@ public static class SaveSystem
     /// 不佔主畫面的三個存檔欄，主畫面也不會列出它；快速遊戲裡的自動存檔、暫停選單的存檔 / 讀檔都存在這裡
     /// </summary>
     public const int QuickSlot = SlotCount;
+    // 負數沒有存檔路徑。關卡模式不佔用正式欄位，也不覆蓋快速遊戲。
+    internal const int StageSlot = -2;
     public static bool IsQuickGame => ActiveSlot == QuickSlot;
+    public static bool IsStageMode => ActiveSlot == StageSlot;
+    public static bool FullLoadout => IsQuickGame || IsStageMode;
     const string LegacyFileName = "save.json";
 
-    /// <summary>現在用哪一個存檔欄位（0 ~ SlotCount-1）；-1 = 還沒選（例如編輯器裡直接從漁村按 Play），不存檔</summary>
+    /// <summary>一般欄位、快速遊戲專用欄，或不寫檔的 -1（未選擇）、StageSlot（關卡模式）。</summary>
     public static int ActiveSlot { get; set; } = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
