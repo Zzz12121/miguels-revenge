@@ -3,19 +3,22 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 自動存檔（不用在場景裡放東西，自動建立、跨場景存在）：
-///   - 跟村民 / 商人說完話（MerchantNPC 對話、商店關掉）→「和村長說完話」
-///   - 劇情對話播完（StoryDialogue）→「和○○說完話」
-///   - 一場戰鬥結束（CombatLog.Recorded：勝利 / 敗北 / 脫離；木人、過招這種練習不算）→「打倒了雙尾虎」「敗給了道場老師父」
-/// 都存到主畫面選的那一個存檔欄（GameManager.SaveGame，記下這次存檔的原因，主畫面選存檔時顯示「上次存檔」）。
-/// 等到可以安全存的時候才存：沒在載入、沒開選單、沒在對話 / 戰鬥 / 過場、玩家活著；中間換了場景就不存（進場景本來就會自動存）。
-/// 兩次自動存檔至少隔幾秒（連續觸發時只存最後一個原因）。存好時右下角淡淡顯示「已自動存檔」。
-/// 進場景的自動存檔、暫停選單的手動存檔照舊（GameManager）。
+/// 自動存檔（不用在場景裡放東西，自動建立、跨場景存在）。只有兩種時候會存：
+/// 一、打過一個階段，由那一關的程式呼叫 Request：
+///   - 村子的試煉通過、道場的門開了（DojoGate.Unlock）
+///   - 道場：玄清道人逃進畫裡（BossRematch.ElderFled）
+///   - 霧海孤島：打倒百足駭骨（BossRematch.CentipedeBeaten）
+///   - 畫中河鎮：打倒老者（InkboundFinale / CentipedeCredits 自己直接存，順序要跟片尾配合）
+///   - 海邊決戰：打倒黑龍 / 擊退屍潮（FinalGathering）
+/// 二、在漁村跟人說完話（村民 / 商人的對話、商店關掉、劇情對話播完）→「和村長說完話」，由這裡自己看。
+/// 其他都不存：進場景、漁村以外的對話、支線做完、放技能、一場架打完但階段還沒過、倒下；想隨時存用暫停選單的「存檔」。
+/// 存到主畫面選的那一個存檔欄（GameManager.SaveGame，記下這次存檔的原因，主畫面選存檔時顯示「上次存檔」）。
+/// 等到可以安全存的時候才存：沒在載入、沒開選單、沒在對話 / 戰鬥 / 過場、玩家活著。
+/// 還沒存到就換了場景：到了新場景再存，過關的進度才不會漏掉（回主選單就算了）。存好時右下角淡淡顯示「已自動存檔」。
 /// </summary>
 public class AutoSave : MonoBehaviour
 {
-    const float Delay = 0.6f;        // 觸發後等一下再存（對話的結果，例如給東西、開門，先做完）
-    const float MinInterval = 4f;    // 兩次自動存檔至少隔幾秒
+    const float Delay = 0.6f;        // 觸發後等一下再存（過關的結果，例如進度、開門，先做完）
 
     static AutoSave host;
 
@@ -32,12 +35,13 @@ public class AutoSave : MonoBehaviour
 
     readonly List<MerchantNPC> npcs = new List<MerchantNPC>();
     float npcsRefreshedAt = -10f;
-    MerchantNPC talking;
+    MerchantNPC talking;             // 漁村裡正在跟玩家說話的人
     bool storyWas;
     string storyOther;
 
-    string pending, pendingScene;
-    float pendingAt, lastSaveAt = -100f;
+    string pending;
+    bool pendingTalk;                // 等著存的是「說完話」（過關的比較重要，不會被它蓋掉）
+    float pendingAt;
     string shownReason;
     float shownAt = -100f;
     GUIStyle style;
@@ -46,13 +50,11 @@ public class AutoSave : MonoBehaviour
     {
         if (!host) host = this;
         SceneManager.sceneLoaded += OnSceneLoaded;
-        CombatLog.Recorded += OnFightRecorded;
     }
 
     void OnDisable()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
-        CombatLog.Recorded -= OnFightRecorded;
     }
 
     void OnSceneLoaded(Scene s, LoadSceneMode m)
@@ -61,32 +63,36 @@ public class AutoSave : MonoBehaviour
         npcsRefreshedAt = -10f;
         talking = null;
         storyWas = false;
-        pending = null;   // 換了場景：進場景本來就會存
+        storyOther = null;
+        if (pendingTalk) { pending = null; pendingTalk = false; }   // 說完話就離開漁村：不在別的場景存
+        if (pending == null) return;
+        var gm = GameManager.Instance;
+        if (gm == null || gm.FindLevel(s.name) == null) pending = null;   // 回主選單：這個存檔欄已經離開了
+        else pendingAt = Time.unscaledTime + Delay;
     }
 
-    /// <summary>要求存檔（等到可以安全存的時候）；連續要求的話用最後一個原因</summary>
+    /// <summary>打過一個階段了：要求存檔（等到可以安全存的時候）；連續要求的話用最後一個原因</summary>
     public static void Request(string reason)
     {
         if (host == null || string.IsNullOrEmpty(reason)) return;
         host.pending = reason;
-        host.pendingScene = SceneManager.GetActiveScene().name;
+        host.pendingTalk = false;
         host.pendingAt = Time.unscaledTime + Delay;
     }
 
-    void OnFightRecorded(CombatRecord r)
+    /// <summary>在漁村說完話了：已經有過關的存檔在等，就讓它存（進度是同一份）</summary>
+    void RequestTalk(string who)
     {
-        if (r == null || r.training || r.result == CombatLog.Practice) return;
-        // 不提打了幾個（「和道場老師父 ×3的戰鬥結束」→「和道場老師父的戰鬥結束」）
-        string who = string.IsNullOrEmpty(r.opponent) || r.opponent.StartsWith("（") ? null : CombatLog.PlainName(r.opponent);
-        string reason = r.result == CombatLog.Win ? (who != null ? $"打倒了{who}" : "打贏了一場戰鬥")
-                      : r.result == CombatLog.Loss ? (who != null ? $"敗給了{who}" : "倒下了")
-                      : (who != null ? $"和{who}的戰鬥結束" : "戰鬥結束");
-        Request(reason);
+        if (pending != null && !pendingTalk) return;
+        pending = !string.IsNullOrEmpty(who) ? $"和{who}說完話" : "劇情對話結束";
+        pendingTalk = true;
+        pendingAt = Time.unscaledTime + Delay;
     }
 
-    void Update()
+    /// <summary>漁村的對話：對話（含商店、選項）結束的那一刻要求存檔</summary>
+    void WatchVillageTalk()
     {
-        // 村民 / 商人的對話：對話（含商店、選項）結束的那一刻
+        if (SceneManager.GetActiveScene().name != VillageReturn.VillageScene) return;
         if (Time.unscaledTime - npcsRefreshedAt > 1f)
         {
             npcsRefreshedAt = Time.unscaledTime;
@@ -96,7 +102,7 @@ public class AutoSave : MonoBehaviour
         MerchantNPC now = null;
         foreach (var n in npcs)
             if (n != null && n.InConversation) { now = n; break; }
-        if (talking != null && now == null) Request($"和{NameOf(talking)}說完話");
+        if (talking != null && now == null) RequestTalk(!string.IsNullOrEmpty(talking.speakerName) ? talking.speakerName : talking.name);
         talking = now;
 
         // 劇情對話：記下對方是誰（右邊的人），播完的那一刻
@@ -108,31 +114,34 @@ public class AutoSave : MonoBehaviour
         }
         else if (storyWas)
         {
-            Request(!string.IsNullOrEmpty(storyOther) ? $"和{storyOther}說完話" : "劇情對話結束");
+            RequestTalk(storyOther);
             storyOther = null;
         }
         storyWas = story;
-
-        if (pending != null && Time.unscaledTime >= pendingAt && Time.unscaledTime - lastSaveAt >= MinInterval) TrySave();
     }
 
-    static string NameOf(MerchantNPC n) => !string.IsNullOrEmpty(n.speakerName) ? n.speakerName : n.name;
+    void Update()
+    {
+        WatchVillageTalk();
+        if (pending != null && Time.unscaledTime >= pendingAt) TrySave();
+    }
 
     void TrySave()
     {
         var gm = GameManager.Instance;
-        string scene = SceneManager.GetActiveScene().name;
-        if (scene != pendingScene) { pending = null; return; }
-        if (gm == null || SaveSystem.ActiveSlot < 0 || gm.FindLevel(scene) == null) { pending = null; return; }   // 沒選存檔欄、不是可以存檔的關卡
+        // 沒選存檔欄、不是可以存檔的關卡
+        if (gm == null || SaveSystem.ActiveSlot < 0 || gm.FindLevel(SceneManager.GetActiveScene().name) == null) { pending = null; return; }
         // 還不能存：等一下再試
+        pendingAt = Time.unscaledTime + 0.3f;
         if (gm.IsLoading || gm.IsOverlayOpen || gm.IsGameOver || gm.IsGameWon || Time.timeScale <= 0f) return;
-        if (StoryDialogue.Active || talking != null || VillageOpening.Active || PaintingSlideshow.Active || CombatLog.InFight) return;
+        if (StoryDialogue.Active || VillageOpening.Active || PaintingSlideshow.Active || CombatLog.InFight) return;
+        foreach (var n in FindObjectsByType<MerchantNPC>(FindObjectsSortMode.None)) if (n.InConversation) return;
         var hp = PlayerHealth.Find();
         if (hp == null || hp.IsDead) return;
 
         string reason = pending;
         pending = null;
-        lastSaveAt = Time.unscaledTime;
+        pendingTalk = false;
         if (gm.SaveGame(reason))
         {
             shownReason = reason;
@@ -140,7 +149,7 @@ public class AutoSave : MonoBehaviour
         }
     }
 
-    /// <summary>右下角淡淡的「已自動存檔　和村長說完話」</summary>
+    /// <summary>右下角淡淡的「已自動存檔　打倒了百足駭骨」</summary>
     void OnGUI()
     {
         float since = Time.unscaledTime - shownAt;

@@ -45,6 +45,7 @@ public sealed partial class PlayerInkArts
             }
             labelsAt=Time.unscaledTime+.57f;lastPad=pad;
         }
+        if(PaperHud){DrawPaperHud();return;}   // 跟道具格、卷軸同一套破紙（PlayerInkArts.PaperHud.cs）
         Color old=GUI.color;int depth=GUI.depth;
         GUI.depth=-52;
         float y=range?60:Mathf.Max(104,MoveCooldownHud.ScreenBottom+6);   // 放在武器招式（刺、釘…）的圓下面，不疊在一起

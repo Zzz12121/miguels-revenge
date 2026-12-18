@@ -5,6 +5,7 @@ using UnityEngine;
 /// 鐵匠鋪的武器升級（用打跑雙尾虎掉的虎皮、虎牙）：
 ///   - 升級過 = 背包裡 WeaponForged = 1（PlayerInventory，所以跟著換關卡、存檔）
 ///   - 傷害：大刀、小刀、長槍、弓箭都多 DamageBonus（PlayerLoadout.Apply 乘上 DamageScale）
+///   - DamageScale 也帶著全部武器的基本倍率 BaseWeaponDamage（×1.1，沒升級也有）：大刀、小刀、長槍的普攻與招式、弓箭
 ///   - 外觀：手上的武器微微發橘光（WeaponForgeGlow：武器表面多畫一層淡淡的橘色、外面一圈更淡的光暈，加一盞小小的橘色點光，慢慢呼吸）
 /// </summary>
 public static class WeaponForge
@@ -15,7 +16,10 @@ public static class WeaponForge
     public const int PeltCost = 1, FangCost = 2;
 
     public static bool Forged => VillageWallet.Get(ForgedKey) > 0;
-    public static float DamageScale => Forged ? 1f + DamageBonus : 1f;
+    /// <summary>全部武器（大刀、小刀、長槍、弓箭）的基本傷害倍率</summary>
+    public const float BaseWeaponDamage = 1.1f;
+    /// <summary>手上這組武器的傷害倍率：基本 ×1.1 × 鐵匠鋪升級 × 精熟度（WeaponMastery，每組武器各算各的）</summary>
+    public static float DamageScale => BaseWeaponDamage * (Forged ? 1f + DamageBonus : 1f) * WeaponMastery.CurrentScale;
     public static bool HasMaterials => VillageWallet.Get(TigerLoot.PeltKey) >= PeltCost && VillageWallet.Get(TigerLoot.FangKey) >= FangCost;
 
     /// <summary>扣材料、升級，套到現在的武器上；材料不夠或已經升級過回傳 false</summary>
@@ -30,6 +34,19 @@ public static class WeaponForge
         PlayerLoadout.Refresh();
         return true;
     }
+}
+
+/// <summary>
+/// 各武器招式的平衡倍率，全部集中在這裡調（普攻不受影響；弓的普攻在 BowCombatRules.NormalArrowScale）。
+/// </summary>
+public static class WeaponSkillBalance
+{
+    /// <summary>刀劍的全部招式：技能 1 虛空連斬、技能 2~4、跳劈、盾滑、幻影突進。弓大招照「還沒乘這個」的劍大招算，不跟著變</summary>
+    public const float Sword = 0.8f;
+    /// <summary>長槍大招「燃槍處刑」</summary>
+    public const float SpearUltimate = 0.8f;
+    /// <summary>長槍的一般招式：破陣突刺、釘槍亂拳</summary>
+    public const float SpearSkill = 1.1f;
 }
 
 /// <summary>

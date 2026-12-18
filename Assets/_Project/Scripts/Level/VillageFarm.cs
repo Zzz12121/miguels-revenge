@@ -970,7 +970,6 @@ public sealed class VillageFarm : MonoBehaviour
         VillageWallet.Add(VillageWallet.CoinKey, HarvestReward);
         GameAudio.Play("SFX/RPG/handleCoins", t.at, 0.8f, 1f, 0.05f, 0.5f);
         ItemToast.Show("錢", HarvestReward, $"老農夫的謝禮　持有 {VillageWallet.Coins} 文", "文");
-        AutoSave.Request("幫老農夫收完了菜");
     }
 
     void Plant(Target t)
@@ -986,6 +985,5 @@ public sealed class VillageFarm : MonoBehaviour
         plantDone = true;
         VillageWallet.Add(VillageWallet.HerbKey, PlantReward);
         ItemToast.Show("草藥", PlantReward, $"農婦在田埂邊摘的艾草　持有 {VillageWallet.Get(VillageWallet.HerbKey)}");
-        AutoSave.Request("幫農婦插完了秧");
     }
 }

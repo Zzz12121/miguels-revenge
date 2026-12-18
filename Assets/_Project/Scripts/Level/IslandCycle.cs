@@ -211,7 +211,6 @@ public sealed class IslandCycle : MonoBehaviour
     {
         StoryProgress.Set(BossRematch.IslandCheckpointFlag);   // 回來時從檢查點開始
         BossRematch.ArriveAtPier = true;
-        GameManager.NextArrivalEvent = "從霧海孤島坐船回到漁村";
         var gm = GameManager.Instance;
         if (gm != null) gm.LoadLevel(VillageReturn.VillageScene);
         else UnityEngine.SceneManagement.SceneManager.LoadScene(VillageReturn.VillageScene);

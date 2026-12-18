@@ -50,7 +50,7 @@ public sealed partial class VoidRendSkillDemo
         if (CalligraphyAttackContext.Evades(owner.transform, calligraphyCast, calligraphySkill)) return 0f;
         float dealt;
         using (CalligraphyAttackContext.Enter(calligraphyCast, calligraphySkill, ++calligraphyHit))
-            dealt = SkillDamageCap.Deal(this, damageable, amount, point);
+            dealt = SkillDamageCap.Deal(this, damageable, amount * WeaponSkillBalance.SpearUltimate, point);
         if (dealt > 0f) PadRumble.Hit(.8f);
         return dealt;
     }

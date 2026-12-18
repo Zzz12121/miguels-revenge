@@ -942,7 +942,8 @@ public sealed class EnergyTetherSkill : MonoBehaviour
                 ? "已鎖定：任意位置按住左鍵甩動後放開　滾輪↑ 拉自己／↓ 拉目標"
                 : "第一次左鍵只鎖定目標　游標移到左右邊緣可轉視角";
         // 跟選單、拿到物品的提示同一塊布：字自動變成墨色的標楷體（圖載不到時是深色面板）
-        var hintRect = new Rect(Screen.width * .5f - 270f, Screen.height - 92f, 540f, 42f);
+        // 放在畫面上方：下方是 Boss 血條和對話框，提示會被蓋住
+        var hintRect = new Rect(Screen.width * .5f - 270f, 18f, 540f, 42f);
         using (GameUI.PaperPanel(hintRect))
             GUI.Label(hintRect, text, style);
     }

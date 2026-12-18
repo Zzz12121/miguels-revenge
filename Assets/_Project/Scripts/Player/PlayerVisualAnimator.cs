@@ -438,7 +438,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
         if (health != null)
         {
             // 拉弓瞄準時被打不打斷（和以前的聖騎士一樣）
-            bool aimingBow = combat != null && combat.bowMode && overriding;
+            bool aimingBow = combat != null && combat.bowMode && (overriding || combat.IsAimingBow);
             if (!health.IsDead && health.Health < previousHealth && !aimingBow && health.LastHitFlinches) PlayHitReaction();
             previousHealth = health.Health;
         }
@@ -552,6 +552,7 @@ public sealed class PlayerVisualAnimator : MonoBehaviour
     void UpdateIdleCycle(float speed, bool grounded)
     {
         if (SlashAge < CurrentSlash.Total + .3f || (controller != null && controller.IsRolling)) return;
+        if (combat != null && combat.IsAimingBow) { ScheduleNextIdle(1f); return; }   // 拉弓瞄準中不換成東張西望的待機
         if (!grounded || speed > 0.035f || Time.unscaledTime < nextIdleChange) return;
         AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
         if (lockAnimActive || current.shortNameHash == LockMoveStateHash) { ScheduleNextIdle(1f); return; }

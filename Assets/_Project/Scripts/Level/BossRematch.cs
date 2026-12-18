@@ -18,6 +18,7 @@ using UnityEngine.SceneManagement;
 ///     五個人都找過一遍就到海邊集合，打最後一戰的第一場（FinalGathering）
 ///   - 村民的閒聊、分享道人往事的對話庫（VillageChatter）
 ///   - 每打完一輪，三場 Boss 下次生命 +30%、打到玩家的傷害 +15%（PlayerHealth.IncomingDamageScale，只在 Boss 的場景）
+///   - 打倒畫中的道士時，這一戰用過的武器各多一次磨練，回村找女鐵匠提升精熟度（WeaponMastery）
 ///   - 打完過一輪之後可以找僧侶修行：沙漠能力植物的同一套選項（UpgradePlant 的選單），每打完一輪多兩次修行
 /// </summary>
 public static class BossRematch
@@ -132,6 +133,7 @@ public static class BossRematch
     {
         StoryProgress.Current.centipedeWins = CentipedeWins + 1;
         if (Step == 1) StoryProgress.Current.cycleStep = 2;
+        AutoSave.Request("打倒了百足駭骨");
     }
 
     /// <summary>畫中的道士倒下：照順序打過來的話算一輪。回傳有沒有算</summary>
@@ -391,10 +393,15 @@ public sealed class BossRematchScene : MonoBehaviour
     public static void Announce(string boss, int cycles) =>
         VictoryBanner.ShowSmall($"再戰　{boss}", $"第 {cycles + 1} 輪　生命 ×{BossRematch.HealthScale(cycles):0.0#}　傷害 ×{BossRematch.DamageScale(cycles):0.0#}", BannerColor);
 
+    /// <summary>這一戰打傷過老者的武器：過關時各多一次磨練（WeaponMastery）</summary>
+    readonly HashSet<WeaponLoadout> usedWeapons = new HashSet<WeaponLoadout>();
+    void MarkWeaponUsed(float damage) { if (damage > 0f) usedWeapons.Add(PlayerLoadout.Current); }
+
     void TownDefeated()
     {
         if (counted) return;
         counted = true;
+        foreach (var w in usedWeapons) WeaponMastery.AddClear(w);
         bool cycle = BossRematch.TownElderBeaten();
         // 剛打完第 3 輪：片尾之前，道士決定帶大家去打最後一戰
         if (cycle && BossRematch.Cycles == BossRematch.FinalCycles) CentipedeCredits.BeforeTownCredits = Decision;
@@ -408,7 +415,6 @@ public sealed class BossRematchScene : MonoBehaviour
         bool done = false;
         StoryDialogue.Play(BossCycleStory.Lines(BossCycleStory.Decision(), p != null ? p.transform : null, elder, BossCycleStory.TownElder), () => done = true, autoplay:true);
         while (!done) yield return null;
-        AutoSave.Request("玄清道人決定帶大家出海");
     }
 
     IEnumerator Start()
@@ -425,6 +431,7 @@ public sealed class BossRematchScene : MonoBehaviour
             if (encounter != null && encounter.Health != null)
             {
                 townHealth = encounter.Health;
+                townHealth.OnDamaged += MarkWeaponUsed;   // 要在 OnDied 之前記
                 townHealth.OnDied += TownDefeated;
                 if (townHealth.IsDead) TownDefeated();
             }
@@ -571,12 +578,11 @@ public sealed class BossRematchScene : MonoBehaviour
         while (!done) yield return null;
         if (!chose) yield break;
         StoryProgress.Current.lessonsLearned++;
-        AutoSave.Request("跟僧侶修行");
     }
 
     void OnDestroy()
     {
         if (dojoBoss != null) dojoBoss.OnFightStarted -= DojoFightStarted;
-        if (townHealth != null) townHealth.OnDied -= TownDefeated;
+        if (townHealth != null) { townHealth.OnDied -= TownDefeated; townHealth.OnDamaged -= MarkWeaponUsed; }
     }
 }

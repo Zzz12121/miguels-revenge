@@ -10,11 +10,11 @@ using UnityEngine.UI;
 ///     有存檔 = LoadSavedGame()（接著存檔的進度）。StartNewGame() 從第一關沙漠開始，Game Over / 通關的重新開始用
 ///   - 記住關卡順序：星球 →（傳送門）→ 維京村莊 →（搭船）→ 地下城（Boss，最後一關）
 ///   - 另一條主線（storyLevels）：漁村 ↔ 道場。跟上面一樣可以暫停（存檔 / 讀檔 / 設定 / 重新開始本關）、
-///     換場景時帶著玩家的狀態（血量、背包、錢、造型）、進場景時自動存檔；但不算進「下一關」的順序、沒有關卡標題和轉場動畫
+///     換場景時帶著玩家的狀態（血量、背包、錢、造型）；但不算進「下一關」的順序、沒有關卡標題和轉場動畫
 ///   - 傳送門 / 船抵達終點時呼叫 LoadNextLevel() 或 LoadLevel("場景名")
 ///   - 換場景時畫面淡出淡入，進入新關卡會顯示關卡名稱
 ///   - 換到下一關時玩家的血量、能力升級、背包會帶過去（PlayerState）；重新開始本關會回到進關時的狀態
-///   - 存檔（SaveSystem，三個欄位）：進入每一關自動存檔到選的那一欄，暫停選單可以手動存檔 / 讀檔；劇情進度（StoryProgress）一起存
+///   - 存檔（SaveSystem，三個欄位）：打過一個階段、在漁村說完話時自動存檔到選的那一欄（AutoSave），暫停選單可以手動存檔，讀檔從主選單選存檔欄；劇情進度（StoryProgress）一起存
 ///   - 玩家有 maxLives 條命：倒下時扣一條命並在這一關最近碰過的檢查點復活；命用完 → Game Over 畫面幾秒後自動從第一關起點重來（命和時間重算）
 ///   - 打倒最後一關的 Boss（或在最後一關呼叫 LoadNextLevel）→ 通關畫面
 ///   - 通關畫面有「重新開始」「回主選單」按鈕；遊戲中按 Esc 開暫停選單
@@ -81,10 +81,6 @@ public class GameManager : MonoBehaviour
     [Header("全破")]
     public string gameClearTitle = "ALL CLEAR";
     public string gameClearSubtitle = "感謝遊玩";
-
-    [Header("存檔")]
-    [Tooltip("進入每一關時自動存檔")]
-    public bool autoSaveOnLevelStart = true;
 
     /// <summary>正在換場景（傳送門用來避免重複觸發）</summary>
     public bool IsLoading { get; private set; }
@@ -217,7 +213,7 @@ public class GameManager : MonoBehaviour
         Lives = maxLives;
         PlayTime = 0f;
         levelEntryState = storyStartState = null;
-        savedSpotScene = NextArrivalEvent = null;
+        savedSpotScene = null;
         VillageOpening.Pending = false;
         DojoGateArrival.Pending = false;
         ApothecaryPotionGift.Pending = false;
@@ -239,11 +235,6 @@ public class GameManager : MonoBehaviour
     }
 
     // ================= 存檔 / 讀檔 =================
-
-    /// <summary>
-    /// 下一次進場景的自動存檔要記的原因（例如「打倒百足，回到漁村」「倒下後被抬回漁村」）；沒設的話是「來到漁村」這種。用一次就清掉
-    /// </summary>
-    public static string NextArrivalEvent;
 
     /// <summary>存檔：目前這一關 + 命 + 時間 + 玩家現在的狀態 + 劇情進度；reason = 這次為什麼存（主畫面選存檔時顯示「上次存檔」）</summary>
     public bool SaveGame(string reason = null)
@@ -289,7 +280,7 @@ public class GameManager : MonoBehaviour
 
     /// <summary>
     /// 主選單選了一個存檔欄位、按「開始遊戲」：這一欄有存檔就接著玩，空的就開新遊戲（從漁村開始、播開場）。
-    /// 之後自動存檔、暫停選單的存檔 / 讀檔都用這一欄
+    /// 之後自動存檔、暫停選單的存檔都用這一欄
     /// </summary>
     public void StartSlot(int slot)
     {
@@ -531,12 +522,6 @@ public class GameManager : MonoBehaviour
             // 讀檔：回到存檔時站的地方（只有這一次；之後重新挑戰、換場景照原本的出生點）
             if (savedSpotScene == sceneName) PlaceAtSavedSpot();
             savedSpotScene = null;
-            if (autoSaveOnLevelStart)
-            {
-                var arrived = FindLevel(sceneName);
-                SaveGame(!string.IsNullOrEmpty(NextArrivalEvent) ? NextArrivalEvent : $"來到{arrived.title}");
-            }
-            NextArrivalEvent = null;
         }
 
         if (travel && transition != null) yield return transition.End();
@@ -804,7 +789,7 @@ public class GameManager : MonoBehaviour
                 ("繼續", Resume),
                 ("重新開始教學", StartTutorial),
                 ("回主選單", GoToMainMenu),
-                ("設定", OpenSettings),   // 放第四個：關掉設定後的游標會回到 Button_3
+                ("設定", OpenSettings),
                 ("結束新手教學", EndTutorial));
             IsPaused = true;
             return;
@@ -830,7 +815,6 @@ public class GameManager : MonoBehaviour
             OpenOverlay("暫　停", new Color(0.17f, 0.11f, 0.065f), (FindLevel(SceneManager.GetActiveScene().name)?.title ?? "") + SlotLabel,
                 ("繼續遊戲", Resume),
                 ("存檔", OnSaveClicked),
-                ("讀取存檔", OnLoadClicked),
                 ("設定", OpenSettings),
                 ("從漁村重新開始", RestartStory),
                 ("回主選單", GoToMainMenu));
@@ -841,7 +825,6 @@ public class GameManager : MonoBehaviour
         OpenOverlay("PAUSED", new Color(0.85f, 0.9f, 1f), "遊戲暫停",
             ("繼續遊戲", Resume),
             ("存檔", OnSaveClicked),
-            ("讀取存檔", OnLoadClicked),
             ("設定", OpenSettings),
             ("重新開始本關", ReloadLevel),
             ("回主選單", GoToMainMenu));
@@ -864,11 +847,11 @@ public class GameManager : MonoBehaviour
             return;
         }
         bool ok = SaveGame("手動存檔");
-        VictoryBanner.ShowSmall(ok ? $"已存檔（{SlotName(SaveSystem.ActiveSlot)}）" : "存檔失敗", ok ? "讀檔時會從這一關的起點開始" : "",
+        VictoryBanner.ShowSmall(ok ? $"已存檔（{SlotName(SaveSystem.ActiveSlot)}）" : "存檔失敗", ok ? "下次從主選單選這一欄就能接著玩" : "",
                                 ok ? new Color(0.6f, 1f, 0.7f) : new Color(1f, 0.5f, 0.45f));
     }
 
-    /// <summary>主畫面「讀取存檔」用的存檔欄名稱：「存檔一」「存檔二」「存檔三」</summary>
+    /// <summary>主畫面選存檔用的存檔欄名稱：「存檔一」「存檔二」「存檔三」</summary>
     public static string SlotName(int slot) => slot == SaveSystem.QuickSlot ? "快速遊戲存檔"
         : "存檔" + (slot switch { 0 => "一", 1 => "二", 2 => "三", _ => (slot + 1).ToString() });
     /// <summary>暫停選單副標後面接的「　存檔一」（沒選欄位時是空的）</summary>
@@ -879,20 +862,14 @@ public class GameManager : MonoBehaviour
     {
         if (overlay == null || ControlsSettingsMenu.IsOpen) return;
         var pauseMenu = overlay;
+        var settingsButton = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;   // 返回時游標回到「設定」
         pauseMenu.gameObject.SetActive(false);
         ControlsSettingsMenu.Open(transform, () =>
         {
             if (pauseMenu == null || overlay != pauseMenu) return;
             pauseMenu.gameObject.SetActive(true);
-            var settingsButton = pauseMenu.transform.Find("Button_3");
-            if (settingsButton != null) UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(settingsButton.gameObject);
+            if (settingsButton != null) UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(settingsButton);
         });
-    }
-
-    void OnLoadClicked()
-    {
-        if (!LoadSavedGame())
-            VictoryBanner.ShowSmall("沒有存檔", "", new Color(1f, 0.5f, 0.45f));
     }
 
     public void Resume()

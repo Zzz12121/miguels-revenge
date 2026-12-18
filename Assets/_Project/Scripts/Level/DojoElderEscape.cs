@@ -159,7 +159,10 @@ public sealed class DojoElderEscape : MonoBehaviour
         {
             bool speaking = t >= VoiceStart;
             if (speaking && subtitle == null)
+            {
                 voice = GameAudio.PlayAt(staggerVoice, pose.Focus, DialogueVoice.Volume, 1f, .15f, 28f);
+                if (voice) voice.volume = DialogueVoice.Volume;   // 台詞跟「對話」音量，不跟音效音量
+            }
             if (speaking) subtitle = t - VoiceStart < 1.26f ? "可……" : "可……可惡！";
             pose.Apply(Mathf.Clamp01(t / duration), 0f, speaking);
             Aim(closeShot + (center - closeShot).normalized * (.32f * t / duration), Vector3.Lerp(center, pose.Focus, .35f));

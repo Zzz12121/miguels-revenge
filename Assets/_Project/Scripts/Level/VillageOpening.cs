@@ -206,7 +206,6 @@ public class VillageOpening : MonoBehaviour
             if (titleWas && level != null && !string.IsNullOrEmpty(level.title)) VictoryBanner.ShowSmall(level.title, "", new Color(0.85f, 0.9f, 1f));
         }
         StoryProgress.Current.openingSeen = true;
-        if (gm != null) gm.SaveGame("在行商面前醒來");
         Destroy(gameObject, 0.1f);
     }
 

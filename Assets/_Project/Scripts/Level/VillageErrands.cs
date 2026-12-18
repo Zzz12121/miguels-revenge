@@ -209,7 +209,6 @@ public class ErrandRun : MonoBehaviour
                 if (parcel != null) parcel.SetActive(false);
                 GameAudio.Play("SFX/RPG/handleSmallLeather", pickupAt, 0.8f, 1f, 0.05f, 0.3f);
                 ItemToast.Show("跑腿的包裹", 0, $"送到海邊那排最西邊的房子，交給穿{ReceiverLook}衣服的人");
-                AutoSave.Request("拿到跑腿的包裹");
                 return new[] { $"送到海邊那排最西邊的房子，交給門口穿{ReceiverLook}衣服的那位就行了。路上小心！" };
             },
         };

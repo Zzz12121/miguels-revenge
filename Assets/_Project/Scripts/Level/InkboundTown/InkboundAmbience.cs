@@ -17,6 +17,7 @@ public sealed class InkboundAmbience : MonoBehaviour
             river.spatialBlend=1;river.minDistance=6;river.maxDistance=55;river.volume=.14f;river.Play();
         }
         bird=gameObject.AddComponent<AudioSource>();bird.spatialBlend=1;bird.minDistance=8;bird.maxDistance=90;
+        AudioVolumeSettings.FollowSfx(river);AudioVolumeSettings.FollowSfx(bird);
         next=Time.time+Random.Range(2,6);
     }
     void Update()

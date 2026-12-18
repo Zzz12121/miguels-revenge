@@ -193,6 +193,7 @@ public sealed class MoveCooldownHud : MonoBehaviour
         if (RangeInputSettings.IsRange(health)) return;   // 靶場不顯示（跟技能條一樣）
 
         if (Event.current.type != EventType.Repaint) return;
+        if (WeaponSkillGate.Holding == WeaponSkillGate.Weapon.Knife) return;   // 小刀沒有這兩格的招
         bool bowMode = BowMode, spear = !bowMode && SpearMode, chapter = InChapter;
         int[] iconIdx = bowMode ? BowIcons : spear ? SpearIcons : NormalIcons;
         bool pad = PadInput.UsingPadRecently;

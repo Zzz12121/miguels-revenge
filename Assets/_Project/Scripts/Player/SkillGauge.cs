@@ -79,7 +79,7 @@ public sealed class SkillGauge : MonoBehaviour
     /// <summary>這個技能現在能不能放（不受限制的場景永遠可以）。不行的話順便提示玩家（外框閃紅、輕震）</summary>
     public static bool TryBegin(Component caster)
     {
-        if (Exempt(caster) || Ready) return true;
+        if (Exempt(caster) || (Ready && WeaponSkillGate.HasUltimate)) return true;   // 小刀沒有大招
         Deny();
         return false;
     }
@@ -466,6 +466,7 @@ public static class SkillDamageCap
     public static float Deal(Object caster, IDamageable target, float amount, Vector3 point)
     {
         if (target == null || amount <= 0f || target.IsDead || BossHealth.IsUntouchable(target)) return 0f;
+        amount *= WeaponMastery.CurrentScale;   // 武器精熟度：技能也吃（傳進來的都是還沒乘過武器倍率的傷害）；強敵 30% 上限照舊
         var boss = Capped(target);
         if (boss != null && caster != null)
         {

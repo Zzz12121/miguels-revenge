@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// 暫停選單的「設定」畫面：選操作方式（自動 / 鍵盤滑鼠 / 手把）、鏡頭靈敏度、上下反轉，
+/// 暫停選單的「設定」畫面：選操作方式（自動 / 鍵盤滑鼠 / 手把）、鏡頭靈敏度、上下反轉、
+/// 音效、背景音樂、對話的音量（AudioVolumeSettings，調的時候馬上聽得到），
 /// 以及每個動作的按鍵（鍵盤滑鼠、手把各一份，點一下再按新的鍵）。設定存在 PlayerPrefs，下次開遊戲還在。
 /// 滑鼠點、鍵盤方向鍵 + Enter、手把十字鍵 / 左搖桿 + A 都能操作；Esc / 手把 B 返回。
 /// 外觀跟主畫面同一套（Resources/MainMenu 的圖，Art/MainMenu/make_settings_art.py 產生）：整個畫面寫在一張撕得破破爛爛的皮紙上，
@@ -37,7 +38,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
     readonly Dictionary<GameAction, Button> bindingButtons = new Dictionary<GameAction, Button>();
     readonly List<(InputScheme scheme, Button button)> schemeButtons = new List<(InputScheme, Button)>();
     Button keyboardTab, padTabButton, invertButton, rumbleButton, layoutButton;
-    Text lookValue, statusText;
+    Text lookValue, sfxValue, musicValue, voiceValue, statusText;
 
     static Color Selected => styled ? MenuSkin.ClothChosen : UIKit.TabOn;
     static Color Normal => styled ? MenuSkin.ClothNormal : UIKit.TabOff;
@@ -63,6 +64,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
     void Close()
     {
         closedFrame = Time.frameCount;
+        AudioVolumeSettings.StopSample();
         Destroy(gameObject);
         instance = null;
         onClose?.Invoke();
@@ -99,18 +101,23 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         AddScheme(InputScheme.Gamepad, "只用手把", new Vector2(360f, 345f), 240f);
 
         // 鏡頭
-        UIKit.Label("LookLabel", root, "鏡頭靈敏度", 30, Color.white, new Vector2(-560f, 278f), new Vector2(240f, 60f), TextAnchor.MiddleRight);
-        UIKit.Button("LookDown", root, "－", new Vector2(-380f, 278f), new Vector2(70f, 56f), () => ChangeLook(-.1f), 34);
-        lookValue = UIKit.Label("LookValue", root, "", 30, Color.white, new Vector2(-280f, 278f), new Vector2(120f, 56f));
-        UIKit.Button("LookUp", root, "＋", new Vector2(-180f, 278f), new Vector2(70f, 56f), () => ChangeLook(.1f), 34);
-        invertButton = UIKit.Button("Invert", root, "", new Vector2(120f, 278f), new Vector2(360f, 56f), ToggleInvert, 28);
-        rumbleButton = UIKit.Button("Rumble", root, "", new Vector2(480f, 278f), new Vector2(320f, 56f), ToggleRumble, 28);
+        UIKit.Label("LookLabel", root, "鏡頭靈敏度", 30, Color.white, new Vector2(-560f, 283f), new Vector2(240f, 60f), TextAnchor.MiddleRight);
+        UIKit.Button("LookDown", root, "－", new Vector2(-380f, 283f), new Vector2(70f, 56f), () => ChangeLook(-.1f), 34);
+        lookValue = UIKit.Label("LookValue", root, "", 30, Color.white, new Vector2(-280f, 283f), new Vector2(120f, 56f));
+        UIKit.Button("LookUp", root, "＋", new Vector2(-180f, 283f), new Vector2(70f, 56f), () => ChangeLook(.1f), 34);
+        invertButton = UIKit.Button("Invert", root, "", new Vector2(120f, 283f), new Vector2(360f, 56f), ToggleInvert, 28);
+        rumbleButton = UIKit.Button("Rumble", root, "", new Vector2(480f, 283f), new Vector2(320f, 56f), ToggleRumble, 28);
+
+        // 音量
+        sfxValue = AddVolume("Sfx", "音效", -440f, AudioVolumeSettings.StepSfx);
+        musicValue = AddVolume("Music", "背景音樂", -5f, AudioVolumeSettings.StepMusic);
+        voiceValue = AddVolume("Voice", "對話", 365f, AudioVolumeSettings.StepVoice);
 
         // 分頁
-        keyboardTab = UIKit.Button("TabKeyboard", root, "鍵盤滑鼠按鍵", new Vector2(-160f, 205f), new Vector2(300f, 60f), () => SetTab(false), 30);
-        padTabButton = UIKit.Button("TabPad", root, "手把按鍵", new Vector2(160f, 205f), new Vector2(300f, 60f), () => SetTab(true), 30);
+        keyboardTab = UIKit.Button("TabKeyboard", root, "鍵盤滑鼠按鍵", new Vector2(-160f, 155f), new Vector2(300f, 56f), () => SetTab(false), 30);
+        padTabButton = UIKit.Button("TabPad", root, "手把按鍵", new Vector2(160f, 155f), new Vector2(300f, 56f), () => SetTab(true), 30);
         // 手把配置：PS4 / Xbox 兩套預設按鍵（各自記住改過的鍵）
-        layoutButton = UIKit.Button("PadLayout", root, "", new Vector2(520f, 205f), new Vector2(330f, 60f), ToggleLayout, 28);
+        layoutButton = UIKit.Button("PadLayout", root, "", new Vector2(520f, 155f), new Vector2(330f, 56f), ToggleLayout, 28);
 
         // 按鍵列表：兩欄
         var actions = InputBindings.Visible;
@@ -119,9 +126,9 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         {
             var a = actions[i];
             int col = i / perColumn, row = i % perColumn;
-            // 動作變多時把行距縮小，最後一行不要壓到下面的狀態文字（y = -270）
-            float step = Mathf.Min(58f, 375f / Mathf.Max(1, perColumn - 1)), h = Mathf.Min(50f, step - 4f);
-            float x = col == 0 ? -430f : 430f, y = 135f - row * step;
+            // 動作變多時把行距縮小，最後一行不要壓到下面的狀態文字（y = -283）
+            float step = Mathf.Min(58f, 348f / Mathf.Max(1, perColumn - 1)), h = Mathf.Min(50f, step - 4f);
+            float x = col == 0 ? -430f : 430f, y = 95f - row * step;
             UIKit.Label("Label_" + a, root, InputBindings.Label(a), 26, new Color(0.9f, 0.92f, 1f), new Vector2(x - 150f, y),
                         new Vector2(320f, h), TextAnchor.MiddleRight);
             var b = UIKit.Button("Bind_" + a, root, "", new Vector2(x + 140f, y), new Vector2(240f, h), () => BeginListen(a), 26);
@@ -129,9 +136,9 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
             bindingTexts[a] = b.GetComponentInChildren<Text>();
         }
 
-        statusText = UIKit.Label("Status", root, "", 26, new Color(1f, 0.85f, 0.5f), new Vector2(0f, -270f), new Vector2(1400f, 44f));
+        statusText = UIKit.Label("Status", root, "", 26, new Color(1f, 0.85f, 0.5f), new Vector2(0f, -283f), new Vector2(1400f, 44f));
         UIKit.Label("Hint", root, "點一下按鍵後按下新的鍵即可更換；按到別的動作已經在用的鍵，兩個會互換。移動、轉鏡頭、暫停（Esc / Start）固定不能改",
-                    20, new Color(1f, 1f, 1f, 0.6f), new Vector2(0f, -310f), new Vector2(1500f, 36f));
+                    20, new Color(1f, 1f, 1f, 0.6f), new Vector2(0f, -320f), new Vector2(1500f, 36f));
         UIKit.Button("Reset", root, "恢復預設按鍵", new Vector2(-180f, -375f), new Vector2(320f, 62f), ResetCurrent, 30);
         var back = UIKit.Button("Back", root, "返回", new Vector2(180f, -375f), new Vector2(320f, 62f), Close, 30);
 
@@ -145,6 +152,17 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
 
         Refresh();
         EventSystem.current?.SetSelectedGameObject(back.gameObject);
+    }
+
+    /// <summary>一組音量：名稱、－、百分比、＋（x = 名稱的右緣；第一組對齊鏡頭靈敏度）</summary>
+    Text AddVolume(string id, string label, float x, Action<int> step)
+    {
+        const float y = 221f;
+        UIKit.Label(id + "Label", root, label, 30, Color.white, new Vector2(x - 80f, y), new Vector2(160f, 60f), TextAnchor.MiddleRight);
+        UIKit.Button(id + "Down", root, "－", new Vector2(x + 60f, y), new Vector2(70f, 56f), () => { step(-1); Refresh(); }, 34);
+        var value = UIKit.Label(id + "Value", root, "", 30, Color.white, new Vector2(x + 150f, y), new Vector2(110f, 56f));
+        UIKit.Button(id + "Up", root, "＋", new Vector2(x + 240f, y), new Vector2(70f, 56f), () => { step(1); Refresh(); }, 34);
+        return value;
     }
 
     void AddScheme(InputScheme scheme, string label, Vector2 pos, float width)
@@ -167,6 +185,9 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         Tint(keyboardTab, !padTab);
         Tint(padTabButton, padTab);
         lookValue.text = $"{InputBindings.LookSensitivity:0.0}x";
+        sfxValue.text = AudioVolumeSettings.SfxText;
+        musicValue.text = AudioVolumeSettings.MusicText;
+        voiceValue.text = AudioVolumeSettings.VoiceText;
         invertButton.GetComponentInChildren<Text>().text = "鏡頭上下反轉：" + (InputBindings.InvertY ? "開" : "關");
         rumbleButton.GetComponentInChildren<Text>().text = "手把震動：" + (InputBindings.RumbleEnabled ? "開" : "關");
         layoutButton.GetComponentInChildren<Text>().text = "手把配置：" + (InputBindings.Layout == PadLayout.Xbox ? "Xbox" : "PS4");

@@ -111,7 +111,7 @@ public sealed partial class VoidRendSkillDemo
         int n = Mathf.Max(1, volleyArrows);
         int sky = Mathf.Max(0, volleySkyArrows);
         float total = SwordUltimateDamagePerTarget * BowCombatRules.UltimateScale;   // 拿弓的大招傷害 = 劍大招 ×0.3（直射 + 流星雨合計）
-        float poisonDps = volleyPoisonSeconds > 0f ? total * volleyPoisonFraction / volleyPoisonSeconds : 0f;
+        float poisonDps = volleyPoisonSeconds > 0f ? total * volleyPoisonFraction / volleyPoisonSeconds * WeaponMastery.CurrentScale : 0f;   // 毒不經過 SkillDamageCap.Deal：精熟度在這裡乘
         Transform victim = VolleyTarget(BowCombat.LastAimPointOrAhead(), out Vector3 victimChest);
         if (victim != null) victimStartPos = victim.position;
         if (victim == null) sky = 0;   // 沒有敵人：流星雨沒東西可以砸，只直射

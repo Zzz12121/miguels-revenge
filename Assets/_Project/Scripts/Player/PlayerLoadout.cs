@@ -176,7 +176,8 @@ public class PlayerLoadout : MonoBehaviour
     {
         if (!BowUnlocked || boatLevel || Dead || GameUI.OverlayOpen || Cursor.lockState != CursorLockMode.Locked) return;
         if (!InputBindings.Pressed(GameAction.SwitchWeapon)) return;
-        if (combat.IsAttacking || combat.IsShieldCountering || (GetComponent<ThirdPersonController>()?.SwordFootwork ?? false)) return;   // 出招中不換，免得動作被切斷
+        if (combat.IsAttacking || combat.IsShieldCountering || (GetComponent<ThirdPersonController>()?.SwordFootwork ?? false)
+            || WeaponSkillGate.Busy(gameObject)) return;   // 出招、蓄力、瞄準中不換：動作不會被切斷，也不會拿別的武器放出這一招
         if (ToggleBow())
             GameAudio.Play("SFX/RPG/clothBelt2", transform.position, 0.7f, Current == WeaponLoadout.BowKnife ? 1.25f : 0.95f, 0.05f, 1f, 20f);
     }
@@ -343,6 +344,8 @@ public class PlayerLoadout : MonoBehaviour
     void Update()
     {
         TrackSpearFinisher();
+        if (shieldBow == null) shieldBow = GetComponent<PlayerShieldBowAnimator>();
+        if (shieldBow != null) shieldBow.keepLocomotionWhileAiming = managingBow && !boatLevel;   // 拉弓時維持平常的身高和走路動畫
         SnapBowDrawPose();
     }
 
@@ -447,6 +450,8 @@ public class PlayerLoadout : MonoBehaviour
     void OnBowShot()
     {
         if (!managingBow) return;
+        // 沒瞄準直接射：弓舉起來一下（平常的站立 / 走路動畫不變）
+        if (!combat.IsAimingBow && !boatLevel) hipShotUntil = Time.time + 0.35f;
         Arrows = Mathf.Max(0, Arrows - 1);
         if (Arrows == 0)
         {
@@ -1392,6 +1397,7 @@ public class PlayerLoadout : MonoBehaviour
     public static bool PreviewAimPose;
 
     float aimBlend;
+    float hipShotUntil = -1f;   // 沒瞄準直接射箭：弓舉到這個時間
     Transform leftHand;
 
     /// <summary>
@@ -1407,7 +1413,7 @@ public class PlayerLoadout : MonoBehaviour
             if (animator != null && animator.isHuman) leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
             if (leftHand == null) return;
         }
-        bool aiming = combat.IsAimingBow || PreviewAimPose;
+        bool aiming = combat.IsAimingBow || PreviewAimPose || Time.time < hipShotUntil;
         aimBlend = Mathf.MoveTowards(aimBlend, aiming ? 1f : 0f, Time.deltaTime * 8f);
         Vector3 up = Vector3.up, fwd = transform.forward, side = transform.right;
         var cam = Camera.main;
@@ -1892,7 +1898,7 @@ public class PlayerLoadout : MonoBehaviour
     /// <summary>瞄準時上半身側過來：兩肩的連線比瞄準方向往右轉到這個角度（度；0 = 正對目標，90 = 完全側身）</summary>
     const float AimStanceYaw = 32f;
     /// <summary>最多額外轉多少（動畫本來就有側身的話轉少一點）</summary>
-    const float AimStanceMaxTurn = 30f;
+    const float AimStanceMaxTurn = 50f;
     public float LastTorsoTurn { get; private set; }
 
     /// <summary>

@@ -165,7 +165,7 @@ public sealed class VillageStorm : MonoBehaviour
             var e = rain.emission;
             e.rateOverTime = 4200f * k;
         }
-        if (hiss != null) hiss.volume = 0.32f * k;
+        if (hiss != null) hiss.volume = 0.32f * k * GameAudio.SfxVolume;
 
         // 打雷：天空一閃，一兩秒後遠遠一聲悶響
         if (target > 0.5f && k > 0.6f && Time.time >= nextThunder)
