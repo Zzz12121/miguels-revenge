@@ -555,7 +555,7 @@ public static class BowCombatRules
     /// <summary>普通箭額外的倍率（目前不另外打折：一倍攻擊已經照揮砍算）</summary>
     public static float NormalArrowScale = 1f;
     /// <summary>連擊技每支箭是一倍攻擊的幾倍</summary>
-    public static float SkillScale = 1.6f;   // 一次三支合計 = 一倍攻擊 ×4.8：遠高於拉滿的普通箭（1.8 倍，還要蓄力 1.5 秒），但低於繞背斬（揮砍 ×7.2）
+    public static float SkillScale = 1.6f;   // 一次三支合計 = 一倍攻擊 ×4.8：遠高於拉滿的普通箭（1.5 倍，還要蓄力 1.5 秒），但低於繞背斬（揮砍 ×7.2）
 
     /// <summary>連擊技每支箭的傷害 = 弓箭一倍攻擊 × SkillScale（含鐵匠鋪升級、角色傷害倍率）</summary>
     public static float SkillArrowDamage(PlayerCombat combat) => PlayerLoadout.OneXArrowDamage(combat) * SkillScale;
