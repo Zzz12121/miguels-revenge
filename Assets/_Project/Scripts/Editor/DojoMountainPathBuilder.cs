@@ -20,7 +20,7 @@ using UnityEngine.Rendering;
 /// 對隊友正在改的道場場景影響最小。可重複執行（會覆蓋 Prefab 與地形資料，並重新放實例）。
 /// 也會把 ForestIsland 與道場場景加進 Build Settings（不改 GameManager 的關卡順序）。
 /// </summary>
-public static class DojoMountainPathBuilder
+public static partial class DojoMountainPathBuilder
 {
     const string Root = "Assets/_Project";
     public const string DojoScenePath = Root + "/Scenes/DojoArena_ArchitecturePreview.unity";
@@ -140,6 +140,7 @@ public static class DojoMountainPathBuilder
         BuildOffTrailMist(root.transform);
         BuildKillZone(root.transform);
         BuildBoundary(root.transform);
+        BuildCornerLandings(root.transform);   // 急彎改成平台（DojoMountainPathBuilder.CornerLandings.cs）
 
         var prefab = PrefabUtility.SaveAsPrefabAssetAndConnect(root, PrefabPath, InteractionMode.AutomatedAction);
         OpenEastGate();

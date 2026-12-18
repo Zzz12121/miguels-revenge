@@ -38,7 +38,7 @@ public class PlayerLoadout : MonoBehaviour
 {
     public const int MaxArrows = 100;   // 一開始給 100 支（原本 20）
     /// <summary>
-    /// 一支箭「一倍」的基本傷害 = 大刀揮砍的 0.8 倍（BowCombatRules.ArrowOfSlash）；拉弓的力道再乘 0.6 ~ 1.8 倍（ChargeTime 秒拉滿）。
+    /// 一支箭「一倍」的基本傷害 = 大刀揮砍的 0.8 倍（BowCombatRules.ArrowOfSlash）；拉弓的力道再乘 1.0 ~ 1.5 倍（ChargeTime 秒拉滿；沒瞄準直接射 1.0 倍）。
     /// 不含鐵匠鋪升級、角色傷害倍率
     /// </summary>
     float ArrowDamage => BowCombatRules.ArrowOfSlash * SlashBase(combat);
@@ -53,7 +53,7 @@ public class PlayerLoadout : MonoBehaviour
     public static float OneXArrowDamage(PlayerCombat c) => SlashDamage(c) * BowCombatRules.ArrowOfSlash;
     /// <summary>拉弓力道 0（剛搭上弦）→ 1（拉滿）的傷害倍率</summary>
     // 拉滿最多 1.8 倍（要蓄力 ChargeTime 秒）；弓的連擊技一次三支 ×1.6 合計還是比較痛
-    const float DrawDamageMin = 0.6f, DrawDamageMax = 1.8f;
+    const float DrawDamageMin = 1.0f, DrawDamageMax = 1.5f;   // 原本 0.6 ~ 1.8
 
     public static WeaponLoadout Current { get; private set; } = WeaponLoadout.Greatsword;
     public static int Arrows { get; private set; } = MaxArrows;
@@ -1630,7 +1630,7 @@ public class PlayerLoadout : MonoBehaviour
         if (q < 1f) fullDrawn = false;
         combat.hipFireSpread = HipSpread;
         combat.aimedSpread = Mathf.Lerp(WorstAimSpread, 0f, q);
-        // 傷害：拉越久越高（0.6 → 1.8 倍）；沒瞄準直接射 0.6 倍。鐵匠鋪升級過再多一點
+        // 傷害：拉越久越高（1.0 → 1.5 倍）；沒瞄準直接射 1.0 倍。鐵匠鋪升級過再多一點
         combat.arrowDamage = (aiming ? ArrowDamage * Mathf.Lerp(DrawDamageMin, DrawDamageMax, q) : ArrowDamage * DrawDamageMin) * WeaponForge.DamageScale;
         combat.arrowSpeed = baseArrowSpeed * (aiming ? Mathf.Lerp(0.75f, 1.3f, q) : 0.85f);
 
