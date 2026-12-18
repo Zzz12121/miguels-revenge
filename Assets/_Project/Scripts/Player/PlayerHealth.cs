@@ -9,7 +9,7 @@ using UnityEngine;
 [RequireComponent(typeof(ThirdPersonController))]
 public class PlayerHealth : MonoBehaviour
 {
-    public const float BaseMaxHealth = 200f;
+    public const float BaseMaxHealth = 140f;
     public float maxHealth = BaseMaxHealth;
     [Tooltip("受傷後的無敵時間 (秒)，避免同一招連續扣血")]
     public float invincibleTime = 0.1f;

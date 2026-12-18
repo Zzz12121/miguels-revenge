@@ -13,15 +13,24 @@ public sealed partial class InkboundFinale
 
     void Gather(float dt)
     {
-        if (Skipped) return;
+        if (Skipped)
+        {
+            Welcome?.DismissCat();
+            return;
+        }
         float film = FilmSeconds(Clock);
         if (!warned && film >= AlarmStart && film < AlarmEnd)
         {
             warned = true;
             DialogueVoice.PlayCue(painting.gameObject, ref speech, AlarmLine);
         }
-        if(practice||FarewellTime<1.215f)return;
-        Welcome??=new InkWelcome(Space);
+        if(practice||FarewellTime<=0)return;
+        if(Welcome==null)
+        {
+            Welcome=new InkWelcome(Space,shots.Eye);
+            if(townInk&&townInk.farewellCat)
+                Welcome.BringCat(townInk.farewellCat,hero.transform,painting);
+        }
         Welcome.Step(FarewellTime,dt);
         if (!congratulated && Welcome.VoiceAt >= 0f && FarewellTime >= Welcome.VoiceAt)
         {

@@ -9738,6 +9738,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InkboundTownInkSettings
   inkPlaybackSpeed: 0.7
+  farewellCat: {fileID: 6333089542381432738, guid: b4a4015b4803a454b99c210a6a199d13, type: 3}
   useProjectileHitEffect: 0
   volumeInk: 1
   inkDensity: 1

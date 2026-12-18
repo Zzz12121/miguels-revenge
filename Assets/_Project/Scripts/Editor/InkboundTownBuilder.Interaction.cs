@@ -70,6 +70,8 @@ public static partial class InkboundTownBuilder
     static void InstallV3PassableInteraction()
     {
         var settings=town.gameObject.AddComponent<InkboundTownInkSettings>();settings.inkPlaybackSpeed=.5f;
+        settings.farewellCat=UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/_Project/Prefabs/NPC/PF_BlackCat.prefab").GetComponent<BlackCatGreeter>();
         settings.passThroughInkMaterial=UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/VFX/Calligraphy/Materials/M_InkFluidRibbon.mat");
         foreach(var t in town.GetComponentsInChildren<Transform>(true))
         {

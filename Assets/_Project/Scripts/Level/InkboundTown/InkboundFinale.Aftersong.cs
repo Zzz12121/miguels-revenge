@@ -71,7 +71,9 @@ public sealed partial class InkWelcome
         foreach(var w in cast)
         {
             if(!w.started||!w.routine||!w.front)continue;
-            for(int i=0;i<19;i++)
+            // Keep the original particle budget when the street is crowded.
+            int step=Front>16?2:1;
+            for(int i=0;i<19;i+=step)
             {
                 float b=Mathf.Repeat(w.bias+i*.89139f,1);
                 float a=2.397f*i+6*w.bias;
