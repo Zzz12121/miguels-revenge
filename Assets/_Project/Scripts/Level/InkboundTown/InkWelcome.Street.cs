@@ -9,6 +9,7 @@ using Object=UnityEngine.Object;
 // the corners of their own route. Neither a NavMeshAgent nor a rigidbody is added to echo scenery.
 public sealed partial class InkWelcome:IDisposable
 {
+    const int CrowdSize=24;
     sealed class Walker
     {
         public NpcRoutine routine;
@@ -19,10 +20,11 @@ public sealed partial class InkWelcome:IDisposable
         public SkinnedMeshRenderer skin;
         public Mesh original;
         public Vector3[] route;
-        public Vector3 start,site,toward,rest,oldScale,serve;
+        public Vector3 start,site,toward,rest,oldScale,serve,home;
+        public Quaternion homeTurn;
         public int corner,beats;
         public float watch,walk,arrive=-1,clap=-1,rate,stride,bias,height,speed,distance,delay;
-        public bool started,front,first,hasExpression,hasCup;
+        public bool started,front,first,hasExpression,hasCup,fromLane;
         public Transform Root=>routine.transform;
         public Vector3 Here=>Root.position;
     }
@@ -63,7 +65,7 @@ public sealed partial class InkWelcome:IDisposable
         var w=cast[i];
         return $"{w.routine.name} {w.routine.animator.name} {w.start} -> {w.site} actual={w.Here} dist={w.distance:F2} start={w.watch:F2} arrived={w.arrive:F2} beats={w.beats} smile={w.hasExpression}";
     }
-    public InkWelcome(InkboundStage space)
+    public InkWelcome(InkboundStage space,Camera eye)
     {
         hero=space.User.Foot;
         forward=space.PlayerFace;
@@ -86,37 +88,81 @@ public sealed partial class InkWelcome:IDisposable
             list.Add(r);
         }
         list.Sort((a,b)=>(a.transform.position-hero).sqrMagnitude.CompareTo((b.transform.position-hero).sqrMagnitude));
+        var frame=eye?GeometryUtility.CalculateFrustumPlanes(eye):null;
+        int stationary=0;
         foreach(var r in list)
         {
             float d=(r.transform.position-hero).magnitude;
-            if(d>48||cast.Count>=32)break;
+            if(Front==CrowdSize)break;
             var w=new Walker{routine=r,life=r.GetComponent<InkboundResidentPhase>(),start=r.transform.position};
             w.site=w.start;
             w.bias=Mathf.Repeat(w.life.phase+cast.Count*.27183f,1);
-            w.front=Front<10&&d<21&&Route(w);
+            w.hasCup=w.life.cup&&w.life.cup.gameObject.activeSelf;
+            if(d<23)
+            {
+                w.front=Route(w);
+                if(!w.front&&stationary++>=8)continue;
+            }
+            else
+            {
+                // Borrow distant, unseen pedestrians when the scroll was opened on a quiet street.
+                // Both ends of this move must be outside the elder's last shot.
+                if(w.hasCup||r.SitWeight>.02f||frame==null||OnScreen(frame,w.start))continue;
+                if(!EnterFromLane(w,frame))break;
+                w.fromLane=w.front=true;
+            }
             if(w.front)Front++;
-            if(!w.front&&cast.Count>=22)continue;
             w.body=new InkArms(r.transform);
             w.skin=r.animator.GetComponentInChildren<SkinnedMeshRenderer>();
             w.chore=r.GetComponent<InkboundDailyLifeDetails>();
             w.chat=r.GetComponent<TalkGestures>();
-            w.hasCup=w.life.cup&&w.life.cup.gameObject.activeSelf;
-            w.watch=1.29f+.624f*w.bias+Mathf.Min(2.25f,d*.046f);
-            w.walk=w.watch+(w.routine.SitWeight>.16f||w.hasCup?.83f:.26f);
+            float wave=Front/(float)CrowdSize;
+            w.watch=w.fromLane?0:.05f+.34f*w.bias;
+            w.walk=w.watch+(r.SitWeight>.16f||w.hasCup?.83f:.18f)+.87f*wave+.38f*w.bias;
             w.rate=.356f+.154f*w.bias;
-            w.stride=Mathf.Min(1.97f,Mathf.Max(1.16f+.476f*w.bias,w.distance/6.39f));
+            w.stride=Mathf.Clamp(w.distance/(2.31f+.75f*wave),2.87f+.61f*w.bias,4.76f);
             w.height=Mathf.Clamp((r.animator.GetBoneTransform(HumanBodyBones.Head).position-
                 r.animator.GetBoneTransform(HumanBodyBones.Hips).position).magnitude*2.57f,1.23f,1.92f);
             cast.Add(w);
+            if(w.fromLane)Begin(w);
         }
+    }
+
+    static bool OnScreen(Plane[] frame,Vector3 point)=>
+        GeometryUtility.TestPlanesAABB(frame,new Bounds(point+Up, new Vector3(1.24f,2.3f,1.24f)));
+
+    bool EnterFromLane(Walker w,Plane[] frame)
+    {
+        // Prefer the inner row, alternating sides of the street. A lane is a straight,
+        // walkable run to an empty place, never a shortcut through a building.
+        foreach(var seat in sites)
+        {
+            if(cast.Exists(other=>Flat(other.site-seat).sqrMagnitude<1.039f))continue;
+            var outwards=Flat(seat-hero).normalized;
+            for(int attempt=0;attempt<4;attempt++)
+            {
+                float angle=attempt==0?0:attempt==1?37:attempt==2?-37:0;
+                float length=attempt==3?3.4f:5.6f+3.6f*w.bias;
+                var from=seat+Quaternion.AngleAxis(angle,Up)*outwards*length;
+                if(!stage.Across(seat,from,out var entry,.24f)||OnScreen(frame,entry)||
+                    cast.Exists(other=>Flat(other.start-entry).sqrMagnitude<1.44f))continue;
+                entry.y=Floor(entry);
+                w.home=w.start;w.homeTurn=w.Root.rotation;
+                w.start=entry;w.site=seat;w.distance=Vector3.Distance(entry,seat);
+                w.route=new[]{seat};
+                return true;
+            }
+        }
+        return false;
     }
 
     void Seats()
     {
-        // An inner arc and staggered second row. Keep a corridor on the camera side.
+        // Fill from the middle out, keeping the over-the-shoulder camera side open.
         for(int row=0;row<4;row++)
-        for(int i=0;i<21;i++)
+        for(int slot=0;slot<21;slot++)
         {
+            int i=10+((slot+1)/2)*(slot%2==0?1:-1);
             float a=(i-10)*.206f+.071f*Mathf.Sin(row*6.531f+i*3.932f);
             float reach=2.17f+row*1.01f+.235f*Mathf.Sin(i*1.54f+row*3.421f);
             var p=hero+Rotate(forward,right,a)*reach;
@@ -179,7 +225,7 @@ public sealed partial class InkWelcome:IDisposable
             w.distance+=Vector3.Distance(past,step);
             route.Add(step);past=step;
         }
-        if(w.distance>15.84f)return false;
+        if(w.distance>22.5f)return false;
         w.route=route.ToArray();
         w.site=bestPoint;
         return true;

@@ -16,6 +16,7 @@ public sealed partial class InkWelcome
     public void Step(float time,float dt)
     {
         if(dt<=0)return;
+        if(time>=13.95f)DismissCat();
         for(int i=0;i<cast.Count;i++)
         {
             Walker w=cast[i];
@@ -80,11 +81,10 @@ public sealed partial class InkWelcome
         float best=100;
         foreach(var w in cast)
         {
-            if(w==prior||!w.routine||!w.started||!w.body.Mapped)continue;
+            if(w==prior||!w.routine||w.arrive<0||!w.body.Mapped)continue;
             var spot=w.Here;
             if(!cutaway&&((spot-hero).sqrMagnitude>211||!stage.Clear(hero+Up*1.29f,spot+Up*1.32f,.138f)))continue;
-            if(cutaway&&w.arrive<0)continue;
-            float cost=Vector3.Distance(hero,spot)-(w.hasExpression?1.14f:0)+(w.arrive<0?5.68f:0)+
+            float cost=Vector3.Distance(hero,spot)-(w.hasExpression?1.14f:0)+
                 (w.front?0:1.26f)-.87f*Vector3.Dot(forward,Flat(spot-hero).normalized);
             if(prior!=null)
             {
@@ -101,7 +101,8 @@ public sealed partial class InkWelcome
         w.started=true;
         w.routine.Scripted=true;
         w.routine.ScriptedSpeed=0;
-        w.start=w.Here;
+        if(w.fromLane)w.Root.SetPositionAndRotation(w.start,Quaternion.LookRotation(Flat(w.site-w.start)));
+        else w.start=w.Here;
         if(w.hasCup)
         {
             w.serve=w.life.cup.position;
@@ -146,9 +147,9 @@ public sealed partial class InkWelcome
         Vector3 travel=Flat(goal-p);
         float remaining=travel.magnitude;
         var dir=travel.normalized;
-        Turn(w,dir,dt*294);
+        Turn(w,dir,dt*418);
         float speed=w.stride*Gate(Vector3.Dot(w.Root.forward,dir),-.383f,.892f);
-        if(w.corner==w.route.Length-1)speed*=Mathf.Lerp(.27f,1,Gate(remaining,0,.75f));
+        if(w.corner==w.route.Length-1)speed*=Mathf.Lerp(.24f,1,Gate(remaining,0,1.22f));
         Vector3 nudge=Vector3.zero;
         for(int i=-1;i<cast.Count;i++)
         {
@@ -165,9 +166,9 @@ public sealed partial class InkWelcome
             nudge+=push*(side.normalized*.867f+apart*.36f);
             if(i<id&&Vector3.Dot(dir,apart)<-.61f)speed*=1-.69f*push;
         }
-        w.speed=Mathf.MoveTowards(w.speed,speed,dt*6.25f);
-        float step=Mathf.Min(remaining,w.speed*dt);
-        var heading=(dir+Vector3.ClampMagnitude(nudge,1.39f)).normalized;
+        w.speed=Mathf.MoveTowards(w.speed,speed,dt*10.8f);
+        float step=Mathf.Min(remaining,Mathf.Min(.32f,w.speed*dt));
+        var heading=(dir+Vector3.ClampMagnitude(nudge,1.12f)*Gate(remaining,.12f,.84f)).normalized;
         if(!Supported(p,heading,step,out var next)&&!Supported(p,dir,step,out next))
         {
             w.delay+=dt;
@@ -175,6 +176,7 @@ public sealed partial class InkWelcome
             if(w.delay<.62f)return true;
             Fouls++;return false;
         }
+        w.delay=0;
         float distance=Flat(next-p).magnitude;
         w.routine.ScriptedSpeed=distance/dt;
         LargestStep=Mathf.Max(LargestStep,Vector3.Distance(next,p));
@@ -196,6 +198,7 @@ public sealed partial class InkWelcome
 
     public void Dispose()
     {
+        DismissCat();
         foreach(var w in cast)
         {
             w.body.Dispose();
@@ -212,6 +215,7 @@ public sealed partial class InkWelcome
             }
             if(w.chore)w.chore.enabled=true;
             if(w.chat)w.chat.enabled=true;
+            if(w.fromLane)w.Root.SetPositionAndRotation(w.home,w.homeTurn);
             w.routine.ResumeRoutine();
         }
         foreach(var smile in expressions.Values)if(smile)Object.Destroy(smile);

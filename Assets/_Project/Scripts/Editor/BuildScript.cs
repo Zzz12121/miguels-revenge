@@ -27,12 +27,43 @@ public static class BuildScript
     public static void BuildWindows() =>
         Build(BuildTarget.StandaloneWindows64, $"Builds/Windows/{ProductName}.exe");
 
+    [MenuItem("GeminiGrowUp/打包 Windows 視窗版")]
+    public static void BuildWindowsWindowed()
+    {
+        string[] scenes = { "MainMenu", "Tutorial", "JapaneseVillage", "DojoArena_ArchitecturePreview",
+            "ForestIsland", "InkboundTown_Exploration" };
+        var paths = scenes.Select(name => $"Assets/_Project/Scenes/{name}.unity").ToArray();
+        var mode = PlayerSettings.fullScreenMode;
+        var width = PlayerSettings.defaultScreenWidth;
+        var height = PlayerSettings.defaultScreenHeight;
+        var native = PlayerSettings.defaultIsNativeResolution;
+        var resize = PlayerSettings.resizableWindow;
+        try
+        {
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultIsNativeResolution = false;
+            PlayerSettings.defaultScreenWidth = 1600;
+            PlayerSettings.defaultScreenHeight = 900;
+            PlayerSettings.resizableWindow = true;
+            Build(BuildTarget.StandaloneWindows64, $"Builds/{ProductName}-Windows-x64/{ProductName}.exe",
+                paths, BuildOptions.CompressWithLz4HC);
+        }
+        finally
+        {
+            PlayerSettings.fullScreenMode = mode;
+            PlayerSettings.defaultIsNativeResolution = native;
+            PlayerSettings.defaultScreenWidth = width;
+            PlayerSettings.defaultScreenHeight = height;
+            PlayerSettings.resizableWindow = resize;
+        }
+    }
+
     public static void BuildMac() =>
         Build(BuildTarget.StandaloneOSX, $"Builds/Mac/{ProductName}.app");
 
-    static void Build(BuildTarget target, string path)
+    static void Build(BuildTarget target, string path, string[] scenes = null, BuildOptions options = BuildOptions.None)
     {
-        string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+        scenes ??= EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
         if (scenes.Length == 0)
         {
             Debug.LogError("[Build] Build Settings 裡沒有場景，請先執行 GeminiGrowUp > 設定關卡流程");
@@ -44,7 +75,7 @@ public static class BuildScript
             scenes = scenes,
             locationPathName = path,
             target = target,
-            options = BuildOptions.None,
+            options = options,
         });
         var s = report.summary;
         Debug.Log($"[Build] {target}：{s.result}，{s.totalErrors} 個錯誤，大小 {s.totalSize / (1024f * 1024f):0.0} MB，" +
