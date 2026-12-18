@@ -90,11 +90,11 @@ public class StoryDialogue : MonoBehaviour
         Speak();
     }
 
-    /// <summary>英文配音：唸現在這句（沒有配音就不出聲）</summary>
+    /// <summary>語音與繁中字幕使用同一筆台詞。</summary>
     void Speak()
     {
         var line = lines[index];
-        DialogueVoice.Speak(line.text, line.who != null ? line.who.position : Vector3.zero);
+        DialogueVoice.Speak(line.text, line.who != null ? line.who.position : Vector3.zero, line.name);
     }
 
     void UpdateSpeakers()
@@ -118,7 +118,8 @@ public class StoryDialogue : MonoBehaviour
         var mouse = Mouse.current;
         bool next = (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame))
                  || (mouse != null && mouse.leftButton.wasPressedThisFrame) || PadInput.ConfirmPressed;
-        if (autoplay && Time.unscaledTime-lineStart >= Mathf.Clamp(1.3f + lines[index].text.Length*.096f,2.2f,9f)) next=true;
+        if (autoplay && !DialogueVoice.Speaking &&
+            Time.unscaledTime - lineStart >= Mathf.Clamp(1.3f + lines[index].text.Length * .096f, 2.2f, 9f)) next = true;
         if (!next) return;
 
         if (VisibleChars() < lines[index].text.Length)
@@ -152,7 +153,9 @@ public class StoryDialogue : MonoBehaviour
 
     void OnDestroy()
     {
-        if (current == this) current = null;
+        if (current != this) return;
+        DialogueVoice.Stop();
+        current = null;
     }
 
     [System.NonSerialized] GUIStyle nameStyle;

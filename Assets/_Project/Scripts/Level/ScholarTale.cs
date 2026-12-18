@@ -161,7 +161,10 @@ public class ScholarTale : MonoBehaviour
         paintings = LoadPaintings();
         StoryProgress.Set(HeardFlag);
         GameAudio.Play("SFX/RPG/bookOpen", Vector3.zero, 0.7f, 0.85f, 0f, 0f);
+        Narrate();
     }
+
+    void Narrate() => DialogueVoice.Speak(Pages[page].lines[line], npc ? npc.transform.position : Vector3.zero);
 
     static Texture2D[] LoadPaintings()
     {
@@ -183,6 +186,7 @@ public class ScholarTale : MonoBehaviour
             line++;
             lineTime = Time.unscaledTime;
             GameAudio.Play("SFX/RPG/bookFlip1", Vector3.zero, 0.25f, 1.2f, 0.1f, 0f);
+            Narrate();
             return;
         }
         if (page + 1 < Pages.Length)
@@ -192,6 +196,7 @@ public class ScholarTale : MonoBehaviour
             line = 0;
             slideTime = lineTime = Time.unscaledTime;
             GameAudio.Play("SFX/RPG/bookFlip1", Vector3.zero, 0.55f, 0.9f, 0.1f, 0f);
+            Narrate();
             return;
         }
         BeginClose();
@@ -203,6 +208,7 @@ public class ScholarTale : MonoBehaviour
     {
         if (closeTime >= 0f) return;
         closeTime = Time.unscaledTime;
+        DialogueVoice.Stop();
         GameAudio.Play("SFX/RPG/bookClose", Vector3.zero, 0.6f, 0.95f, 0f, 0f);
     }
 
@@ -227,6 +233,7 @@ public class ScholarTale : MonoBehaviour
 
     void OnDestroy()
     {
+        if (open && closeTime < 0f) DialogueVoice.Stop();
         if (open) { open = false; Time.timeScale = prevTimeScale; if (controller != null) { controller.UnlockActions(); controller.inputEnabled = true; } }
         Active = false;
     }

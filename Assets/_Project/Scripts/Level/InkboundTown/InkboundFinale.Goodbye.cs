@@ -4,14 +4,30 @@ using static InkGesture;
 public sealed partial class InkboundFinale
 {
     public InkWelcome Welcome {get;private set;}
+    const string AlarmLine = "不好……這一筆，收不住了！", CheersLine = "恭　喜";
+    const float AlarmStart = 10.174f, AlarmEnd = 11.978f;
+    AudioSource speech;
+    bool warned, congratulated;
     GUIStyle congratulation,meaning,alarm;
     Font captionFace;
 
     void Gather(float dt)
     {
-        if(practice||Skipped||FarewellTime<1.215f)return;
+        if (Skipped) return;
+        float film = FilmSeconds(Clock);
+        if (!warned && film >= AlarmStart && film < AlarmEnd)
+        {
+            warned = true;
+            DialogueVoice.PlayCue(painting.gameObject, ref speech, AlarmLine);
+        }
+        if(practice||FarewellTime<1.215f)return;
         Welcome??=new InkWelcome(Space);
         Welcome.Step(FarewellTime,dt);
+        if (!congratulated && Welcome.VoiceAt >= 0f && FarewellTime >= Welcome.VoiceAt)
+        {
+            congratulated = true;
+            DialogueVoice.PlayCue(painting.gameObject, ref speech, CheersLine);
+        }
         shots.People=Welcome;
     }
     void FreeWelcome()
@@ -26,13 +42,13 @@ public sealed partial class InkboundFinale
     {
         if(Skipped)return;
         float captionTime=FilmSeconds(Clock);
-        if(captionTime>10.174f&&captionTime<11.978f)
+        if(captionTime>AlarmStart&&captionTime<AlarmEnd)
         {
             alarm??=new GUIStyle(GameUI.Center){fontStyle=FontStyle.Normal};
             float fit=Mathf.Clamp(Screen.height/1080f,.69f,1.58f);
             alarm.fontSize=Mathf.RoundToInt(37*fit);
             var line=new Rect(0,Screen.height-141f*fit,Screen.width,53*fit);
-            Text(line,"不好……這一筆，收不住了！",alarm,Pulse(captionTime,10.174f,10.346f,11.733f,11.978f));
+            Text(line,AlarmLine,alarm,Pulse(captionTime,AlarmStart,10.346f,11.733f,AlarmEnd));
         }
         if(practice||Welcome==null||Welcome.VoiceAt<0)return;
         float age=FarewellTime-Welcome.VoiceAt;
@@ -68,7 +84,7 @@ public sealed partial class InkboundFinale
         int old=GUI.depth;
         GUI.depth=-1171;
         Text(r,words,congratulation,alpha);
-        Text(below,"恭　喜",meaning,alpha*.947f);
+        Text(below,CheersLine,meaning,alpha*.947f);
         GUI.depth=old;
     }
     static void Text(Rect r,string words,GUIStyle style,float alpha)

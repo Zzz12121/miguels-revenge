@@ -3,10 +3,10 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>
-/// 對話的英文配音：字幕維持中文，同一句話播一段英文語音。
+/// 以原本的繁中字幕查找日文配音。共有台詞可以指定說話者，避免村民互換聲線。
 ///
 /// 語音檔放在 Resources/Audio/Voice/，對照表是 Resources/Audio/Voice/voice_index.txt，
-/// 一行一句：「中文台詞的 key ⇥ 語音檔名 ⇥ 英文（給人看的，程式不用）」。
+/// 一行一句：「[說話者|]中文台詞的 key ⇥ 語音檔名 ⇥ 日文台本」。
 /// key = 台詞去掉空白、開頭的 @（玩家說的話），數字換成 #（「還差 3 個」和「還差 2 個」用同一段語音）。
 /// key 裡的 * 代表「這裡的字會變」（例如兵器名稱、按鍵名稱），比對時 * 可以對到任何字。
 /// 對照表裡沒有的台詞就不出聲（例如之後新加、還沒產生語音的台詞）。
@@ -59,17 +59,27 @@ public static class DialogueVoice
             if (cols[0].IndexOf('*') >= 0) patterns.Add(new KeyValuePair<string[], string>(cols[0].Split('*'), cols[1]));
             else index[cols[0]] = cols[1];
         }
+        // 例如「草藥不夠」的特定藥品提示，優先於可代入任意資源及藥品的通用句。
+        patterns.Sort((a, b) => LiteralLength(b.Key).CompareTo(LiteralLength(a.Key)));
+    }
+
+    static int LiteralLength(string[] parts)
+    {
+        int n = 0;
+        foreach (string part in parts) n += part.Length;
+        return n;
     }
 
     /// <summary>這句台詞有沒有配音</summary>
     public static bool Has(string line) => Find(line) != null;
 
     /// <summary>找語音檔名：先找完全一樣的，再找有 * 的</summary>
-    static string Find(string line)
+    static string Find(string line, string speaker = null)
     {
         Load();
         string key = Key(line);
         if (key.Length == 0) return null;
+        if (!string.IsNullOrEmpty(speaker) && index.TryGetValue(speaker + "|" + key, out var specific)) return specific;
         if (index.TryGetValue(key, out var name)) return name;
         foreach (var p in patterns)
             if (Matches(key, p.Key)) return p.Value;
@@ -91,26 +101,54 @@ public static class DialogueVoice
         return true;
     }
 
+    // 避免讓 GameAudio 的常駐快取保留整趟遊戲播過的每句對白。
+    static AudioClip Clip(string line, string speaker = null)
+    {
+        string name = Find(line, speaker);
+        return name == null ? null : Resources.Load<AudioClip>("Audio/Voice/" + name);
+    }
+
     /// <summary>
-    /// 唸出這句台詞的英文配音（先停掉上一句）。沒有配音回傳 false。
+    /// 播放日文配音（先停掉上一句）。沒有配音回傳 false。
     /// 位置只用來做一點點左右聲道（大部分是 2D），讓對話不會因為鏡頭遠近忽大忽小。
     /// </summary>
-    public static bool Speak(string line, Vector3 at)
+    public static bool Speak(string line, Vector3 at, string speaker = null)
     {
         Stop();
-        string clipName = Find(line);
-        if (clipName == null) return false;
-        var clip = GameAudio.Clip("Voice/" + clipName);
-        if (clip == null) return false;
+        if (Volume <= 0f || GameAudio.SfxVolume <= 0f) return false;
+        var clip = Clip(line, speaker);
+        if (!clip) return false;
         current = GameAudio.PlayAt(clip, at, Volume, 1f, 0.15f, 60f);
         currentClip = clip;
         return current != null;
     }
 
+    /// <summary>固定運鏡用獨立聲源，隨過場物件清理，避免大量戰鬥音效搶掉台詞。</summary>
+    public static void PlayCue(GameObject owner, ref AudioSource source, string line)
+    {
+        if (source) source.Stop();
+        var clip = Clip(line);
+        if (!clip) return;
+        if (!source)
+        {
+            source = owner.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.priority = 24;
+        }
+        source.clip = clip;
+        source.volume = Volume * GameAudio.SfxVolume;
+        source.Play();
+    }
+
     /// <summary>停掉正在唸的配音（對話結束、跳到下一句時）</summary>
     public static void Stop()
     {
-        if (current != null && current.clip == currentClip && current.isPlaying) current.Stop();
+        if (current != null && current.clip == currentClip)
+        {
+            current.Stop();
+            current.clip = null;
+        }
         current = null;
         currentClip = null;
     }
