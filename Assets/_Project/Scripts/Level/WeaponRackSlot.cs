@@ -25,6 +25,9 @@ public class WeaponRackSlot : MonoBehaviour
     {
         var hp = PlayerHealth.Find();
         if (hp != null) player = hp.transform;
+        // 箭的數量照現在的上限寫（場景裡存的是舊的數字）
+        if (loadout == WeaponLoadout.BowKnife && info != null && info.Length > 0)
+            info[0] = $"右鍵瞄準、左鍵放箭，箭 {PlayerLoadout.MaxArrows} 支";
     }
 
     bool Carrying => PlayerLoadout.Current == loadout;

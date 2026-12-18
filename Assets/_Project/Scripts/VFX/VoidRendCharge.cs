@@ -127,6 +127,7 @@ public sealed partial class VoidRendSkillDemo
 
     void BeginCharge()
     {
+        if (BowEquipped) { BeginBowVolley(false); return; }   // 拿弓：大招只有五連爆裂箭
         if (!playing && !charging && !SkillGauge.TryBegin(this)) return;   // 技能條沒滿：不能蓄力
         if (!CanUseChargeStart) { BeginTargeting(PreviewSkill.VoidRend); return; } // 舊場景：原本的時間暫停
         if (playing || charging || !SkillAimCancellation.Register(CancelCharge)) return;
@@ -169,6 +170,7 @@ public sealed partial class VoidRendSkillDemo
 
     void UpdateCharge()
     {
+        if (BowEquipped) { CancelCharge(); return; }   // 蓄力到一半換成弓：不能用弓放出刀 / 槍的大招
         if (!PlayerSkillAvailability.TryUse() || GameUI.OverlayOpen || !practiceController.isActiveAndEnabled || practiceController.IsStunned)
         { CancelCharge(); return; }
         if (Keyboard.current.escapeKey.wasPressedThisFrame) { SkillAimCancellation.CancelForEscape(); return; }
@@ -334,26 +336,29 @@ public sealed partial class VoidRendSkillDemo
         GUI.DrawTexture(new Rect(c.x - 1f, c.y + 6f, 2f, 8f), Texture2D.whiteTexture);
         // 蓄力條
         Rect bar = new Rect(c.x - 60f, c.y + 26f, 120f, 5f);
-        GUI.color = new Color(0f, 0f, 0f, .45f); GUI.DrawTexture(bar, Texture2D.whiteTexture);
-        GUI.color = chargeFull ? pale : chargeColor;
-        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * p, bar.height), Texture2D.whiteTexture);
         GUI.color = old;
-        GUIStyle hint = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 15, normal = { textColor = new Color(.85f, .95f, 1f, .9f) } };
+        EnemyBar.Draw(bar, p, p, 1f, chargeFull ? pale : chargeColor);   // 跟血條同一套的斜切外框
         string text = padCharge
             ? (!chargeFull ? $"蓄力中…（放開 {InputBindings.PadName("leftShoulder")} 取消）" : chargeSelection.IsValid ? $"{InputBindings.PadName("rightShoulder")}：{UltName}" : "用右搖桿把準心對準目標")
             : (!chargeFull ? "蓄力中…（放開 1 取消）" : chargeSelection.IsValid ? $"左鍵：{UltName}" : "把準心對準目標");
-        GUI.Label(new Rect(c.x - 150f, c.y + 34f, 300f, 24f), text, hint);
+        DrawAimHint(text);
+    }
+
+    /// <summary>蓄力 / 拉弓時的操作提示：破紙條，跟拉索瞄準的提示同一個位置（畫面上方）</summary>
+    static void DrawAimHint(string text)
+    {
+        var r = new Rect(Screen.width * .5f - 270f, 18f, 540f, 42f);
+        using (GameUI.PaperPanel(r))
+            GUI.Label(r, text, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 17, normal = { textColor = Color.white } });
     }
 
     /// <summary>手把選了技能 1、還沒按住 L1：畫面下方中間提示下一步</summary>
     void DrawPadVoidRendArmedHint()
     {
         if (!padVoidRendArmed || charging || bowVolleyAiming || playing || GameUI.OverlayOpen) return;
-        GUIStyle hint = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 17, fontStyle = FontStyle.Bold, normal = { textColor = pale } };
-        Rect r = new Rect(Screen.width * .5f - 230f, Screen.height - 150f, 460f, 34f);
-        Color old = GUI.color;
-        GUI.color = new Color(0f, 0f, 0f, .55f); GUI.DrawTexture(r, Texture2D.whiteTexture);
-        GUI.color = old;
+        GUIStyle hint = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 17, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+        Rect r = new Rect(Screen.width * .5f - 270f, Screen.height - 158f * EnemyBar.Scale, 540f, 38f);   // Boss 血條的名字上面
+        using var cloth = GameUI.PaperPanel(r);
         string L1 = InputBindings.PadName("leftShoulder"), R1 = InputBindings.PadName("rightShoulder");
         string skill = UltimateName, hold = BowEquipped ? "拉弓" : "蓄力";
         GUI.Label(r, padWaitShoulderRelease

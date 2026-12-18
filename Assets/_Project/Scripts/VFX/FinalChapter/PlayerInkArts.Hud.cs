@@ -25,7 +25,7 @@ public sealed partial class PlayerInkArts
     {
         if(!hero||hero.IsDead||GameUI.OverlayOpen||VitalsHud.Hidden||StoryDialogue.Active||
             InkboundFinale.InSequence||RangeInputSettings.InputBlocked||CalligraphyPaintingWorld.BlocksTether||
-            !motor||!motor.inputEnabled||Event.current.type!=EventType.Repaint)return;
+            !WeaponSkillGate.SwordArtsAllowed(melee)||!motor||!motor.inputEnabled||Event.current.type!=EventType.Repaint)return;
         bool pad=InputBindings.PadEnabled && InputBindings.Scheme!=InputScheme.KeyboardMouse &&
             (InputBindings.Scheme==InputScheme.Gamepad || PadInput.UsingPadRecently);
         if(symbol==null)

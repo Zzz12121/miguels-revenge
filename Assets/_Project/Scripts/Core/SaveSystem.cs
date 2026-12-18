@@ -2,13 +2,12 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-/// <summary>存檔內容：在哪一關、剩幾條命、遊玩時間、玩家狀態（血量 / 升級 / 背包）、劇情進度</summary>
+/// <summary>存檔內容：在哪一關、遊玩時間、玩家狀態（血量 / 升級 / 背包）、劇情進度</summary>
 [System.Serializable]
 public class SaveData
 {
     public int version = 2;
     public string sceneName;
-    public int lives;
     public float playTime;
     public string savedAt;
     public PlayerState player;

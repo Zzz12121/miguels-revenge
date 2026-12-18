@@ -350,8 +350,6 @@ public class PlayerItems : MonoBehaviour
             Slot(new Rect(x, y, w, h), InputBindings.DisplayName(GameAction.HealPotion), "治癒藥水", count, HealInk, potions > 0);
             y -= h + gap;
         }
-        HudTop = y + h + gap;
-
         bool responding = PractisingScroll || InkboundFinale.Current && InkboundFinale.Current.Awakened;
         if (PractisingScroll || Count(UnknownScrollPickup.Item) > 0)
         {
@@ -406,8 +404,11 @@ public class PlayerItems : MonoBehaviour
                 y -= h + gap;
             }
         }
+        // 整疊（藥水、石粉、卷軸和它的提示）的最上面：弓箭那一格疊在這上面
+        HudTop = y + h + gap;
 
         float since = Time.time - messageTime;
+        if (PlayerLoadout.Current == WeaponLoadout.BowKnife) y = Mathf.Min(GameUI.HudH - 160f, HudTop - 70f) - h;   // 訊息讓開弓箭那一格
         if (since < 1.5f && !(responding && message == DormantScroll))
             GameUI.Shadowed(new Rect(GameUI.HudW - 420f - margin, y, 420f, h), message, GameUI.SmallRight,
                             new Color(1f, 1f, 1f, 1f - since / 1.5f));

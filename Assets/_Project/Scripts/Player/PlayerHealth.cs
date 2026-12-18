@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 玩家血量：受傷、無敵時間、掉出場地死亡、自動重生，並用 OnGUI 畫一個簡單血條。
-/// 每次倒下會扣 GameManager 的一條命，命用完就不再重生，改由 GameManager 顯示 Game Over。
+/// 倒下幾次都會重生（沒有生命數）；只有已經通關時不重生。
 /// 在維京村莊（有水的關卡）會自動加上 PlayerOxygen（氧氣條）。
 /// </summary>
 [RequireComponent(typeof(ThirdPersonController))]
@@ -400,7 +400,7 @@ public class PlayerHealth : MonoBehaviour
         PlayDeathSounds(reason);
         OnDied?.Invoke();
 
-        // 扣一條命；命用完就不重生，GameManager 會在 respawnDelay 秒後顯示 Game Over
+        // 沒有生命數：一定會重生（只有已經通關時不用）
         var gm = GameManager.Instance;
         if (gm != null && !gm.OnPlayerDied(reason, respawnDelay)) return;
         StartCoroutine(RespawnRoutine());
@@ -430,6 +430,7 @@ public class PlayerHealth : MonoBehaviour
     // ---------- 簡易 HUD（之後可以換成正式 UI） ----------
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         const float w = 260f, h = 18f, x = 20f, y = 20f;
         if (!SimpleBarHidden)
         {
@@ -439,14 +440,6 @@ public class PlayerHealth : MonoBehaviour
             GUI.DrawTexture(new Rect(x, y, w * (Health / maxHealth), h), Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.Label(new Rect(x + 6, y, w, h), $"HP {Mathf.CeilToInt(Health)} / {maxHealth}");
-        }
-
-        var gm = GameManager.Instance;
-        if (gm != null && !SimpleBarHidden) // VitalsHud 用血條旁的血滴表示剩下幾條命
-        {
-            GUI.color = new Color(1f, 0.55f, 0.55f);
-            GUI.Label(new Rect(x + w + 12, y, 200, h + 4), $"生命 × {gm.Lives}");
-            GUI.color = Color.white;
         }
 
         // 受傷時畫面閃紅

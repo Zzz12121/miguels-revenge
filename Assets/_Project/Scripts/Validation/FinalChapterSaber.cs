@@ -10,6 +10,7 @@ public sealed partial class FinalChapterProbe
     IEnumerator Saber()
     {
         yield return PrepareTown(mode=="saberDefense");
+        Orbit.autoCombatLock=false; // the checks press the lock key themselves
         var t=Town;
         var player=P;var motor=Controller;var actor=t.elder;
         var skills=player.GetComponent<PlayerInkArts>();var driver=player.GetComponent<InkStance>();

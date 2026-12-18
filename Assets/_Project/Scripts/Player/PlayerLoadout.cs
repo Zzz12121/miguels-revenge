@@ -36,9 +36,9 @@ public enum WeaponLoadout
 [DisallowMultipleComponent]
 public class PlayerLoadout : MonoBehaviour
 {
-    public const int MaxArrows = 100;   // 一開始給 100 支（原本 20）
+    public const int MaxArrows = 50;   // 箭的上限，一開始就給滿（原本 100）
     /// <summary>
-    /// 一支箭「一倍」的基本傷害 = 大刀揮砍的 0.8 倍（BowCombatRules.ArrowOfSlash）；拉弓的力道再乘 1.0 ~ 1.5 倍（ChargeTime 秒拉滿；沒瞄準直接射 1.0 倍）。
+    /// 一支箭「一倍」的基本傷害 = 大刀揮砍的 0.8 倍（BowCombatRules.ArrowOfSlash）；拉弓的力道再乘 1.0 ~ 2.5 倍（ChargeTime 秒拉滿；沒瞄準直接射 1.0 倍）。
     /// 不含鐵匠鋪升級、角色傷害倍率
     /// </summary>
     float ArrowDamage => BowCombatRules.ArrowOfSlash * SlashBase(combat);
@@ -52,8 +52,8 @@ public class PlayerLoadout : MonoBehaviour
     /// <summary>弓箭「一倍」攻擊的實際傷害 = 揮砍 × 0.8（含鐵匠鋪升級、角色傷害倍率）：弓的連擊技用來算傷害</summary>
     public static float OneXArrowDamage(PlayerCombat c) => SlashDamage(c) * BowCombatRules.ArrowOfSlash;
     /// <summary>拉弓力道 0（剛搭上弦）→ 1（拉滿）的傷害倍率</summary>
-    // 拉滿最多 1.8 倍（要蓄力 ChargeTime 秒）；弓的連擊技一次三支 ×1.6 合計還是比較痛
-    const float DrawDamageMin = 1.0f, DrawDamageMax = 1.5f;   // 原本 0.6 ~ 1.8
+    // 蓄滿 = 沒蓄力的 2.5 倍（要蓄力 ChargeTime 秒）；弓的連擊技一次三支 ×1.6 合計還是比較痛
+    const float DrawDamageMin = 1.0f, DrawDamageMax = 2.5f;
 
     public static WeaponLoadout Current { get; private set; } = WeaponLoadout.Greatsword;
     public static int Arrows { get; private set; } = MaxArrows;
@@ -1645,7 +1645,7 @@ public class PlayerLoadout : MonoBehaviour
         if (q < 1f) fullDrawn = false;
         combat.hipFireSpread = HipSpread;
         combat.aimedSpread = Mathf.Lerp(WorstAimSpread, 0f, q);
-        // 傷害：拉越久越高（1.0 → 1.5 倍）；沒瞄準直接射 1.0 倍。鐵匠鋪升級過再多一點
+        // 傷害：拉越久越高（1.0 → 2.5 倍）；沒瞄準直接射 1.0 倍。鐵匠鋪升級過再多一點
         combat.arrowDamage = (aiming ? ArrowDamage * Mathf.Lerp(DrawDamageMin, DrawDamageMax, q) : ArrowDamage * DrawDamageMin) * WeaponForge.DamageScale;
         combat.arrowSpeed = baseArrowSpeed * (aiming ? Mathf.Lerp(0.75f, 1.3f, q) : 0.85f);
 
@@ -2129,7 +2129,7 @@ public class PlayerLoadout : MonoBehaviour
             knifeIcon = Resources.Load<Texture2D>("UI/JV_Icon_Knife");
         }
 
-        // 右下角：弓（箭射完變小刀）+ 剩下幾支箭（箭有 100 支，畫不下一支一支的圖示：改成一支箭的圖示 + 數字）
+        // 右下角：弓（箭射完變小刀）+ 剩下幾支箭（箭有 50 支，畫不下一支一支的圖示：改成一支箭的圖示 + 數字）
         // 跟道具格同一塊布（PaperPanel），圖示用墨色畫；疊在道具格上面（道具多的時候往上推，不會蓋住）
         // 跟道具格一起照螢幕大小放大（GameUI.Hud）：下面都是放大前的像素
         using var hud = GameUI.Hud();

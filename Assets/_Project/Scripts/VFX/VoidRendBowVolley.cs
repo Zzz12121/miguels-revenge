@@ -271,11 +271,9 @@ public sealed partial class VoidRendSkillDemo
     void DrawBowVolleyUI()
     {
         if (!bowVolleyAiming) return;
-        Vector2 c = new Vector2(Screen.width * .5f, Screen.height * .5f);
-        GUIStyle hint = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 15, normal = { textColor = new Color(1f, .9f, .75f, .95f) } };
         string text = bowVolleyPad
             ? $"{InputBindings.PadName("rightShoulder")}：五連爆裂箭（放開 {InputBindings.PadName("leftShoulder")} 取消）"
             : "左鍵：五連爆裂箭（放開 1 取消）";
-        GUI.Label(new Rect(c.x - 180f, c.y + 34f, 360f, 24f), text, hint);
+        DrawAimHint(text);
     }
 }

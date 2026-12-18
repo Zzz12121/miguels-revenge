@@ -4,7 +4,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 /// <summary>
-/// 用程式碼建立 uGUI（Canvas / Text / Button）的小工具，主選單、暫停、Game Over、通關畫面共用。
+/// 用程式碼建立 uGUI（Canvas / Text / Button）的小工具，主選單、暫停、通關畫面共用。
 /// 不用做 Prefab，也不用在場景裡事先擺 Canvas、EventSystem。
 /// </summary>
 public static class UIKit

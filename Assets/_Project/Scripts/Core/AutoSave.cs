@@ -133,7 +133,7 @@ public class AutoSave : MonoBehaviour
         if (gm == null || SaveSystem.ActiveSlot < 0 || gm.FindLevel(SceneManager.GetActiveScene().name) == null) { pending = null; return; }
         // 還不能存：等一下再試
         pendingAt = Time.unscaledTime + 0.3f;
-        if (gm.IsLoading || gm.IsOverlayOpen || gm.IsGameOver || gm.IsGameWon || Time.timeScale <= 0f) return;
+        if (gm.IsLoading || gm.IsOverlayOpen || gm.IsGameWon || Time.timeScale <= 0f) return;
         if (StoryDialogue.Active || VillageOpening.Active || PaintingSlideshow.Active || CombatLog.InFight) return;
         foreach (var n in FindObjectsByType<MerchantNPC>(FindObjectsSortMode.None)) if (n.InConversation) return;
         var hp = PlayerHealth.Find();

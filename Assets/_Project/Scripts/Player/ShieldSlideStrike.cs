@@ -125,7 +125,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
     bool CanStart()
     {
         if (Time.unscaledTime < nextUse || motor == null || combat == null || health == null || health.IsDead) return false;
-        if (combat.bowMode || !PlayerSkillAvailability.CanStartWeaponMove(motor, visualDriver)) return false;
+        if (!WeaponSkillGate.SwordArtsAllowed(combat) || !PlayerSkillAvailability.CanStartWeaponMove(motor, visualDriver)) return false;
         foreach (var skill in FindObjectsByType<VoidRendSkillDemo>(FindObjectsInactive.Exclude))
             if (skill.IsPlaying) return false;
         return true;

@@ -66,6 +66,7 @@ public sealed class InkboundExploration : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if (!showArrivalTitle) return;
         float t = Time.unscaledTime - startedAt;
         float alpha = Mathf.Clamp01(t / 1.2f) * Mathf.Clamp01((7f - t) / 1.5f);
@@ -74,7 +75,15 @@ public sealed class InkboundExploration : MonoBehaviour
             fontStyle = FontStyle.Bold, normal = { textColor = new Color(.12f,.13f,.14f) } };
         subtitleStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter,
             normal = { textColor = new Color(.24f,.25f,.26f) } };
-        Color old = GUI.color; GUI.color = new Color(1,1,1,alpha);
+        if (MenuSkin.Font != null) titleStyle.font = subtitleStyle.font = MenuSkin.Font;
+        Color old = GUI.color;
+        var stroke = MenuSkin.BrushStroke;   // 標題底下一筆朱紅（跟選單的標題一樣）
+        if (stroke != null)
+        {
+            GUI.color = new Color(1f, 1f, 1f, .8f * alpha);
+            GUI.DrawTexture(new Rect(Screen.width * .5f - 170f, Screen.height * .18f + 8f, 340f, 52f), stroke);
+        }
+        GUI.color = new Color(1,1,1,alpha);
         GUI.Label(new Rect(0, Screen.height * .18f, Screen.width, 60), townTitle, titleStyle);
         GUI.Label(new Rect(0, Screen.height * .18f + 57, Screen.width, 32), "一幅畫，一城人，一段未曾遠去的午後。", subtitleStyle);
         GUI.color = old;

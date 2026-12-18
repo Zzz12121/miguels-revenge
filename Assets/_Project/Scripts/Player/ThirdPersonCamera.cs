@@ -303,6 +303,7 @@ public partial class ThirdPersonCamera : MonoBehaviour
         if (target == null || cameraTarget == null) return;
         if (!targetMotor || targetMotor.transform != target) targetMotor = target.GetComponent<ThirdPersonController>();
         UpdateLockOn(Time.unscaledDeltaTime);
+        UpdateCombatLock();   // 戰鬥中自動鎖定、放完技能鎖回敵人（ThirdPersonCamera.CombatLock.cs）
         if (impactImpulse) impactImpulse.Intensity = cameraShakeIntensity;
 
         // 注視點（平滑跟隨）

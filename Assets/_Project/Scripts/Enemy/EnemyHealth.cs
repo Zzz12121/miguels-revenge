@@ -364,6 +364,7 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (!showHealthBar || IsDead) return;
         if (!ForceShowBar && Time.time - LastHitTime > barShowTime) return;
@@ -373,12 +374,8 @@ public class EnemyHealth : MonoBehaviour, IDamageable
         Vector3 sp = cam.WorldToScreenPoint(transform.position + Vector3.up * barHeightOffset);
         if (sp.z <= 0f || sp.z > 40f) return; // 在鏡頭後面或太遠就不畫
 
-        const float w = 60f, h = 6f;
+        const float w = 64f, h = 7f;
         float x = sp.x - w * 0.5f, y = Screen.height - sp.y - h;
-        GUI.color = new Color(0f, 0f, 0f, 0.7f);
-        GUI.DrawTexture(new Rect(x - 1, y - 1, w + 2, h + 2), Texture2D.whiteTexture);
-        GUI.color = new Color(0.8f, 0.15f, 0.15f);
-        GUI.DrawTexture(new Rect(x, y, w * (Health / maxHealth), h), Texture2D.whiteTexture);
-        GUI.color = Color.white;
+        EnemyBar.Draw(new Rect(x, y, w, h), Health / maxHealth, Health / maxHealth);   // 跟玩家的血條同一套
     }
 }

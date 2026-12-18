@@ -4,7 +4,8 @@ using Form = PlayerInkArts.Form;
 
 /// <summary>
 /// 技能條（遊戲平衡）：技能要靠普攻累積，不能一直放。
-///   - 普攻打中一下 +1/HitsToFill（預設 10 下集滿；一刀砍中好幾隻每隻都算）。技能自己造成的傷害不算。
+///   - 普攻打中就累積，打得越重累積越多：傷害等於 ReferenceHit（沒升級的大刀三段連擊平均一下）時加 GainPerHit 格（預設半格，
+///     所以大約 20 下集滿），一下最多加 MaxGain 格；一刀砍中好幾隻每隻都算。技能自己造成的傷害不算。
 ///   - 大招與踏風、墨蓮、斷嶽各自最多存 10 格，同時累積，施放只扣該招。踏風 3 格（含回斬）、墨蓮 6 格、斷嶽 10 格。
 ///   - 大招使用精力條下方的長條，長槍大招只用 7 格，其餘大招用 10 格。
 ///     × □ × 的滑剷繞背斬、R2 + △ □ 的跳躍劈擊是一般招式：不需要技能條，打中也跟普攻一樣累積；
@@ -12,7 +13,7 @@ using Form = PlayerInkArts.Form;
 ///   - 牽引（拉索）不受限制：它也是過關卡用的移動手段。靶場（VFX_VoidRend_Bocchi）也不受限制，方便測特效。
 /// 畫在白色精力條正下方，跟 VitalsHud 的血條、精力條同一個風格：同一套日式斜角外框，
 /// 裡面是一管暗靛藍的墨（像血條的液體：液面是波浪、有緩緩往右流的光澤，打中一下液面晃一下、濺出小墨點），
-/// 九道淡淡的刻線（竹節，十下集滿）；集滿時外框和墨面泛起淡金色（跟茶屋甜點的護盾同一個金色），
+/// 九道淡淡的刻線（竹節，十格集滿）；集滿時外框和墨面泛起淡金色（跟茶屋甜點的護盾同一個金色），
 /// 右端飄出金色的煙（像精力條的霧），剛滿的那一下整條亮一下金光，
 /// 畫面下方出現一行字幕「感受到力量……已經準備好了。」（跟開場的字幕同一種：米白偏金的字、一圈淡淡的深色邊，一個字一個字出來，三秒後淡掉；放掉技能就收起來）。
 /// 不用在場景裡放東西：遊戲開始自動建立，換場景不會消失，技能條的值也會保留。
@@ -21,13 +22,20 @@ public sealed class SkillGauge : MonoBehaviour
 {
     public const int HitsToFill = 10;
 
-    /// <summary>技能 1 的大招條，0 ~ 1。戰技 2～4 各自記錄整數格數。</summary>
+    /// <summary>一下「標準的普攻」是多少傷害：大刀三段連擊 (12 + 12 + 32) / 3，乘大刀的 0.6 和全部武器的基本 1.1 倍。鍛造、精熟度、壯力藥讓傷害變高，累積也跟著變快</summary>
+    public static float ReferenceHit = 12.3f;
+    /// <summary>打出 ReferenceHit 的傷害時加幾格（原本不管傷害每下 1 格）</summary>
+    public static float GainPerHit = .5f;
+    /// <summary>一下最多加幾格</summary>
+    public static float MaxGain = 2f;
+
+    /// <summary>技能 1 的大招條，0 ~ 1。戰技 2～4 各自記錄（有小數，滿一格才算一格）。</summary>
     public static float Value { get; private set; }
     public static bool Ready => Value >= Cost - .001f;
     /// <summary>放一次大招要用掉多少（0 ~ 1）：拿長槍時的長槍大招只要 7 成（SpearCost），其他整條</summary>
     public static float Cost => PlayerLoadout.Current == WeaponLoadout.Spear ? SpearCost : 1f;
     public const float SpearCost = .7f;
-    static readonly int[] artPips = new int[3];
+    static readonly float[] artPips = new float[3];
     static int Slot(Form form) => form switch
     {
         Form.Dash or Form.Return => 0,
@@ -35,7 +43,7 @@ public sealed class SkillGauge : MonoBehaviour
         Form.Cascade => 2,
         _ => throw new System.ArgumentOutOfRangeException(nameof(form))
     };
-    internal static int Pips(Form form) => artPips[Slot(form)];
+    internal static int Pips(Form form) => Mathf.FloorToInt(artPips[Slot(form)] + .001f);
     internal static bool CanAfford(Form form) => Pips(form) >= PlayerInkArts.Forms[(int)form].cost;
     internal static bool AllFull => Value >= .999f && Pips(Form.Dash) == HitsToFill &&
         Pips(Form.Lotus) == HitsToFill && Pips(Form.Cascade) == HitsToFill;
@@ -96,7 +104,7 @@ public sealed class SkillGauge : MonoBehaviour
     {
         if (Exempt(caster)) return true;
         if (!CanAfford(form)) return false;
-        artPips[Slot(form)] -= PlayerInkArts.Forms[(int)form].cost;
+        artPips[Slot(form)] = Mathf.Max(0f, artPips[Slot(form)] - PlayerInkArts.Forms[(int)form].cost);
         return true;
     }
 
@@ -119,14 +127,15 @@ public sealed class SkillGauge : MonoBehaviour
     /// <summary>靶場（特效測試場景）不受技能條限制</summary>
     static bool Exempt(Component caster) => caster != null && RangeInputSettings.IsRange(caster);
 
-    static void Gain(int pips)
+    static void Gain(float pips)
     {
+        if (pips <= 0f) return;
         // 即使大招已滿，其他戰技也要繼續蓄能。
         for (int i = 0; i < artPips.Length; i++)
             artPips[i] = Mathf.Min(HitsToFill, artPips[i] + pips);
         if (Value >= .999f) return;
         bool was = Ready;
-        Value = Mathf.Clamp01(Value + pips / (float)HitsToFill);
+        Value = Mathf.Clamp01(Value + pips / HitsToFill);
         gainedAt = Time.unscaledTime;
         if (!was && Ready) { filledAt = Time.unscaledTime; PadRumble.Pulse(.3f, .5f, .18f); }
     }
@@ -246,7 +255,9 @@ public sealed class SkillGauge : MonoBehaviour
         if (PlayerCombat.ReportingSkillHit) return;   // 技能打中的不算
         if (PlayerCombat.ReportingNoGauge) return;    // 一般招式超過這次可以累積的格數（繞背斬、弓的連擊技最多兩格）
         if (target != null && (target.IsDead && damage <= 0f)) return;
-        Gain(1);
+        // 船戰的箭沒有傷害數字（一箭射倒一個人）：當成一下標準的普攻
+        float hit = damage <= 0f && target == null ? ReferenceHit : damage;
+        Gain(Mathf.Min(MaxGain, GainPerHit * hit / Mathf.Max(.01f, ReferenceHit)));
     }
 
     // ---------------- 畫面 ----------------

@@ -441,13 +441,8 @@ public sealed class DojoElderEscape : MonoBehaviour
         subtitleStyle ??= new GUIStyle(GameUI.Body) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         float width = Mathf.Min(Screen.width - 32f, 280f);
         var box = new Rect((Screen.width - width) * .5f, Screen.height * .85f, width, 44f);
-        Color old = GUI.color;
         GUI.depth = -1100;
-        GUI.color = new Color(.045f, .038f, .032f, .77f);
-        GUI.DrawTexture(box, Texture2D.whiteTexture);
-        GUI.color = new Color(1f, .94f, .82f);
-        GUI.Label(box, subtitle, subtitleStyle);
-        GUI.color = old;
+        using (GameUI.PaperPanel(box)) GUI.Label(box, subtitle, subtitleStyle);   // 破紙條（跟其他字幕同一套）
     }
 
     void ReleasePlayer()

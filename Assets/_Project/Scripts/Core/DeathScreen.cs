@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 ///   3. 照死因把紙撕開：被刀劍、法術打倒 → 一道刀光斜斜劃過，紙裂成上下兩半飛開落下；
 ///      被野獸打倒（龍、虎、百足、殭屍、蜘蛛……）→ 三道爪痕撕過，紙裂成四條往兩邊掉
 ///   4. 全黑，接著換成遊戲統一的載入畫面（StoryLoadingScreen）：要換場景的（抬回村子、孤島重來）等換場景的那一個，
-///      在原地重生的開一個原地等的（ShowUntil：重生了才跑完）；Game Over 就直接淡掉露出 Game Over 畫面。字都是選單的標楷體
+///      在原地重生的開一個原地等的（ShowUntil：重生了才跑完）。字都是選單的標楷體
 /// 換場景的倒下（道場、孤島，VillageReturn）會等撕完、全黑了才開始載入（Torn）。
 /// 紙是程式畫的（米白、纖維、毛邊）；撕開的紙片用 GL 畫成多邊形，字一個一個跟著所在的紙片飛。
 /// </summary>
@@ -74,9 +74,7 @@ public sealed class DeathScreen : MonoBehaviour
         if (!tearPlayed && t >= TearAt) Tear();
         if (t >= BlackAt && fadeOutFrom < 0f)
         {
-            var gm = GameManager.Instance;
             if (FindAnyObjectByType<StoryLoadingScreen>() != null) sawLoading = true;   // 換場景的載入畫面出來了
-            else if (gm != null && gm.IsGameOver) { }                                    // Game Over：直接淡掉
             else if (!VillageReturn.Carrying && t >= BlackAt + 0.2f)
             {
                 // 在原地重生：開統一的載入畫面，等重生了才跑完
@@ -87,7 +85,7 @@ public sealed class DeathScreen : MonoBehaviour
             else if (t < BlackAt + 15f) return;                                          // 等換場景的載入畫面
             fadeOutFrom = Time.unscaledTime;
         }
-        // 黑幕淡掉，底下是載入畫面（或 Game Over 畫面）
+        // 黑幕淡掉，底下是載入畫面
         if (fadeOutFrom >= 0f && Time.unscaledTime - fadeOutFrom > 0.5f) playing = false;
     }
 

@@ -911,11 +911,12 @@ public partial class PlayerCombat : MeleeCombat
 
     /// <summary>PlayerArrow 射中東西時呼叫：valid = 射中船員（準心閃紅色 ✕），false = 射到船身</summary>
     /// <param name="dealtHit">false = 只顯示命中的準心提示，不算一次普攻命中（弓大招的爆炸不累積技能條；連擊技已經用 ReportSkillHit 算過一次）</param>
-    public void NotifyArrowHit(bool valid, bool dealtHit = true)
+    /// <param name="damage">這支箭真正的傷害（含拉弓力道）；不給就用現在的 arrowDamage</param>
+    public void NotifyArrowHit(bool valid, bool dealtHit = true, float damage = -1f)
     {
         hitMarkerTime = Time.time;
         hitMarkerValid = valid;
-        if (valid && dealtHit) OnDealtHit?.Invoke(arrowDamage, null);
+        if (valid && dealtHit) OnDealtHit?.Invoke(damage >= 0f ? damage : arrowDamage, null);
     }
 
     /// <summary>不顯示畫面下方船戰用的射箭說明（日式村莊的弓由 PlayerLoadout 打開這個）</summary>
@@ -971,8 +972,13 @@ public partial class PlayerCombat : MeleeCombat
         float cx = Screen.width * 0.5f, y = Screen.height * 0.72f;
         if (lastBlockBroke && sinceBlock < 1f)
         {
-            GUI.color = new Color(1f, 0.4f, 0.3f, 1f - sinceBlock);
-            GUI.Label(new Rect(cx - 150f, y - 40f, 300f, 34f), "破防！", style);
+            // 朱紅的破布（跟其他重要的提示一樣），慢慢淡掉
+            var torn = new Rect(cx - 70f, y - 44f, 140f, 36f);
+            using (GameUI.PaperPanel(torn, true, 1f - sinceBlock))
+            {
+                GUI.color = new Color(1f, 1f, 1f, 1f - sinceBlock);
+                GUI.Label(torn, "破防！", style);
+            }
         }
         if (!ShieldUp || !BlockLimited) { GUI.color = Color.white; return; }   // 不限次數：不用顯示耐久格
 
@@ -989,7 +995,8 @@ public partial class PlayerCombat : MeleeCombat
         }
         GUI.color = new Color(1f, 1f, 1f, 0.8f);
         var small = new GUIStyle(style) { fontSize = 15, fontStyle = FontStyle.Normal };
-        GUI.Label(new Rect(cx - 200f, y + 12f, 400f, 24f), left > 0 ? $"格擋中：還能擋 {left} 下" : "再被打中就會破防！", small);
+        var guardHint = new Rect(cx - 110f, y + 16f, 220f, 28f);
+        using (GameUI.PaperPanel(guardHint)) GUI.Label(guardHint, left > 0 ? $"格擋中：還能擋 {left} 下" : "再被打中就會破防！", small);
         GUI.color = Color.white;
     }
 

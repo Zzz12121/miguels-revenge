@@ -19,7 +19,6 @@ public sealed class SkeletonCentipedeCloneHealthBar : MonoBehaviour
     BossHealth health;
     Renderer[] renderers;
     float trailing, diedAt = -1f;
-    GUIStyle nameStyle;
 
     void Awake()
     {
@@ -50,24 +49,11 @@ public sealed class SkeletonCentipedeCloneHealthBar : MonoBehaviour
         Vector3 s = cam.WorldToScreenPoint(top + Vector3.up * heightAboveHead);
         if (s.z <= 0f) return;   // 在鏡頭後面
 
+        // 跟本體、玩家的血條同一套（EnemyBar）
         float x = s.x - width * 0.5f, y = Screen.height - s.y;
-        Color old = GUI.color;
-
-        nameStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerCenter };
-        var nameRect = new Rect(s.x - 80f, y - 20f, 160f, 18f);
-        nameStyle.normal.textColor = new Color(0f, 0f, 0f, 0.8f * alpha);
-        GUI.Label(new Rect(nameRect.x + 1f, nameRect.y + 1f, nameRect.width, nameRect.height), label, nameStyle);
-        nameStyle.normal.textColor = new Color(1f, 0.92f, 0.85f, alpha);
-        GUI.Label(nameRect, label, nameStyle);
-
+        EnemyBar.Name(new Rect(s.x - 80f, y - 25f, 160f, 22f), label, 15, TextAnchor.LowerCenter, alpha);
         float max = Mathf.Max(1f, health.maxHealth);
-        GUI.color = new Color(0f, 0f, 0f, 0.7f * alpha);
-        GUI.DrawTexture(new Rect(x - 2f, y - 2f, width + 4f, height + 4f), Texture2D.whiteTexture);
-        GUI.color = new Color(1f, 0.85f, 0.5f, 0.9f * alpha);
-        GUI.DrawTexture(new Rect(x, y, width * Mathf.Clamp01(trailing / max), height), Texture2D.whiteTexture);
-        GUI.color = new Color(0.7f, 0.08f, 0.08f, alpha);
-        GUI.DrawTexture(new Rect(x, y, width * Mathf.Clamp01(health.Health / max), height), Texture2D.whiteTexture);
-        GUI.color = old;
+        EnemyBar.Draw(new Rect(x, y, width, height), health.Health / max, trailing / max, alpha);
     }
 
     /// <summary>模型最高點（骨架動畫會一直變，所以每次重算）</summary>

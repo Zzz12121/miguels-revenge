@@ -438,6 +438,7 @@ public sealed class ZombieFisherman : MonoBehaviour, IDamageable, ISwordArtTarge
     /// <summary>被打過之後頭上一條小血條（幾秒後消失）</summary>
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if (IsDead || state == State.Rise || Time.time - lastHitAt > 4f) return;
         var cam = Camera.main;
         if (cam == null) return;

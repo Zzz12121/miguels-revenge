@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// <summary>
 /// 整個遊戲的關卡流程（跨場景存在，不會因為換場景被刪掉）：
 ///   - 主選單（MainMenu）先在左上選一個存檔欄位，再按「開始遊戲」→ StartSlot()：空的欄位 = StartStoryGame()（從漁村開始、播開場），
-///     有存檔 = LoadSavedGame()（接著存檔的進度）。StartNewGame() 從第一關沙漠開始，Game Over / 通關的重新開始用
+///     有存檔 = LoadSavedGame()（接著存檔的進度）。StartNewGame() 從第一關沙漠開始，通關的重新開始用
 ///   - 記住關卡順序：星球 →（傳送門）→ 維京村莊 →（搭船）→ 地下城（Boss，最後一關）
 ///   - 另一條主線（storyLevels）：漁村 ↔ 道場。跟上面一樣可以暫停（存檔 / 讀檔 / 設定 / 重新開始本關）、
 ///     換場景時帶著玩家的狀態（血量、背包、錢、造型）；但不算進「下一關」的順序、沒有關卡標題和轉場動畫
@@ -15,7 +15,7 @@ using UnityEngine.UI;
 ///   - 換場景時畫面淡出淡入，進入新關卡會顯示關卡名稱
 ///   - 換到下一關時玩家的血量、能力升級、背包會帶過去（PlayerState）；重新開始本關會回到進關時的狀態
 ///   - 存檔（SaveSystem，三個欄位）：打過一個階段、在漁村說完話時自動存檔到選的那一欄（AutoSave），暫停選單可以手動存檔，讀檔從主選單選存檔欄；劇情進度（StoryProgress）一起存
-///   - 玩家有 maxLives 條命：倒下時扣一條命並在這一關最近碰過的檢查點復活；命用完 → Game Over 畫面幾秒後自動從第一關起點重來（命和時間重算）
+///   - 沒有生命數，也沒有 Game Over：倒下幾次都會在這一關最近碰過的檢查點復活
 ///   - 打倒最後一關的 Boss（或在最後一關呼叫 LoadNextLevel）→ 通關畫面
 ///   - 通關畫面有「重新開始」「回主選單」按鈕；遊戲中按 Esc 開暫停選單
 ///
@@ -72,12 +72,6 @@ public class GameManager : MonoBehaviour
     [Tooltip("主選單場景名稱（要放在 Build Settings 的第一個）")]
     public string mainMenuScene = "MainMenu";
 
-    [Header("生命")]
-    [Tooltip("玩家總共有幾條命，用完就 Game Over")]
-    public int maxLives = 3;
-    [Tooltip("命用完後 GAME OVER 畫面停留幾秒，然後自動從第一關起點重來")]
-    public float gameOverRestartDelay = 3f;
-
     [Header("全破")]
     public string gameClearTitle = "ALL CLEAR";
     public string gameClearSubtitle = "感謝遊玩";
@@ -108,14 +102,11 @@ public class GameManager : MonoBehaviour
         return null;
     }
 
-    /// <summary>剩下幾條命（包含現在這條）</summary>
-    public int Lives { get; private set; }
     /// <summary>這一輪遊戲經過的時間（暫停不算）</summary>
     public float PlayTime { get; private set; }
     public bool IsPaused { get; private set; }
-    public bool IsGameOver { get; private set; }
     public bool IsGameWon { get; private set; }
-    /// <summary>暫停 / Game Over / 通關畫面開著</summary>
+    /// <summary>暫停 / 通關畫面開著</summary>
     public bool IsOverlayOpen => overlay != null || stageMenu != null;
     public bool InMainMenu => SceneManager.GetActiveScene().name == mainMenuScene;
 
@@ -153,7 +144,6 @@ public class GameManager : MonoBehaviour
         if (Application.CanStreamedLevelBeLoaded(InkboundTownJourney.Scene)) InkboundTownJourney.Register();
         transform.SetParent(null);
         DontDestroyOnLoad(gameObject);
-        Lives = maxLives;
     }
 
 #if UNITY_EDITOR
@@ -210,7 +200,6 @@ public class GameManager : MonoBehaviour
     // 新的一局或切換存檔才清除。一般換場照常保留四招各自的蓄能。
     void ResetRun()
     {
-        Lives = maxLives;
         PlayTime = 0f;
         levelEntryState = storyStartState = null;
         savedSpotScene = null;
@@ -224,7 +213,7 @@ public class GameManager : MonoBehaviour
         SkillGauge.Clear();
     }
 
-    /// <summary>開新遊戲（主選單的「開始遊戲」、Game Over / 通關的「重新開始」）：命和時間重設，從第一關開始</summary>
+    /// <summary>開新遊戲（主選單的「開始遊戲」、通關的「重新開始」）：時間重設，從第一關開始</summary>
     public void StartNewGame()
     {
         if (IsLoading || levels.Length == 0) return;
@@ -236,7 +225,7 @@ public class GameManager : MonoBehaviour
 
     // ================= 存檔 / 讀檔 =================
 
-    /// <summary>存檔：目前這一關 + 命 + 時間 + 玩家現在的狀態 + 劇情進度；reason = 這次為什麼存（主畫面選存檔時顯示「上次存檔」）</summary>
+    /// <summary>存檔：目前這一關 + 時間 + 玩家現在的狀態 + 劇情進度；reason = 這次為什麼存（主畫面選存檔時顯示「上次存檔」）</summary>
     public bool SaveGame(string reason = null)
     {
         if (SaveSystem.ActiveSlot < 0) return false;
@@ -248,7 +237,6 @@ public class GameManager : MonoBehaviour
         return SaveSystem.Save(new SaveData
         {
             sceneName = returning ? VillageReturn.VillageScene : level.sceneName,
-            lives = Mathf.Max(1, Lives),
             playTime = PlayTime,
             player = state,
             story = StoryProgress.Capture(),
@@ -297,14 +285,13 @@ public class GameManager : MonoBehaviour
         return data != null && FindLevel(data.sceneName) != null ? data.sceneName : StoryStartScene;
     }
 
-    /// <summary>讀檔：回到存檔那一關、存檔時站的地方（舊存檔：那一關的起點），帶著存檔時的命、時間和玩家狀態</summary>
+    /// <summary>讀檔：回到存檔那一關、存檔時站的地方（舊存檔：那一關的起點），帶著存檔時的時間和玩家狀態</summary>
     public bool LoadSavedGame()
     {
         if (IsLoading) return false;
         var data = SaveSystem.Load();
         if (data == null || FindLevel(data.sceneName) == null) return false;
         ResetRun();
-        Lives = Mathf.Max(1, data.lives);
         PlayTime = data.playTime;
         levelEntryState = data.player;
         StoryProgress.Apply(data.story);
@@ -325,19 +312,6 @@ public class GameManager : MonoBehaviour
         return $"{title}　{data.savedAt}";
     }
 
-    /// <summary>Game Over 後重新挑戰目前這一關（命補滿）</summary>
-    public void RetryLevel()
-    {
-        if (IsLoading) return;
-        Lives = maxLives;
-        ReloadLevel();
-    }
-
-    /// <summary>命補滿（不換場景）。漁村 → 道場這條主線倒下時用，不會 Game Over（VillageReturn）</summary>
-    public void RestoreLives() => Lives = maxLives;
-    /// <summary>直接設定剩幾條命（VillageReturn：最後一條命用完時先設成上限 + 1，扣完剛好補滿、不會 Game Over）</summary>
-    public void SetLives(int n) => Lives = Mathf.Clamp(n, 0, maxLives + 1);
-
     public void GoToMainMenu()
     {
         if (IsLoading) return;
@@ -354,25 +328,20 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// 玩家倒下時由 PlayerHealth 呼叫：扣一條命。
-    /// 回傳 true = 還有命，可以復活；false = 命用完了，已經排好 Game Over 畫面
+    /// 玩家倒下時由 PlayerHealth 呼叫：記下倒下的次數。
+    /// 回傳 true = 可以復活（沒有次數限制）；false = 已經通關了，不用再復活
     /// </summary>
     public bool OnPlayerDied(string reason, float gameOverDelay)
     {
-        if (IsGameOver || IsGameWon) return false;
+        if (IsGameWon) return false;
         StoryProgress.Current.defeats++;   // 這個存檔總共倒下幾次（下一次存檔時寫進去）
-        if (SaveSystem.IsStageMode) return true; // 選關可重試，不轉往舊關卡的 Game Over 流程。
-        Lives = Mathf.Max(0, Lives - 1);
-        if (Lives > 0) return true;
-        IsGameOver = true;
-        pendingEnding = StartCoroutine(EndingRoutine(gameOverDelay, () => ShowGameOver(reason)));
-        return false;
+        return true;
     }
 
     /// <summary>通關（打倒最後一關的 Boss 時呼叫），delay 秒後顯示通關畫面</summary>
     public void TriggerGameWin(float delay = 0f)
     {
-        if (IsGameOver || IsGameWon || IsLoading) return;
+        if (IsGameWon || IsLoading) return;
         IsGameWon = true;
         pendingEnding = StartCoroutine(EndingRoutine(delay, ShowGameWin));
     }
@@ -453,7 +422,6 @@ public class GameManager : MonoBehaviour
         else yield return Fade(1f, fadeOutTime);
 
         CloseOverlay(false);
-        IsGameOver = false;
         IsGameWon = false;
         Time.timeScale = 1f; // Boss 的慢動作之類的效果不要帶到下一關
         var op = SceneManager.LoadSceneAsync(sceneName);
@@ -563,7 +531,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (InPlayableLevel && !IsPaused && !IsGameOver && !IsGameWon) PlayTime += Time.deltaTime;
+        if (InPlayableLevel && !IsPaused && !IsGameWon) PlayTime += Time.deltaTime;
         if (IsLoading) return;
         var kb = Keyboard.current;
         bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || PadInput.PausePressed; // 手把 Start
@@ -578,7 +546,7 @@ public class GameManager : MonoBehaviour
         if (ControlsSettingsMenu.IsOpen || ControlsSettingsMenu.ClosedThisFrame) return;
 
         // Esc：暫停 / 繼續（別的選單把時間停住的時候不搶，例如能力植物三選一）
-        if (pausePressed && InPlayableLevel && !IsGameOver && !IsGameWon)
+        if (pausePressed && InPlayableLevel && !IsGameWon)
         {
             if (SkillAimCancellation.CancelForEscape()) return;
             if (IsPaused) Resume();
@@ -586,7 +554,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // ================= 暫停 / Game Over / 通關畫面（uGUI） =================
+    // ================= 暫停 / 通關畫面（uGUI） =================
 
     /// <summary>目前在漁村這條主線（漁村、道場）</summary>
     public bool InStoryLevel => IndexOf(SceneManager.GetActiveScene().name) < 0 && InPlayableLevel;
@@ -878,19 +846,10 @@ public class GameManager : MonoBehaviour
         CloseOverlay(true);
     }
 
-    /// <summary>命用完：顯示 GAME OVER 幾秒，接著自動回到最初的出生點（第一關起點）重來，命和遊玩時間都重算</summary>
-    void ShowGameOver(string reason)
-    {
-        string sub = (string.IsNullOrEmpty(reason) ? "生命已經用完了" : $"生命已經用完了（{reason}）") + "\n即將回到最初的出生點重新開始";
-        OpenOverlay("GAME OVER", new Color(1f, 0.35f, 0.3f), sub);
-        GameAudio.StopMusic(1.5f);
-        pendingEnding = StartCoroutine(EndingRoutine(gameOverRestartDelay, StartNewGame));
-    }
-
     void ShowGameWin()
     {
         int t = Mathf.FloorToInt(PlayTime);
-        string sub = $"{gameClearSubtitle}\n通關時間 {t / 60:00}:{t % 60:00}　剩餘生命 {Lives}";
+        string sub = $"{gameClearSubtitle}\n通關時間 {t / 60:00}:{t % 60:00}";
         OpenOverlay(gameClearTitle, new Color(1f, 0.82f, 0.42f), sub,
             ("重新開始", StartNewGame),
             ("回主選單", GoToMainMenu));
@@ -921,7 +880,7 @@ public class GameManager : MonoBehaviour
     {
         var menu = UIKit.CreateCanvas(canvasName, 100, transform);
         var root = menu.transform;
-        // 主畫面風格（MenuSkin）：所有選單（暫停、Game Over、通關）都寫在一張直的破皮紙上，按鈕是破布（選到時被風吹）
+        // 主畫面風格（MenuSkin）：所有選單（暫停、通關）都寫在一張直的破皮紙上，按鈕是破布（選到時被風吹）
         bool skin = MenuSkin.Available;
         UIKit.Panel("Dim", root, skin ? MenuSkin.Dim : UIKit.Washi ? new Color(0.05f, 0.03f, 0.02f, 0.6f) : new Color(0f, 0f, 0f, 0.7f)).raycastTarget = true;
         Text skinTitle = null;
@@ -969,7 +928,7 @@ public class GameManager : MonoBehaviour
         if (skin)
         {
             MenuSkin.Apply(root);
-            // 標題：Game Over 這種紅色的標題寫成朱紅，其他都是墨色
+            // 標題：紅色的標題寫成朱紅，其他都是墨色
             if (skinTitle != null && titleColor.r > titleColor.g * 1.8f) skinTitle.color = MenuSkin.Cinnabar;
             var sub = root.Find("Subtitle")?.GetComponent<Text>();
             if (sub != null) sub.color = new Color(0.42f, 0.31f, 0.2f);

@@ -172,6 +172,7 @@ public class DungeonRoom : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         string text = null;
         Color color = Color.white;
         if (CurrentState == State.Fighting) { text = $"敵人　{AliveCount}"; color = new Color(1f, 0.85f, 0.7f); }

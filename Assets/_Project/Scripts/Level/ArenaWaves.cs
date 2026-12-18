@@ -536,6 +536,7 @@ public class ArenaWaves : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         DrawTitle();
         if (!showStatus || !IsRunning || phase == Phase.Intro || phase == Phase.BossArriving) return;
 

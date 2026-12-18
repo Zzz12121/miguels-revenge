@@ -343,7 +343,7 @@ public class CentipedeCredits : MonoBehaviour
         if(GameManager.Instance)
         {
             int seconds=Mathf.FloorToInt(GameManager.Instance.PlayTime);
-            lines.Add(($"通關時間 {seconds/60:00}:{seconds%60:00}　剩餘生命 {GameManager.Instance.Lives}",smallStyle,soft,.08f));
+            lines.Add(($"通關時間 {seconds/60:00}:{seconds%60:00}",smallStyle,soft,.08f));
         }
         lines.Add(("感謝遊玩", titleStyle, ink, 0.1f));
 

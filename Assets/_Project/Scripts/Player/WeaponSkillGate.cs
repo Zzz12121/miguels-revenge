@@ -7,9 +7,10 @@ using UnityEngine.SceneManagement;
 ///   大刀：盾滑（翻滾 攻擊 翻滾）、跳劈（衝刺 + 跳 攻擊）、幻影突進、技能 1 虛空連斬、技能 2~4（PlayerInkArts）
 ///   長槍：破陣突刺、釘槍亂拳、大招燃槍處刑（SpearArts 自己只在拿長槍時作用）
 ///   弓：前衝翻身、後翻三連射（BowStunts 自己只在拿弓時作用）、大招五連爆裂箭
-///   小刀（弓的箭射完了）：幻影突進；沒有大招，也沒有技能 2~4
+///   小刀（弓的箭射完了）：只有普攻，沒有大招、技能 2~4 和幻影突進（拿弓這一組不會用到別的武器的招）
 /// 牽引、石粉、藥水、卷軸不是武器的招，拿什麼都能用。
 /// 做法：換了武器就把別人的招關掉、換回來再打開。只打開自己關掉的，別的系統（過場、傳送門）關的不動。
+/// 大刀的招在出招的地方也會問 SwordArtsAllowed 再擋一次（不只靠這裡開關元件）。
 /// 加新招時：在這裡登記它屬於哪種武器。靶場（特效測試場景）不限制。
 /// </summary>
 [DefaultExecutionOrder(-320)]   // 比全部的招式早：換武器的同一幀，別人的招就不會接到按鍵
@@ -27,6 +28,10 @@ public sealed class WeaponSkillGate : MonoBehaviour
 
     /// <summary>手上的武器有沒有技能條的大招（SkillGauge.TryBegin 會問）</summary>
     public static bool HasUltimate => Holding != Weapon.Knife;
+
+    /// <summary>現在可以放大刀的招嗎（技能 1~4、跳劈、盾滑、幻影突進）：手上要真的是大刀。靶場不限制</summary>
+    public static bool SwordArtsAllowed(PlayerCombat combat) =>
+        combat == null || RangeInputSettings.IsRange(combat) || (!combat.bowMode && Holding == Weapon.Greatsword);
 
     PlayerCombat combat;
     PhantomStrike phantom;
@@ -68,9 +73,8 @@ public sealed class WeaponSkillGate : MonoBehaviour
 
         if (phantom == null) phantom = GetComponent<PhantomStrike>();
         if (phantom == null) return;
-        bool blade = sword || held == Weapon.Knife;
-        if (!blade && phantom.phantomEnabled && !phantom.Busy) { phantom.phantomEnabled = false; phantomClosed = true; }
-        else if (blade && phantomClosed) { phantom.phantomEnabled = true; phantomClosed = false; }
+        if (!sword && phantom.phantomEnabled && !phantom.Busy) { phantom.phantomEnabled = false; phantomClosed = true; }
+        else if (sword && phantomClosed) { phantom.phantomEnabled = true; phantomClosed = false; }
     }
 
     void Allow(Behaviour move, bool allowed, bool playing)

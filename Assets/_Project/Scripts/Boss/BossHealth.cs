@@ -172,23 +172,17 @@ public class BossHealth : MonoBehaviour, IDamageable
     // ---------- Boss 血條 ----------
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(InkboundFinale.InSequence)return;
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (!ShowBar) return;
         if (IsDead && Time.time - deathTime > 5f) return; // 擊敗 5 秒後收起血條
-        float w = Screen.width * 0.55f, h = 14f;
-        float x = (Screen.width - w) * 0.5f, y = Screen.height - 70f;
+        float k = EnemyBar.Scale, w = Screen.width * 0.55f, h = 14f * k;
+        float x = (Screen.width - w) * 0.5f, y = Screen.height - 70f * k;
 
-        var nameStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold };
-        GUI.color = Color.white;
-        GUI.Label(new Rect(x, y - 26f, w, 24f), bossName, nameStyle);
-
-        GUI.color = new Color(0f, 0f, 0f, 0.7f);
-        GUI.DrawTexture(new Rect(x - 2, y - 2, w + 4, h + 4), Texture2D.whiteTexture);
-        GUI.color = new Color(1f, 0.85f, 0.5f, 0.9f);
-        GUI.DrawTexture(new Rect(x, y, w * (trailingHealth / maxHealth), h), Texture2D.whiteTexture);
-        GUI.color = new Color(0.7f, 0.08f, 0.08f);
-        GUI.DrawTexture(new Rect(x, y, w * (Health / maxHealth), h), Texture2D.whiteTexture);
+        // 跟玩家的血條同一套（EnemyBar）：斜切、咖啡色外框、標楷體的名字
+        EnemyBar.Name(new Rect(x + 4f * k, y - 32f * k, w, 28f * k), bossName, Mathf.RoundToInt(19f * k));
+        EnemyBar.Draw(new Rect(x, y, w, h), Health / maxHealth, trailingHealth / maxHealth);
 
         if (IsDead && ShowDefeatLabel && MenuSkin.Cloth != null)
             GameUI.PaperLine(Screen.height * 0.3f, "強敵已擊敗", new Color(1f, 0.85f, 0.4f), 52);   // 破紙條（跟其他提示同一個風格）

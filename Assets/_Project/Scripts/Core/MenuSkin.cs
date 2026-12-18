@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 選單的主畫面風格（選項、遊戲中的 Esc 暫停選單、Game Over / 通關畫面共用）：
+/// 選單的主畫面風格（選項、遊戲中的 Esc 暫停選單、通關畫面共用）：
 ///   撕得破破爛爛的皮紙底、每個按鈕是一塊破布（選到 / 滑鼠移上去時像被微風吹，ClothFlutter）、
 ///   墨色的字（英文 Bookman Old Style、中文標楷體，跟主畫面一樣）、標題底下刷一筆朱紅。
 /// 圖在 Resources/MainMenu（Art/MainMenu/make_settings_art.py 產生）；載不到的話 Available = false，各選單退回原本的樣子。

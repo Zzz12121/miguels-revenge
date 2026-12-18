@@ -216,9 +216,10 @@ public class PlayerArrow : MonoBehaviour
             }
             else if (target != null && !target.IsDead)
             {
-                target.TakeDamage(damage * BossHealth.ArrowScale(target), block.point);
+                float dealt = damage * BossHealth.ArrowScale(target);
+                target.TakeDamage(dealt, block.point);
                 HitBloodSpray.Pierce(target, block.point, velocity);   // 命中流血
-                if (shooter != null) shooter.NotifyArrowHit(true);
+                if (shooter != null) shooter.NotifyArrowHit(true, damage: dealt);   // 技能條照這支箭真正的傷害累積
                 GameAudio.Play("SFX/RPG/knifeSlice", block.point, 0.6f, 1.3f, 0.1f, 1f, 30f);
                 Destroy(gameObject);
                 return true;

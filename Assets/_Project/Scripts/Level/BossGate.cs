@@ -176,6 +176,7 @@ public class BossGate : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if (state != GateState.Closed || !PlayerCanInteract()) return;
         GUI.color = Color.white;
         GameUI.PaperLine(Screen.height * 0.62f, $"按 {interactKey} 推開大門", Color.white);   // 破紙條提示

@@ -850,15 +850,11 @@ public class TigerBeast : MonoBehaviour, IDamageable, ISwordArtTarget
         if ((player.transform.position - transform.position).sqrMagnitude > 45f * 45f) return;
         nameStyle ??= new GUIStyle(GameUI.Body) { fontStyle = FontStyle.Bold, fontSize = 16, alignment = TextAnchor.MiddleCenter };
         float w = Mathf.Min(460f, Screen.width * 0.5f);
-        var box = new Rect((Screen.width - w) * 0.5f, 18f, w, 44f);
-        GameUI.Panel(box);
-        GUI.color = GameUI.Accent;
-        GUI.Label(new Rect(box.x, box.y + 2f, box.width, 20f), "雙尾虎", nameStyle);
+        // 破紙底＋跟玩家同一套的血條。瞄準時讓開上方的操作提示（y 18 ~ 60）
+        var box = new Rect((Screen.width - w) * 0.5f, SkillAimCancellation.IsAiming ? 80f : 18f, w, 48f);
+        using (GameUI.PaperPanel(box))
+            GUI.Label(new Rect(box.x, box.y + 2f, box.width, 24f), "雙尾虎", nameStyle);
         float k = 1f - Mathf.Clamp01((float)Hits / Mathf.Max(1, fleeHits));
-        GUI.color = new Color(0f, 0f, 0f, 0.6f);
-        GUI.DrawTexture(new Rect(box.x + 14f, box.y + 26f, box.width - 28f, 9f), Texture2D.whiteTexture);
-        GUI.color = new Color(0.85f, 0.35f, 0.15f);
-        GUI.DrawTexture(new Rect(box.x + 14f, box.y + 26f, (box.width - 28f) * k, 9f), Texture2D.whiteTexture);
-        GUI.color = Color.white;
+        EnemyBar.Draw(new Rect(box.x + 18f, box.y + 29f, box.width - 40f, 9f), k, k);
     }
 }

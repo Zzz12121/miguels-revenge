@@ -868,11 +868,13 @@ public sealed class FishingSpot : MonoBehaviour
         reelDigitStyle ??= new GUIStyle(GameUI.Title) { fontSize = 26 };
         // 鍵盤：轉軸自己轉到下一格；手把：轉軸停在搖桿轉到的地方
         reelPos = padMode ? crank : Mathf.Lerp(reelPos, progress, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f));
-        const float panelW = 320f, panelH = 214f;
+        const float panelW = 380f, panelH = 218f;
         var panel = new Rect((sw - panelW) * 0.5f, sh * 0.6f - panelH * 0.5f, panelW, panelH);
-        GameUI.Panel(panel);
+        using var cloth = GameUI.PaperPanel(panel);   // 破紙底（跟其他提示同一套）
+        Color inkTint = GUI.contentColor;
         string title = padMode ? "轉左搖桿收線，轉到框裡按對應的鈕！" : digits.Length >= 8 ? "上鉤了！是條大魚——快收線！" : "上鉤了！快收線！";
         GameUI.Shadowed(new Rect(panel.x, panel.y + 6f, panel.width, 26f), title, titleStyle, GameUI.Accent);
+        GUI.contentColor = Color.white;   // 轉軸上的數字畫在木頭上，用原本的亮色
 
         // 轉軸：中間是捲著線的木頭圓筒（橫條的明暗表現圓柱），兩邊是比較高的擋板
         const float drumW = 120f, drumH = 112f;
@@ -975,6 +977,7 @@ public sealed class FishingSpot : MonoBehaviour
         float left = 1f - Mathf.Clamp01((Time.time - biteStart - graceTime) / biteSeconds);
         var bar = new Rect(panel.x + 24f, panel.yMax - 26f, panel.width - 48f, 8f);
         GameUI.ProgressBar(bar, left, left < 0.3f ? GameUI.Danger : GameUI.Accent);
+        GUI.contentColor = inkTint;
         GUI.color = GameUI.MutedColor;
         if (!padMode) GUI.Label(new Rect(panel.x, panel.yMax - 18f, panel.width - 12f, 18f), $"{InteractPrompt.KeyName} 放棄", new GUIStyle(GameUI.SmallRight) { fontSize = 12 });
         GUI.color = Color.white;

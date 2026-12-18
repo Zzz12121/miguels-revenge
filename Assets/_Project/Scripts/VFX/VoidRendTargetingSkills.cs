@@ -627,11 +627,14 @@ public sealed partial class VoidRendSkillDemo
     static bool controlsExpanded;
     static int controlsToggledFrame = -1;
 
-    static string SkillHelpLine(bool pad, System.Func<GameAction, string> N)
+    string SkillHelpLine(bool pad, System.Func<GameAction, string> N)
     {
+        if (BowCombat != null && !BowEquipped && !WeaponSkillGate.HasUltimate) return "小刀：只有普攻，撿回箭就能換回弓";
+        string ult = BowEquipped ? UltimateName : UltName;   // 只寫手上武器的招
         string one = pad
-            ? $"{InputBindings.PadName("leftShoulder")}+{InputBindings.PadName("rightShoulder")} 選虛空連斬 → 按住 {InputBindings.PadName("leftShoulder")} 蓄力、{InputBindings.PadName("rightShoulder")} 出招"
-            : "1 虛空連斬（按住蓄力、左鍵出招）";
+            ? $"{InputBindings.PadName("leftShoulder")}+{InputBindings.PadName("rightShoulder")} 選{ult} → 按住 {InputBindings.PadName("leftShoulder")} 蓄力、{InputBindings.PadName("rightShoulder")} 出招"
+            : $"1 {ult}（按住蓄力、左鍵出招）";
+        if (!WeaponSkillGate.SwordArtsAllowed(BowCombat)) return one;
         string Hint(GameAction action, string name) => pad && string.IsNullOrEmpty(InputBindings.PadPath(action))
             ? "" : $"　{N(action)} {name}";
         return one + Hint(GameAction.Skill2,"踏風（再按回斬）") + Hint(GameAction.Skill3,"劍環") + Hint(GameAction.Skill4,"斷嶽");

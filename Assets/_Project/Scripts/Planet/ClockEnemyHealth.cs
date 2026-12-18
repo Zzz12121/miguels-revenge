@@ -300,6 +300,7 @@ public class ClockEnemyHealth : MonoBehaviour, IDamageable, IUnblockableDamageab
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (!ShowBar && !showDialogue) return;
 
