@@ -114,7 +114,7 @@ public sealed class PhantomStrike : MonoBehaviour
     /// <summary>空中側閃中（或剛結束）按左鍵：開始分身突進。條件不符回傳 false（照一般攻擊處理）</summary>
     public bool TryStartFromDash()
     {
-        if (!phantomEnabled || Busy || controller == null || combat == null || combat.bowMode) return false;
+        if (!phantomEnabled || Busy || controller == null || combat == null || !WeaponSkillGate.SwordArtsAllowed(combat)) return false;
         bool inWindow = controller.IsAirDashing || (Time.time - controller.LastAirDashEndTime <= dashWindow && !controller.IsGrounded);
         if (!inWindow) return false;
         if (health != null && health.IsDead) return false;
@@ -125,7 +125,7 @@ public sealed class PhantomStrike : MonoBehaviour
     /// <summary>分身還在（誘敵中）時按左鍵：剪刀斬</summary>
     public bool TryScissor()
     {
-        if (!phantomEnabled || Busy || decoy == null || !decoy.IsLure || controller == null || combat == null || combat.bowMode) return false;
+        if (!phantomEnabled || Busy || decoy == null || !decoy.IsLure || controller == null || combat == null || !WeaponSkillGate.SwordArtsAllowed(combat)) return false;
         if (health != null && health.IsDead) return false;
         Vector3 mid = (transform.position + decoy.transform.position) * .5f;
         Transform target = lastTarget != null && IsAlive(lastTarget) && Flat(lastTarget.position - mid).magnitude <= searchRadius

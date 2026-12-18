@@ -328,6 +328,7 @@ public sealed partial class CalligraphyBossCombat : MonoBehaviour,IDamageable
     void OnDestroy(){if(effectsRoot)Destroy(effectsRoot.gameObject);}
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(encounterHealth)return;
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if(!Active)return;

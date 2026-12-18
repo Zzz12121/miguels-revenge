@@ -1815,6 +1815,7 @@ public class BossController : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (!showStatus || (!FightActive && !dead)) return;
         var style = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };

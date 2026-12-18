@@ -259,7 +259,7 @@ public class VillageMapScreen : MonoBehaviour
         if (!IsOpen)
         {
             if (Time.unscaledTime < noticeUntil)
-                GameUI.Shadowed(new Rect(0f, Screen.height * 0.7f, Screen.width, 30f), notice, GameUI.Center, Color.white);
+                GameUI.PaperLine(Screen.height * 0.7f, notice, Color.white, 20);
             DrawPaperIcon();
             return;
         }
@@ -277,29 +277,32 @@ public class VillageMapScreen : MonoBehaviour
         // 右邊：區域清單
         float listW = 330f * s, pad = 28f * s;
         var list = new Rect(sw - listW - pad, pad, listW, sh - pad * 2f);
-        GameUI.Panel(list, new Color(0.85f, 0.7f, 0.45f));
-        float y = list.y + 18f * s;
-        GUI.Label(new Rect(list.x + 18f * s, y, list.width - 36f * s, 40f * s), "漁村地圖", titleStyle);
-        y += 52f * s;
-        int count = data.regions != null ? data.regions.Length : 0;
-        for (int i = -1; i < count; i++)
+        VillageMap.Region cur;
+        using (GameUI.PaperPanel(list))   // 破紙底、墨色的字；選到的那一區刷一筆朱紅
         {
-            var r = i < 0 ? data.overall : data.regions[i];
-            var row = new Rect(list.x + 12f * s, y, list.width - 24f * s, 44f * s);
-            bool on = i == current;
-            if (on) { GUI.color = new Color(1f, 0.85f, 0.5f, 0.28f); GUI.DrawTexture(row, Texture2D.whiteTexture); GUI.color = Color.white; }
-            string num = i < 0 ? "0" : (i + 1).ToString();
-            GUI.Label(row, $"  {num}　{r.name}", itemStyle);
-            if (Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition)) { current = i; Event.current.Use(); }
-            y += 48f * s;
+            float y = list.y + 18f * s;
+            GUI.Label(new Rect(list.x + 18f * s, y, list.width - 36f * s, 40f * s), "漁村地圖", titleStyle);
+            y += 52f * s;
+            int count = data.regions != null ? data.regions.Length : 0;
+            for (int i = -1; i < count; i++)
+            {
+                var r = i < 0 ? data.overall : data.regions[i];
+                var row = new Rect(list.x + 12f * s, y, list.width - 24f * s, 44f * s);
+                bool on = i == current;
+                if (on) { GUI.color = GameUI.OnPaperNow ? new Color(GameUI.Cinnabar.r, GameUI.Cinnabar.g, GameUI.Cinnabar.b, 0.2f) : new Color(1f, 0.85f, 0.5f, 0.28f); GUI.DrawTexture(row, Texture2D.whiteTexture); GUI.color = Color.white; }
+                string num = i < 0 ? "0" : (i + 1).ToString();
+                GUI.Label(row, $"  {num}　{r.name}", itemStyle);
+                if (Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition)) { current = i; Event.current.Use(); }
+                y += 48f * s;
+            }
+            cur = current < 0 ? data.overall : data.regions[current];
+            y += 10f * s;
+            if (!string.IsNullOrEmpty(cur.desc))
+                GUI.Label(new Rect(list.x + 18f * s, y, list.width - 36f * s, list.yMax - y - 70f * s), cur.desc, descStyle);
+            string closeKey = InputBindings.DisplayName(GameAction.VillageMap);
+            GUI.Label(new Rect(list.x + 18f * s, list.yMax - 60f * s, list.width - 36f * s, 50f * s),
+                current < 0 ? $"【{closeKey}】/ Esc 關閉　數字鍵切換區域" : $"Esc 回全村　【{closeKey}】關閉", descStyle);
         }
-        var cur = current < 0 ? data.overall : data.regions[current];
-        y += 10f * s;
-        if (!string.IsNullOrEmpty(cur.desc))
-            GUI.Label(new Rect(list.x + 18f * s, y, list.width - 36f * s, list.yMax - y - 70f * s), cur.desc, descStyle);
-        string closeKey = InputBindings.DisplayName(GameAction.VillageMap);
-        GUI.Label(new Rect(list.x + 18f * s, list.yMax - 60f * s, list.width - 36f * s, 50f * s),
-            current < 0 ? $"【{closeKey}】/ Esc 關閉　數字鍵切換區域" : $"Esc 回全村　【{closeKey}】關閉", descStyle);
 
         // 左邊：空拍圖（照圖的比例放大到剩下的空間），地點和玩家
         var area = new Rect(pad, pad, list.x - pad * 2f, sh - pad * 2f);
@@ -308,10 +311,10 @@ public class VillageMapScreen : MonoBehaviour
         float w = area.width, h = w / aspect;
         if (h > area.height) { h = area.height; w = h * aspect; }
         var img = new Rect(area.x + (area.width - w) * 0.5f, area.y + (area.height - h) * 0.5f, w, h);
-        GameUI.Panel(new Rect(img.x - 6f * s, img.y - 6f * s, img.width + 12f * s, img.height + 12f * s), new Color(0.85f, 0.7f, 0.45f));
+        GameUI.Paper(new Rect(img.x - 8f * s, img.y - 8f * s, img.width + 16f * s, img.height + 16f * s));   // 圖裱在一塊破布上
         if (tex != null) GUI.DrawTexture(img, tex, ScaleMode.StretchToFill);
         else GUI.Label(img, "（這一區還沒有空拍圖）", GameUI.Center);
-        GUI.Label(new Rect(img.x + 14f * s, img.y + 10f * s, img.width, 40f * s), cur.name, titleStyle);
+        GameUI.Shadowed(new Rect(img.x + 14f * s, img.y + 10f * s, img.width, 40f * s), cur.name, titleStyle, Color.white);
 
         dot ??= MakeDot();
         if (data.pois != null)
@@ -494,6 +497,7 @@ public class VillageMapScreen : MonoBehaviour
         titleStyle = new GUIStyle(GameUI.Title) { fontSize = fs(28), alignment = TextAnchor.UpperLeft };
         descStyle = new GUIStyle(GameUI.Small) { fontSize = fs(17), wordWrap = true, alignment = TextAnchor.UpperLeft };
         itemStyle = new GUIStyle(GameUI.Small) { fontSize = fs(20), alignment = TextAnchor.MiddleLeft };
+        if (MenuSkin.Font != null) labelStyle.font = titleStyle.font = descStyle.font = itemStyle.font = MenuSkin.Font;
     }
 
     static Texture2D MakeDot()

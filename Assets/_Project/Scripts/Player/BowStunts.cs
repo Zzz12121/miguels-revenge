@@ -545,8 +545,8 @@ public sealed class BowStunts : MonoBehaviour
 /// <summary>
 /// 拿弓時的共用規則：
 ///   - 技能（大招五連爆裂箭、前衝翻身 / 後翻三連射）只打敵人：樹、石頭、可破壞的障礙、木桶木箱火把、船身都不算
-///   - 傷害（只在拿弓時有效）：弓箭一倍攻擊 = 大刀揮砍 × 0.8（拉弓力道再乘 0.6 ~ 2.2）、
-///     連擊技每支箭 = 一倍攻擊 × 1.6（一次三支，合計比拉滿的普通箭 1.8 倍痛很多）、大招 = 劍大招 × 0.3（原本 0.5 再降為 0.6 倍）
+///   - 傷害（只在拿弓時有效）：弓箭一倍攻擊 = 大刀揮砍 × 0.8（拉弓力道再乘 1.0 ~ 2.5）、
+///     連擊技每支箭 = 一倍攻擊 × 1.6（一次三支，合計比拉滿的普通箭 2.5 倍痛）、大招 = 劍大招 × 0.3（原本 0.5 再降為 0.6 倍）
 /// </summary>
 public static class BowCombatRules
 {
@@ -555,7 +555,7 @@ public static class BowCombatRules
     /// <summary>普通箭（普攻）額外的倍率；連擊技和大招不乘這個</summary>
     public static float NormalArrowScale = 1.1f;
     /// <summary>連擊技每支箭是一倍攻擊的幾倍</summary>
-    public static float SkillScale = 1.6f;   // 一次三支合計 = 一倍攻擊 ×4.8：遠高於拉滿的普通箭（1.5 倍，還要蓄力 1.5 秒），但低於繞背斬（揮砍 ×7.2）
+    public static float SkillScale = 1.6f;   // 一次三支合計 = 一倍攻擊 ×4.8：遠高於拉滿的普通箭（2.5 倍，還要蓄力 1.5 秒），但低於繞背斬（揮砍 ×7.2）
 
     /// <summary>連擊技每支箭的傷害 = 弓箭一倍攻擊 × SkillScale（含鐵匠鋪升級、角色傷害倍率）</summary>
     public static float SkillArrowDamage(PlayerCombat combat) => PlayerLoadout.OneXArrowDamage(combat) * SkillScale;

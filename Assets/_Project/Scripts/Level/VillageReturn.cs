@@ -20,7 +20,7 @@ public static class VillageProgress
 ///   - 在道場被打倒：畫面暗下來，「村民把你抬回了村子」，載入漁村，在暫居地（Residence）醒來
 ///   - 在霧海孤島（ForestIsland）被打倒：畫面暗下來，重新載入 ForestIsland，從吊橋上的出生點重新來過（血量補滿）
 ///   - 在村子裡倒下：照原本的重生流程，在暫居地醒來
-///   - 每次倒下照常扣一條命；這條主線不會 Game Over：最後一條命用完時命補滿（GameManager.SetLives）
+///   - 沒有生命數：倒下幾次都一樣
 /// 醒來後米格爾自言自語一句（不再在村長、僧侶頭上放驚嘆號）。之後跟村長、僧侶、守祠的師父、女鐵匠、藥師、行商、
 /// 小孩、茶屋老闆娘、女書生說話時，他們會先安慰、鼓勵他繼續努力（每個人每次倒下講一次，講完恢復平常的對話）。
 /// 第一次倒下和之後再倒下講的話不一樣；村長會提到上一次輸給誰（CombatLog 記下的對手）。
@@ -111,8 +111,7 @@ public class VillageReturn : MonoBehaviour
         }
         if (scene == BridgeRestartScene)
         {
-            // 霧海孤島：從吊橋上重新來過（不抬回村子、不 Game Over）
-            GameManager.Instance?.RestoreLives();
+            // 霧海孤島：從吊橋上重新來過（不抬回村子）
             player.respawnDelay = 60f;   // 不要在原地（或島上的檢查點）重生，等場景重新載入
             StartCoroutine(RestartOnBridge());
             return;
@@ -121,10 +120,6 @@ public class VillageReturn : MonoBehaviour
         comfortPending = true;
         comforted.Clear();
         ApothecaryPotionGift.Pending = true; // 這次倒下，去找藥師可以拿一瓶壯力藥
-        // 每次倒下照常扣一條命（血條旁的血滴少一顆）。最後一條命也用完了：村民還是把你救回來、命補滿，不會 Game Over
-        // （PlayerHealth 在 OnDied 之後才扣命：先設成上限 + 1，扣完剛好是滿的）
-        var gm = GameManager.Instance;
-        if (gm != null && gm.Lives <= 1) gm.SetLives(gm.maxLives + 1);
         if (scene == VillageScene) return; // 村子裡：PlayerHealth 自己會在暫居地（respawnPoint）重生
         if (!Application.CanStreamedLevelBeLoaded(VillageScene))
         {
@@ -205,7 +200,6 @@ public class VillageReturn : MonoBehaviour
         p.HealFull();
         p.GetComponent<PlayerStamina>()?.Refill();
         p.GetComponent<PlayerItems>()?.RefillAll();
-        GameManager.Instance?.RestoreLives();
     }
 
     IEnumerator WakeOnBridge()

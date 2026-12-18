@@ -464,7 +464,7 @@ public static class GameUI
         Shadowed(new Rect(0f, Screen.height * 0.32f, Screen.width, 44f), text, style, new Color(color.r, color.g, color.b, alpha));
     }
 
-    /// <summary>有沒有任何全螢幕選單（暫停 / Game Over）開著</summary>
+    /// <summary>有沒有任何全螢幕選單（暫停 / 通關）開著</summary>
     public static bool OverlayOpen
     {
         get

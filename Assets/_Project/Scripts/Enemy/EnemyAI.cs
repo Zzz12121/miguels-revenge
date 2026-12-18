@@ -992,6 +992,7 @@ public class EnemyAI : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (state != State.Alerted) return;
         var cam = Camera.main;
@@ -999,10 +1000,7 @@ public class EnemyAI : MonoBehaviour
         Vector3 sp = cam.WorldToScreenPoint(transform.position + Vector3.up * (health.barHeightOffset + 0.4f));
         if (sp.z <= 0f || sp.z > 40f) return;
 
-        var style = new GUIStyle(GUI.skin.label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        GUI.color = new Color(1f, 0.85f, 0.2f);
-        GUI.Label(new Rect(sp.x - 20f, Screen.height - sp.y - 40f, 40f, 40f), "!", style);
-        GUI.color = Color.white;
+        EnemyBar.Name(new Rect(sp.x - 20f, Screen.height - sp.y - 40f, 40f, 40f), "!", 30, TextAnchor.MiddleCenter, 1f, GameUI.Accent);
     }
 
     void OnDrawGizmosSelected()

@@ -288,8 +288,8 @@ public sealed partial class FinalChapterProbe
         yield return Until(()=>FreeToUse,20,"island movement",true);
         var spawn=P.transform.position;
         var walker=P;
-        Note($"island bridge arrival={spawn} hp={P.Health}/{P.maxHealth} kill={P.killY} lives={GM.Lives} t={Time.timeScale}");
-        void Death()=>Note($"bridge death {Read<string>(walker,"deathReason")} at {walker.transform.position} grounded={Controller.IsGrounded} y={walker.FeetY} lives={GM.Lives}");
+        Note($"island bridge arrival={spawn} hp={P.Health}/{P.maxHealth} kill={P.killY} t={Time.timeScale}");
+        void Death()=>Note($"bridge death {Read<string>(walker,"deathReason")} at {walker.transform.position} grounded={Controller.IsGrounded} y={walker.FeetY}");
         void Hit(float number)=>Note($"bridge hit {number} hp={walker.Health} at {walker.transform.position}");
         walker.OnDied+=Death;
         walker.OnDamaged+=Hit;
@@ -387,7 +387,7 @@ public sealed partial class FinalChapterProbe
         walker.OnDied-=Death;
         walker.OnDamaged-=Hit;
         reachedIsland=P&&!P.IsDead&&P.transform.position.z-spawn.z>73;
-        if(!reachedIsland&&P&&P.IsDead&&retries<2&&GM.Lives>1)
+        if(!reachedIsland&&P&&P.IsDead&&retries<2)
         {
             yield return Until(()=>FreeToUse,25,"retry at the bridge checkpoint",true);
             if(FreeToUse&&Scene==BossRematch.IslandScene)
@@ -427,7 +427,7 @@ public sealed partial class FinalChapterProbe
             if(!portal)yield break;
             Move(P,portal.PortalPosition+Vector3.up*.15f,0,10);
             yield return new WaitForSecondsRealtime(.7f);
-            int transitDeaths=0, lives=GM.Lives;
+            int transitDeaths=0;
             var departing=P;
             departing.OnDied+=CountFall;
             void CountFall()=>transitDeaths++;
@@ -437,8 +437,8 @@ public sealed partial class FinalChapterProbe
             yield return new WaitForSecondsRealtime(1.1f);
             yield return Until(()=>FreeToUse,12,"town landing and story",true);
             if(departing)departing.OnDied-=CountFall;
-            Check(transitDeaths==0&&GM.Lives==lives&&!P.IsDead&&Controller.IsGrounded,
-                $"safe portal, deaths={transitDeaths}, lives={lives}->{GM.Lives}, feet={P.FeetY:F2}");
+            Check(transitDeaths==0&&!P.IsDead&&Controller.IsGrounded,
+                $"safe portal, deaths={transitDeaths}, feet={P.FeetY:F2}");
             Check(Stock==1&&!UnknownScrollPickup.Current,"carry stock into town");
         }
         else yield return PrepareTown(mode!="missing");
@@ -453,10 +453,9 @@ public sealed partial class FinalChapterProbe
         }
         if (mode=="retry")
         {
-            int prior=GM.Lives;
             P.Kill("retry test");
             yield return Until(()=>!P.IsDead && FreeToUse,18,"death and retry",true);
-            Check(Stock==1 && Town.Finale.Awakened && Town.Health.Health==Town.Health.SurvivalFloor && GM.Lives==prior-1,
+            Check(Stock==1 && Town.Finale.Awakened && Town.Health.Health==Town.Health.SurvivalFloor,
                 "retry restores awakened HP and one scroll");
             Check(GM.SaveGame("卷軸測試") && GM.LoadSavedGame(),"checkpoint JSON round trip");
             yield return Until(()=>!GM.IsLoading && TownReady(),38,"load and restore control",true);

@@ -9,6 +9,7 @@ public sealed class CalligraphyNameplate : MonoBehaviour
     GUIStyle style;
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         var camera = Camera.main;
         if (!camera || Vector3.Distance(camera.transform.position, transform.position) > visibleDistance) return;

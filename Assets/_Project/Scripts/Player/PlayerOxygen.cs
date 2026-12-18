@@ -111,6 +111,7 @@ public class PlayerOxygen : MonoBehaviour
     // ---------- 氧氣條（畫在血條、精力條下面，跟 PlayerHealth 的 HUD 同一個風格） ----------
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if (IsUnderwater)
         {
             // 水中畫面帶一點藍色

@@ -34,7 +34,7 @@ public sealed partial class PlayerInkArts
             var form = Forms[(int)which];
             bool again = i == 0 && Returning;
             float cd = again || range ? 0 : Remaining(which);
-            bool lit = again || cd == 0 && (range || SkillGauge.Value + .001f >= form.cost * .1f);
+            bool lit = again || cd == 0 && (range || SkillGauge.CanAfford(which));
             bool flashing = refused == which && Time.unscaledTime - refusedAt < .38f;
             float a = lit || flashing ? 1f : .55f;
             var r = new Rect(left + i * (w + gap), y, w, h);
@@ -73,7 +73,7 @@ public sealed partial class PlayerInkArts
                 else
                     for (int j = 0; j < form.cost; j++)
                     {
-                        bool have = range || SkillGauge.Value * 10 + .01f >= j + 1;
+                        bool have = range || SkillGauge.Pips(which) > j;
                         GUI.color = have ? new Color(tone.r, tone.g, tone.b, .95f) : new Color(tone.r, tone.g, tone.b, .22f);
                         GUI.DrawTexture(new Rect(tx + j * tw * .1f, by, tw * .1f - 1.5f, 3f), Texture2D.whiteTexture);
                     }

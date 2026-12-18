@@ -96,7 +96,7 @@ public sealed partial class PlayerInkArts : MonoBehaviour
         // 手把 L2 ＋ □ / △ / ○ = 技能 2~4：只在持刀時開（拿弓時 L2 是拉弓、□ 是射箭）
         InputBindings.PadChordsAllowed=ChordsAllowed;
     }
-    bool ChordsAllowed()=>this&&isActiveAndEnabled&&melee&&!melee.bowMode;
+    bool ChordsAllowed()=>this&&isActiveAndEnabled&&melee&&WeaponSkillGate.SwordArtsAllowed(melee);
     void OnDisable()
     {
         if(InputBindings.PadChordsAllowed==(System.Func<bool>)ChordsAllowed)InputBindings.PadChordsAllowed=null;
@@ -135,7 +135,7 @@ public sealed partial class PlayerInkArts : MonoBehaviour
         avoid.Clear();
         SkillDamageCap.EndCast(this);
     }
-    bool CanStart=>!motor.ActionsLocked&&!motor.IsRolling&&!motor.IsAirDashing&&!motor.IsBallistic&&
+    bool CanStart=>WeaponSkillGate.SwordArtsAllowed(melee)&&!motor.ActionsLocked&&!motor.IsRolling&&!motor.IsAirDashing&&!motor.IsBallistic&&
         motor.IsGrounded&&!motor.HasBufferedDodge&&melee.CanDodgeCancel&&!melee.ShieldUp&&!melee.IsAimingBow&&
         !melee.IsChargingAttack&&!SkillAimCancellation.IsAiming&&stance.Ready;
     void Update()
@@ -159,7 +159,7 @@ public sealed partial class PlayerInkArts : MonoBehaviour
             intent.Clear();
             if(Playing){avoid.Queue(inputBuffer);evade=dir;}
         }
-        else if(input&&!SkillAimCancellation.IsAiming&&
+        else if(input&&WeaponSkillGate.SwordArtsAllowed(melee)&&!SkillAimCancellation.IsAiming&&
             !(Keyboard.current!=null&&InputBindings.KeyboardEnabled&&Keyboard.current.digit1Key.wasPressedThisFrame)&&
             !InputBindings.PadPressed(GameAction.Skill1)&&!InputBindings.PadShouldersChorded)
         {

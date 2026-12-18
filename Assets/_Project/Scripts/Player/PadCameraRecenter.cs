@@ -26,6 +26,9 @@ public class PadCameraRecenter : MonoBehaviour
     public float maxDistance = 30f;
 
     static PadCameraRecenter host;
+    /// <summary>玩家上一個打中的敵人（還活著、forgetAfter 秒內打過）；沒有就是 null。戰鬥自動鎖定也用這個</summary>
+    public static Component LastHitEnemy => host != null && host.enemy != null && host.enemyHealth != null && !host.enemyHealth.IsDead
+        && Time.time - host.lastHitAt < host.forgetAfter ? host.enemyHealth as Component : null;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() => host = null;
@@ -115,6 +118,7 @@ public class PadCameraRecenter : MonoBehaviour
         if (Time.time - lastHitAt > forgetAfter) return false;
         if ((enemy.position - player.transform.position).sqrMagnitude > maxDistance * maxDistance) return false;
         if (player.IsDead || !PadInput.UsingPadRecently) return false;
+        if (cam.LockedTarget) return false;   // 已經鎖定敵人：鏡頭由鎖定帶著
         if (cam.AimBlend > 0.05f || SkillAimCancellation.IsAiming) return false;
         if (GameUI.OverlayOpen || StoryDialogue.Active || VitalsHud.Hidden || Time.timeScale <= 0f) return false;
         if (Cursor.lockState != CursorLockMode.Locked) return false;

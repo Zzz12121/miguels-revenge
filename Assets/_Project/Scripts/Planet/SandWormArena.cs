@@ -477,6 +477,7 @@ public class SandWormArena : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if (state != State.Fighting || !showBar || tailHits <= 0) return;
         if (Event.current.type != EventType.Repaint) return;
         float seg = 46f, gap = 6f, h = 10f;
