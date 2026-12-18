@@ -37,6 +37,19 @@ public static class WeaponForge
 }
 
 /// <summary>
+/// 各武器招式的平衡倍率，全部集中在這裡調（普攻不受影響；弓的普攻在 BowCombatRules.NormalArrowScale）。
+/// </summary>
+public static class WeaponSkillBalance
+{
+    /// <summary>刀劍的全部招式：技能 1 虛空連斬、技能 2~4、跳劈、盾滑、幻影突進。弓大招照「還沒乘這個」的劍大招算，不跟著變</summary>
+    public const float Sword = 0.8f;
+    /// <summary>長槍大招「燃槍處刑」</summary>
+    public const float SpearUltimate = 0.8f;
+    /// <summary>長槍的一般招式：破陣突刺、釘槍亂拳</summary>
+    public const float SpearSkill = 1.1f;
+}
+
+/// <summary>
 /// 升級過的武器微微發橘光：掛在玩家身上（PlayerLoadout 自動加），每幀跟著「現在看得到的武器網格」
 /// （大刀 / 小刀 / 長槍 = PlayerWeaponPresenter 正在用的網格，弓 = PlayerLoadout 的弓），
 /// 用 Graphics.RenderMesh 在同一個位置多畫一次同樣形狀的加亮（Additive）橘色，網格能讀的話外面再一圈稍微脹大的淡光暈，

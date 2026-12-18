@@ -606,7 +606,7 @@ public sealed partial class VoidRendSkillDemo
         if (damageable == null || damageable.IsDead) return;
         float dealt;
         using (CalligraphyAttackContext.Enter(calligraphyCast, calligraphySkill, ++calligraphyHit))
-            dealt = SkillDamageCap.Deal(this, damageable, amount, TargetAimPosition());   // 強敵的技能傷害上限
+            dealt = SkillDamageCap.Deal(this, damageable, amount * WeaponSkillBalance.Sword, TargetAimPosition());   // 強敵的技能傷害上限
         if (dealt > 0f) PadRumble.Hit(1.2f);   // 手把震動
     }
 

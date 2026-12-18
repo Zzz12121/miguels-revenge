@@ -320,7 +320,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
         if (TargetGone(target, damageable)) return;
         Vector3 point = target.position + Vector3.up * 1.2f;
         // 一般招式：沒有強敵的技能傷害上限；打中算普攻，會累積技能條
-        float dealt = PlayerLoadout.SlashDamage(combat) * slashMultiple;   // 3.4 倍的揮砍
+        float dealt = PlayerLoadout.SlashDamage(combat) * slashMultiple * WeaponSkillBalance.Sword;   // 3.4 倍的揮砍
         // 血改成往左右兩側一起噴（不用命中時那一道隨機方向的）
         HitBloodSpray.Hold = true;
         try
@@ -344,7 +344,7 @@ public sealed class LeapCleaveStrike : MonoBehaviour
             var d = c.GetComponentInParent<IDamageable>();
             if (d == null || d.IsDead || !done.Add(d) || !(d is Component owner)) continue;
             Vector3 p = c.ClosestPoint(center + Vector3.up);
-            float shockDamage = PlayerLoadout.SlashDamage(combat) * shockSlashMultiple;
+            float shockDamage = PlayerLoadout.SlashDamage(combat) * shockSlashMultiple * WeaponSkillBalance.Sword;
             d.TakeDamage(shockDamage, p);
             combat.ReportSkillHit(shockDamage, d, p, false, countsAsSkill: false);
         }

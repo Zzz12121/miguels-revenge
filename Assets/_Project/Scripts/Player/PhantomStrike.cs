@@ -196,7 +196,7 @@ public sealed class PhantomStrike : MonoBehaviour
             if (!slashed && dashTime - t <= strikeLead)
             {
                 slashed = true;
-                combat.BeginDashSlash(.3f, face, strikeDamageScale, 0);
+                combat.BeginDashSlash(.3f, face, strikeDamageScale * WeaponSkillBalance.Sword, 0);
             }
             if (slashed && decoy != null)
                 combat.StrikeArea(decoy.MirrorPoint(transform.position + transform.forward * .9f), combat.hitRadius, cloneDamage, cloneHits);
@@ -205,7 +205,7 @@ public sealed class PhantomStrike : MonoBehaviour
         controller.ScriptedMoveDirection = Vector3.zero;
 
         // 到位：把刀砍完（兩邊同時）、收招
-        if (!slashed) combat.BeginDashSlash(.3f, Flat(enemy - transform.position), strikeDamageScale, 0);
+        if (!slashed) combat.BeginDashSlash(.3f, Flat(enemy - transform.position), strikeDamageScale * WeaponSkillBalance.Sword, 0);
         while (combat.IsDashSlash)
         {
             if (decoy != null) combat.StrikeArea(decoy.MirrorPoint(transform.position + transform.forward * .9f), combat.hitRadius, cloneDamage, cloneHits);
@@ -251,7 +251,7 @@ public sealed class PhantomStrike : MonoBehaviour
         GameAudio.Play("SFX/Gen/swing_whoosh_3", transform.position, .7f, 1.2f, .05f, .3f);
 
         // 拔刀斬的節奏：全速衝到交叉點（剛好是砍中的那一刻），砍過去之後帶著速度滑行、慢慢煞住（殘心）
-        combat.BeginDashSlash(scissorDashTime + .06f, dir, scissorDamageScale, 1);
+        combat.BeginDashSlash(scissorDashTime + .06f, dir, scissorDamageScale * WeaponSkillBalance.Sword, 1);
         var cloneHits = new HashSet<object>();
         float cloneDamage = BaseDamage() * scissorCloneDamageScale * cloneDamageMultiplier;
         float reach = Mathf.Max(.05f, scissorStrikeAt);                    // 幾秒衝到交叉點
@@ -288,7 +288,7 @@ public sealed class PhantomStrike : MonoBehaviour
 
     // ---------------- 工具 ----------------
 
-    float BaseDamage() => combat.comboDamage != null && combat.comboDamage.Length > 0 ? combat.comboDamage[0] * combat.damageMultiplier : 10f;
+    float BaseDamage() => (combat.comboDamage != null && combat.comboDamage.Length > 0 ? combat.comboDamage[0] * combat.damageMultiplier : 10f) * WeaponSkillBalance.Sword;
 
     Vector3 CameraForward()
     {

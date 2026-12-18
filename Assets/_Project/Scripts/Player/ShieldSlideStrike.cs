@@ -254,7 +254,7 @@ public sealed class ShieldSlideStrike : MonoBehaviour
             // ── 3. 背後水平四方斬：快速橫砍四刀，四條直線刀光把敵人框成一個方框；技能結束時血一起爆出來 ──
             enemyPos = Flat(target.position, transform.position.y);
             FaceTo(enemyPos);
-            float dealt = PlayerLoadout.SlashDamage(combat) * slashMultiple;   // 四刀加起來 = 7.2 倍的揮砍（最後一刀最重）
+            float dealt = PlayerLoadout.SlashDamage(combat) * slashMultiple * WeaponSkillBalance.Sword;   // 四刀加起來 = 7.2 倍的揮砍（最後一刀最重）
             float[] share = { .2f, .2f, .2f, .4f };
             float half = Radius(target) + .8f;               // 方框的半邊長：比敵人大一圈
             Vector3 squareForward = transform.forward;        // 四刀用同一個方向，方框才是正的

@@ -421,7 +421,7 @@ public sealed partial class FinalChapterProbe : MonoBehaviour
         yield return Shot("23-void");
         yield return Until(()=>!one.IsPlaying,18,"skill1 finish");
         Note($"skill1 hp delta={hp-t.Health.Health},gauge={SkillGauge.Value} remaining={t.Health.Health}");
-        Check(Mathf.Approximately(hp-t.Health.Health,3700)&&SkillGauge.Value==0&&one.chargeSeconds==.9f&&one.voidRendDamage==1400&&one.voidRendDashDamage==100&&one.teleportCount==6&&!one.IsPlaying&&!one.IsCharging,"original skill and cost");
+        Check(Mathf.Abs(hp-t.Health.Health-3700*WeaponSkillBalance.Sword)<.1f&&SkillGauge.Value==0&&one.chargeSeconds==.9f&&one.voidRendDamage==1400&&one.voidRendDashDamage==100&&one.teleportCount==6&&!one.IsPlaying&&!one.IsCharging,"original skill and cost");
         t.enabled=true;boss.proximityWaveEnabled=true;
     }
     IEnumerator Combat(bool end)

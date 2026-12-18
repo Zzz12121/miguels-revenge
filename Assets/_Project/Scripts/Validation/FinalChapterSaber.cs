@@ -37,7 +37,7 @@ public sealed partial class FinalChapterProbe
             float opening=PlayerInkArts.Forms[(int)form].power;
             float closing=form==Form.Dash?PlayerInkArts.Forms[(int)Form.Return].power:
                 form==Form.Lotus?opening:PlayerInkArts.CascadeWaveDamage;
-            return (opening+closing)*guard.DamageTakenMultiplier;
+            return (opening+closing)*WeaponSkillBalance.Sword*guard.DamageTakenMultiplier;
         }
         int casts=0;
         IEnumerator ResetPair(float d,Form form,bool fill=true,bool wall=false)

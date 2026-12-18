@@ -301,7 +301,7 @@ public sealed partial class PlayerInkArts
             float before=Life(victim);
             int previousHits=HitCount(victim);
             using var attack=CalligraphyAttackContext.Enter(cast,number,++serial,voiced:true);
-            float dealt=SkillDamageCap.Deal(this,victim,damage,point);
+            float dealt=SkillDamageCap.Deal(this,victim,damage*WeaponSkillBalance.Sword,point);
             if(dealt<=0||!Playing||(previousHits>=0 && owner && previousHits==HitCount(victim)))continue;
             if(before>=0&&owner)dealt=before-Life(victim);
             if(dealt<.0001f)continue;

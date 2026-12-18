@@ -280,7 +280,7 @@ public sealed partial class SpearArts : MonoBehaviour
     Transform Tip => weapon != null && weapon.BladeTip != null ? weapon.BladeTip
         : animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : transform;
 
-    float Damage(float multiplier) => baseDamage * multiplier * WeaponForge.DamageScale;
+    float Damage(float multiplier) => baseDamage * multiplier * WeaponSkillBalance.SpearSkill * WeaponForge.DamageScale;
 
     Vector3 ShoulderR => rShoulder != null ? rShoulder.position : transform.position + Vector3.up * shoulderLift + transform.right * .17f;
     Vector3 ShoulderL => lShoulder != null ? lShoulder.position : transform.position + Vector3.up * shoulderLift - transform.right * .17f;
