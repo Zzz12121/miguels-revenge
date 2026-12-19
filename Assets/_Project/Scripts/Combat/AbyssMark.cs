@@ -72,7 +72,7 @@ public class AbyssMark : MonoBehaviour
     void OnGUI()
     {
         if(!CalligraphyWorldIsolation.Allows(transform))return;
-        if (GameUI.OverlayOpen) return;
+        if (GameUI.OverlayOpen || VitalsHud.Hidden) return;
         var cam = Camera.main;
         if (cam == null) return;
         Vector3 sp = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.6f);

@@ -642,7 +642,7 @@ public sealed partial class VoidRendSkillDemo
 
     void DrawTargetingUI()
     {
-        if (InkboundFinale.InSequence) return;
+        if (InkboundFinale.InSequence || VitalsHud.Hidden) return;
         GUI.depth = -1100;
         GUIStyle controls = new GUIStyle(GUI.skin.label)
         {

@@ -276,7 +276,7 @@ public class VillageMapScreen : MonoBehaviour
     {
         if (!IsOpen)
         {
-            if (Time.unscaledTime < noticeUntil)
+            if (Time.unscaledTime < noticeUntil && !VitalsHud.Hidden)
                 GameUI.PaperLine(Screen.height * 0.7f, notice, Color.white, 20);
             DrawPaperIcon();
             return;
@@ -371,7 +371,7 @@ public class VillageMapScreen : MonoBehaviour
     /// <summary>左下角（操作說明「F1」那一格上面）一張稍微斜放的摺紙地圖，旁邊寫打開的按鍵；劇情、選單、轉場時不畫</summary>
     void DrawPaperIcon()
     {
-        if (!CanOpen || GameUI.OverlayOpen || StoryDialogue.Active || PaintingSlideshow.Active || Time.timeScale <= 0f) return;
+        if (!CanOpen || GameUI.OverlayOpen || VitalsHud.Hidden || StoryDialogue.Active || PaintingSlideshow.Active || Time.timeScale <= 0f) return;
         if (Event.current.type != EventType.Repaint) return;
         if (paper == null) paper = MakePaper();
         // 跟 F1 操作說明一起照螢幕大小放大（GameUI.Hud）：下面都是放大前的像素

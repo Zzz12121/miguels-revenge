@@ -240,7 +240,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         SpiritPower.On = !SpiritPower.On;
         listening = false;
         Refresh();
-        statusText.text = SpiritPower.On ? "仙力模式開啟：受到的傷害只剩 0.2 倍，攻擊力 1.5 倍" : "仙力模式關閉：傷害恢復正常";
+        statusText.text = SpiritPower.On ? $"仙力模式開啟：受到的傷害只剩 {SpiritPower.IncomingScale:0.0#} 倍，攻擊力 {SpiritPower.AttackBonus:0.0#} 倍" : "仙力模式關閉：傷害恢復正常";
     }
 
     void ToggleLayout()

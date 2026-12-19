@@ -272,8 +272,8 @@ public class Minimap : MonoBehaviour
         if (InputBindings.Pressed(GameAction.Map) && Time.timeScale > 0f)
         {
             visible = !visible;
-            if (canvas != null) canvas.enabled = visible;
         }
+        if (canvas != null) canvas.enabled = visible && !VitalsHud.Hidden;   // 過場演出時跟血條一起藏
         if (Time.unscaledTime >= nextScan) ScanMarkers();
     }
 

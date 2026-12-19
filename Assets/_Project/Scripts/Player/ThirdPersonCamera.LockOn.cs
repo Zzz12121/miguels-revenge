@@ -33,7 +33,7 @@ public partial class ThirdPersonCamera
 
     void OnGUI()
     {
-        if (!showLockIndicator || !LockedTarget || GameUI.OverlayOpen || !Camera.main) return;
+        if (!showLockIndicator || !LockedTarget || GameUI.OverlayOpen || VitalsHud.Hidden || !Camera.main) return;
         Vector3 screen = Camera.main.WorldToScreenPoint(lockOwner.transform.TransformPoint(lockLocalAnchor));
         if (screen.z <= 0f) return;
         var point = new Vector2(screen.x, Screen.height - screen.y);

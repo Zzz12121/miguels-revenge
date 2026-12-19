@@ -445,7 +445,7 @@ public class PlayerHealth : MonoBehaviour
 
         // 受傷時畫面閃紅
         float flash = 1f - Mathf.Clamp01((Time.time - lastFlashTime) / 0.3f);
-        if (flash > 0f && !IsDead)
+        if (flash > 0f && !IsDead && !VitalsHud.Hidden)   // 過場把時間停住時，紅光會一直停在畫面上
         {
             GUI.color = new Color(1f, 0f, 0f, 0.25f * flash);
             GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);

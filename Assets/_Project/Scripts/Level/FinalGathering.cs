@@ -33,6 +33,8 @@ public sealed class FinalGathering : MonoBehaviour
     public static bool Running { get; private set; }
     /// <summary>正在跟黑龍 / 屍潮打（開打 → 龍倒下或屍潮退走；最後一擊的過場也算）：WafuBattleMusic 這段時間播龍戰的曲子</summary>
     public static bool Fighting => current != null && current.battle;
+    /// <summary>黑龍終戰正在播動畫（開場、暴怒、最後一擊）：HUD 都藏起來</summary>
+    public static bool Cinematic => current != null && current.inCutscene;
     static FinalGathering current;
 
     static readonly int[] Waves = { 4, 6, 8 };
@@ -46,6 +48,7 @@ public sealed class FinalGathering : MonoBehaviour
     /// </summary>
     const float ReboundAt = 0.2f, ReboundAmount = 0.3f, ReboundStall = 0.7f;
     bool roarFreeze;
+    CleanShot cleanShot;
     bool reboundDone, rebounding;
     /// <summary>黑龍剩這麼多血以下（一半）：殭屍退走、不再上岸，大家全力打龍</summary>
     const float FinalPhaseRatio = 0.5f;
@@ -1273,6 +1276,11 @@ public sealed class FinalGathering : MonoBehaviour
         // 站的位置、方向在 BeginRage 裡就決定了：兩個鏡頭都照那個位置擺，不跟著龍動（看得出牠在變大）
         Vector3 at = dragon.RageAt, fwd = dragon.RageFacing, right = Vector3.Cross(Vector3.up, fwd);
         float size = dragon.size;
+        // 畫面乾淨：定格的人、半空中的箭和打擊特效先藏起來，只留龍和牠震出來的殭屍
+        var people = new List<Transform> { player.transform };
+        foreach (var a in allies) people.Add(a.t);
+        foreach (var z in ZombieFisherman.All) if (z != null) people.Add(z.transform);
+        cleanShot = CleanShot.Begin(gameObject, dragon.transform, at, 70f, people);
         // 左右兩邊挑一邊：鏡頭到龍之間沒有房子、石頭擋著
         int first = 0;   // 三個鏡頭盡量在同一邊
         Vector3 Side(float ahead, float aside, float up, float lookUp)
@@ -1322,6 +1330,7 @@ public sealed class FinalGathering : MonoBehaviour
         if (!roarFreeze) return;
         roarFreeze = false;
         Time.timeScale = 1f;
+        if (cleanShot != null) { cleanShot.enabled = false; Destroy(cleanShot); cleanShot = null; }
         if (dragon != null) dragon.EndRage();
         EndCamera();
         LockPlayer(false);

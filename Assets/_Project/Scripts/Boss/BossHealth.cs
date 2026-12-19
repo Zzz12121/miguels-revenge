@@ -172,7 +172,7 @@ public class BossHealth : MonoBehaviour, IDamageable
     // ---------- Boss 血條 ----------
     void OnGUI()
     {
-        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
+        if (GameUI.OverlayOpen || VitalsHud.Hidden) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(InkboundFinale.InSequence)return;
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (!ShowBar) return;
