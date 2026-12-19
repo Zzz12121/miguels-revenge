@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 暫停選單的「設定」畫面：選操作方式（自動 / 鍵盤滑鼠 / 手把）、鏡頭靈敏度、上下反轉、
-/// 音效、背景音樂、對話的音量（AudioVolumeSettings，調的時候馬上聽得到），
+/// 音效、背景音樂、對話的音量（AudioVolumeSettings，調的時候馬上聽得到）、仙力模式（SpiritPower），
 /// 以及每個動作的按鍵（鍵盤滑鼠、手把各一份，點一下再按新的鍵）。設定存在 PlayerPrefs，下次開遊戲還在。
 /// 滑鼠點、鍵盤方向鍵 + Enter、手把十字鍵 / 左搖桿 + A 都能操作；Esc / 手把 B 返回。
 /// 外觀跟主畫面同一套（Resources/MainMenu 的圖，Art/MainMenu/make_settings_art.py 產生）：整個畫面寫在一張撕得破破爛爛的皮紙上，
@@ -37,7 +37,7 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
     readonly Dictionary<GameAction, Text> bindingTexts = new Dictionary<GameAction, Text>();
     readonly Dictionary<GameAction, Button> bindingButtons = new Dictionary<GameAction, Button>();
     readonly List<(InputScheme scheme, Button button)> schemeButtons = new List<(InputScheme, Button)>();
-    Button keyboardTab, padTabButton, invertButton, rumbleButton, layoutButton;
+    Button keyboardTab, padTabButton, invertButton, rumbleButton, layoutButton, spiritButton;
     Text lookValue, sfxValue, musicValue, voiceValue, statusText;
 
     static Color Selected => styled ? MenuSkin.ClothChosen : UIKit.TabOn;
@@ -116,6 +116,8 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         // 分頁
         keyboardTab = UIKit.Button("TabKeyboard", root, "鍵盤滑鼠按鍵", new Vector2(-160f, 155f), new Vector2(300f, 56f), () => SetTab(false), 30);
         padTabButton = UIKit.Button("TabPad", root, "手把按鍵", new Vector2(160f, 155f), new Vector2(300f, 56f), () => SetTab(true), 30);
+        // 仙力模式：受到的傷害變少、攻擊變強（SpiritPower）
+        spiritButton = UIKit.Button("Spirit", root, "", new Vector2(-520f, 155f), new Vector2(330f, 56f), ToggleSpirit, 28);
         // 手把配置：PS4 / Xbox 兩套預設按鍵（各自記住改過的鍵）
         layoutButton = UIKit.Button("PadLayout", root, "", new Vector2(520f, 155f), new Vector2(330f, 56f), ToggleLayout, 28);
 
@@ -191,6 +193,8 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         invertButton.GetComponentInChildren<Text>().text = "鏡頭上下反轉：" + (InputBindings.InvertY ? "開" : "關");
         rumbleButton.GetComponentInChildren<Text>().text = "手把震動：" + (InputBindings.RumbleEnabled ? "開" : "關");
         layoutButton.GetComponentInChildren<Text>().text = "手把配置：" + (InputBindings.Layout == PadLayout.Xbox ? "Xbox" : "PS4");
+        spiritButton.GetComponentInChildren<Text>().text = "仙力模式：" + (SpiritPower.On ? "開" : "關");
+        Tint(spiritButton, SpiritPower.On);
         foreach (var a in InputBindings.Visible)
             bindingTexts[a].text = listening && a == listenAction ? "按下新按鍵…" : InputBindings.DisplayName(a, padTab);
         if (!listening && statusText != null && !statusText.text.StartsWith("沒有偵測到"))
@@ -229,6 +233,14 @@ public sealed class ControlsSettingsMenu : MonoBehaviour
         InputBindings.RumbleEnabled = !InputBindings.RumbleEnabled;
         if (InputBindings.RumbleEnabled) PadRumble.Pulse(.4f, .4f, .25f);   // 打開時震一下讓玩家知道
         Refresh();
+    }
+
+    void ToggleSpirit()
+    {
+        SpiritPower.On = !SpiritPower.On;
+        listening = false;
+        Refresh();
+        statusText.text = SpiritPower.On ? "仙力模式開啟：受到的傷害只剩 0.2 倍，攻擊力 1.5 倍" : "仙力模式關閉：傷害恢復正常";
     }
 
     void ToggleLayout()

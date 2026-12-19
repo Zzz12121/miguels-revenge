@@ -23,8 +23,8 @@ public static class WeaponMastery
     public static int PendingTotal { get { int n = 0; foreach (var w in All) n += Pending(w); return n; } }
 
     public static float Scale(WeaponLoadout w) => Mathf.Pow(PerLevel, Level(w));
-    /// <summary>現在手上這組武器的精熟倍率</summary>
-    public static float CurrentScale => Scale(PlayerLoadout.Current);
+    /// <summary>現在手上這組武器的精熟倍率；仙力模式（SpiritPower）的攻擊加成也乘在這裡</summary>
+    public static float CurrentScale => Scale(PlayerLoadout.Current) * SpiritPower.Attack;
 
     /// <summary>用這組武器過關：多一次可以磨練</summary>
     public static void AddClear(WeaponLoadout w) => Add(ref StoryProgress.Current.masteryPending, w, 1);

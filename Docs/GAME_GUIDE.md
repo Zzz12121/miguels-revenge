@@ -15,6 +15,7 @@ Unity 6000.6.3f1（URP）第三人稱動作遊戲。
   （滑鼠移上去、方向鍵 / W S、手把十字鍵或左搖桿選，Enter / 空白鍵 / 手把 A 確定），畫面最下方一條破布寫著這個選項是做什麼的（`MainMenu.Hints`；離開遊戲沒有）。「開始遊戲」墨潑滿畫面後，換成主畫面的舊宣紙，下方一長條破布當載入進度條，進度的部分染成朱紅（偶爾會倒退一截，退掉的那段留下淡淡的紅、停一下再繼續；跑完才切到漁村，`StoryLoadingScreen`），再進漁村（`GameManager.StartStoryGame`），
   「選項」是跟暫停選單同一個設定畫面，外觀跟主畫面同一套：整個設定寫在一張撕得破破爛爛的皮紙上（裂口、小洞、脫線），每個按鈕是一塊破布，選到或滑鼠移上去時像被微風吹（`ClothFlutter`：只有布的網格在飄、擺動、放大，按鈕上的字不動），字用主畫面的字（英文 Bookman Old Style、中文標楷體）；圖用 `python Art/MainMenu/make_settings_art.py` 產生。不再顯示規則、操作說明和「繼續遊戲」（讀檔在「開始遊戲」選存檔欄）。
   設定裡可以調**音效**、**背景音樂**、**對話**三種音量（`Scripts/Audio/AudioVolumeSettings.cs`）：各 0～100%、每次 10%，三個互不影響，調的時候馬上聽得到（調音效會揮一刀、沒有人在說話時調對話會播一句試聽）；存在 PlayerPrefs，跟存檔欄無關，下次開遊戲還在。關卡、Boss 自己設定的音量再乘上這個值；對話包含 NPC 和玩家（米格爾）的所有配音台詞，受傷的叫聲屬於音效。環境音（河水、雨聲、黑貓…）算音效：場景裡的 `AudioSource` 載入時自動納入，執行中才用程式加的要呼叫 `AudioVolumeSettings.FollowSfx`。
+  設定裡還有**仙力模式**（`Scripts/Core/SpiritPower.cs`，預設關）：開著時受到的傷害只剩 0.2 倍（掉出地圖照樣會死）、攻擊力 ×1.5（普攻、招式、弓箭、技能、大招、箭毒都算；技能條跟著傷害累積得比較快，技能一次最多打掉強敵 30% 的上限照舊）。存在 PlayerPrefs，每個存檔共用，隨時開關馬上生效。開著時左上角血條右邊有一個龍頭圓章（`Scripts/Player/SpiritPowerHud.cs`，圖示用 `python Art/MainMenu/make_spirit_icon.py` 產生），跟著血條一起出現、一起藏。
   圖都在 `Resources/MainMenu`，用 `python Art/MainMenu/make_menu_art.py` 產生（加 `--preview` 另外拼一張預覽圖）；匯入設定由 `Scripts/Editor/MainMenuArtTools.cs` 自動處理。
   在編輯器裡直接從 `JapaneseVillage` 按 Play 時會先跳到主畫面，按「開始遊戲」才進村子；選單 **GeminiGrowUp > 主畫面 > 直接測試漁村** 打勾可以跳過（這樣沒有選存檔欄，不會存檔）。
   **選擇存檔**：按「開始遊戲」後主畫面暗下來，跳出一張破皮紙「選擇存檔」，上面三塊破布是三個存檔欄（存檔一～三），每一欄寫著存在哪裡、遊玩時間、
