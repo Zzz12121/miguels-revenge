@@ -190,6 +190,7 @@ public class PlayerHealth : MonoBehaviour
         if (perks != null && perks.TryNegateHit()) return false;
         if (perks != null) amount *= perks.IncomingDamageScale;
         amount *= IncomingDamageScale;   // Boss 再戰越來越強（BossRematch 在 Boss 的場景設定，其他場景是 1）
+        amount *= SpiritPower.IncomingDamage;   // 仙力模式（設定裡開）：只受 0.2 倍
         // 茶屋甜點的護盾：先吃掉傷害，整下吃完就不扣血（SweetShield）
         if (amount > 0f && SweetShield.Amount > 0f)
         {

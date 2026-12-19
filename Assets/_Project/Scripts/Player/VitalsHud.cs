@@ -27,6 +27,20 @@ public class VitalsHud : MonoBehaviour
     const float MinLengthScale = 0.4f, MaxLengthScale = 2.4f;   // 惡魔型態（上限 ×0.3）也看得出變短；最長不超過螢幕寬的 45%
     float HpW = BaseHpW, StW = BaseStW;
 
+    /// <summary>血條現在有沒有畫出來（仙力模式的龍頭跟著一起出現、一起藏）</summary>
+    public static bool Showing => instance != null && instance.health != null && !Hidden && !GameUI.OverlayOpen;
+    /// <summary>血條、精力條（含額外精力）最右邊的 x（HUD 座標）；技能條是固定長度，不會小於它</summary>
+    public static float BarsRight
+    {
+        get
+        {
+            if (instance == null) return 0f;
+            float bonus = instance.stamina != null ? instance.stamina.Bonus01 : 0f;
+            float st = StX + StSlant + instance.StW + (bonus > 0.002f ? 3f + instance.StW * bonus : 0f);
+            return Mathf.Max(HpX + HpSlant + instance.HpW + 3f, st + 2.5f, 182f);
+        }
+    }
+
     // ---- 顏色 ----
     static readonly Color Frame = new Color(0.45f, 0.29f, 0.16f, 0.95f);        // 外框：咖啡色
     static readonly Color FrameInner = new Color(0.2f, 0.12f, 0.07f, 0.95f);    // 外框內側：深咖啡
