@@ -153,7 +153,7 @@ public class AutoSave : MonoBehaviour
     void OnGUI()
     {
         float since = Time.unscaledTime - shownAt;
-        if (since > 2.6f || string.IsNullOrEmpty(shownReason) || GameUI.OverlayOpen || InkboundFinale.InSequence) return;
+        if (since > 2.6f || string.IsNullOrEmpty(shownReason) || GameUI.OverlayOpen || VitalsHud.Hidden || InkboundFinale.InSequence) return;
         GUI.depth = -900;
         if (style == null)
         {

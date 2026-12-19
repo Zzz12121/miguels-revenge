@@ -2148,7 +2148,7 @@ public class PlayerLoadout : MonoBehaviour
 
     void OnGUI()
     {
-        if (!boatLevel && !GameUI.OverlayOpen) DrawBowSkillNotice();
+        if (!boatLevel && !GameUI.OverlayOpen && !VitalsHud.Hidden) DrawBowSkillNotice();
         if (Current != WeaponLoadout.BowKnife || boatLevel || GameUI.OverlayOpen || CinematicView.Playing) return;   // 播動畫時藏起準心和箭數
         DrawAimRings();
         var hp = GetComponent<PlayerHealth>();

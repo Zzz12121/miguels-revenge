@@ -149,7 +149,7 @@ public class ItemToast : MonoBehaviour
     {
         if (root == null) return;
         // 暫停選單、全螢幕畫面開著：藏起來、不計時
-        bool hidden = GameUI.OverlayOpen || (GameManager.Instance != null && GameManager.Instance.InMainMenu);
+        bool hidden = GameUI.OverlayOpen || FinalGathering.Cinematic || (GameManager.Instance != null && GameManager.Instance.InMainMenu);
         rootGroup.alpha = Mathf.MoveTowards(rootGroup.alpha, hidden ? 0f : 1f, Time.unscaledDeltaTime * 8f);
         if (hidden) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);

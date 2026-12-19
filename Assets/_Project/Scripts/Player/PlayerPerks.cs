@@ -331,7 +331,7 @@ public class PlayerPerks : MonoBehaviour
 
     void OnGUI()
     {
-        if (GameUI.OverlayOpen) return;
+        if (GameUI.OverlayOpen || VitalsHud.Hidden) return;
 
         // 能力的小狀態列（護盾就緒、深淵復仇冷卻……）：畫在右上角「能」圖示的下面（DrawPerkList），靠右對齊
         statusLines.Clear();

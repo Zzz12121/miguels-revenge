@@ -951,7 +951,7 @@ public partial class PlayerCombat : MeleeCombat
     {
         if (health != null && health.IsDead) return;
         var gm = GameManager.Instance;
-        if (gm != null && gm.IsOverlayOpen) return;
+        if (gm != null && gm.IsOverlayOpen || VitalsHud.Hidden) return;
         if (!bowMode)
         {
             DrawShieldHud();

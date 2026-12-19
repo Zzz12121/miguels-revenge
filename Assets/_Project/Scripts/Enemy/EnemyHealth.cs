@@ -364,7 +364,7 @@ public class EnemyHealth : MonoBehaviour, IDamageable
 
     void OnGUI()
     {
-        if (GameUI.OverlayOpen) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
+        if (GameUI.OverlayOpen || VitalsHud.Hidden) return;   // 暫停 / 設定開著：OnGUI 會蓋在選單上面，不畫
         if(!CalligraphyWorldIsolation.Allows(transform))return;
         if (!showHealthBar || IsDead) return;
         if (!ForceShowBar && Time.time - LastHitTime > barShowTime) return;

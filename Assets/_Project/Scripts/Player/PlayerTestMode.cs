@@ -107,7 +107,7 @@ public sealed class PlayerTestMode : MonoBehaviour
 
     void OnGUI()
     {
-        if (player == null) return;
+        if (player == null || VitalsHud.Hidden) return;
         style ??= new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold };
         float y = 104f;
         if (HealthLocked) { Shadowed(new Rect(20f, y, 400f, 22f), "測試模式：鎖血中（連按兩下 P 關閉、連按兩下 O 補血 50%）", new Color(1f, .85f, .3f)); y += 20f; }
